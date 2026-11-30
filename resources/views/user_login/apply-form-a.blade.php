@@ -288,21 +288,12 @@ exit; -->
                                 </div>
                             </div>
                         </div>
-                        <div class="col-md-6">
-                            <div class="row align-items-center">
-                                <div class="col-12 col-md-12">
-                                    <label for="Name">2. Business Address <span
-                                            style="color: red;">*</span></label>
-                                </div>
-                                <div class="col-12 col-md-12">
-                                    <textarea id="business_address" rows="2" class="form-control" name="business_address"
-                                        placeholder="Business Address">{{ $application->business_address ?? '' }}</textarea>
-                                    <span class="error text-danger" id="business_address_error"></span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
 
+                       
+                        
+                    </div>
+                  
+                    @include('user_login.forma-address.address')
                     @if (!empty($proprietors) && $proprietors->isNotEmpty())
                         <div class="mt-4 table-responsive" style="display: none;">
                             <h5 class="pb-2">Details of Proprietor or Partners or Directors</h5>
@@ -1681,15 +1672,18 @@ exit; -->
                                         @foreach ($proprietors as $p)
                                             @if ($p->ownership_type === 'dr')
                                                   <tr data-id="{{ $p->id }}">
-                                                   <td data-managing_director="{{ strtolower($p->managing_director ?? 'no') }}">
-                                                        {{ $p->proprietor_name }}
+                                                <td data-managing_director="{{ strtolower(trim($p->managing_director ?? 'no')) }}"
+                                                    data-name="{{ $p->proprietor_name }}">
 
-                                                        @if($p->managing_director == 'YES')
-                                                            <span class="managing-director-tag">
-                                                               {{ $p->managing_director }} Managing Director
-                                                            </span>
-                                                        @endif
-                                                    </td>
+                                                    <span class="director-name">{{ $p->proprietor_name }}</span>
+
+                                                    @if (strtolower(trim($p->managing_director ?? 'no')) === 'yes')
+                                                        <span class="managing-director-tag">
+                                                            Managing Director
+                                                        </span>
+                                                    @endif
+
+                                                </td>
                                                     <td>{{ $p->fathers_name }}</td>
                                                     <td data-dob="{{ $p->dob }}"
                                                         data-age="{{ $p->age }}"
@@ -4224,13 +4218,11 @@ exit; -->
 
 
 
-
-
-
-
-
 <footer class="main-footer">
     @include('include.footer')
+        {{-- Structured applicant address (section 4); exposes window.fsComposeApplicantAddress for form_s.js. --}}
+    <script src="{{ url('assets/js/applicant_address.js') }}?v={{ filemtime(public_path('assets/js/applicant_address.js')) }}"></script>
+    {{-- COMPETENCY_FORM_CONFIG (footer) supplies env-safe AJAX URLs; form_s.js reads that first. --}}
 
     <script>
         $(document).ready(async function() {
@@ -8879,27 +8871,23 @@ if (qual_proof) {
 
                     return;
                 }
-
+ // --managing director change----
                 $("#director-section table tbody").append(`
             <tr>
-
-                <td
+               
+               <td
                     data-name="${name}"
                     data-managing_director="${isManagingDirector}"
                 >
-                    <div class="director-name-wrapper">
-                        <span class="director-name">
-                            ${name}
-                        </span>
+                    <span class="director-name">${name}</span>
 
-                        ${
-                            isManagingDirector === "yes"
-                                ? `<span class="managing-director-tag">
-                                        Managing Director
-                                       </span>`
-                                : ""
-                        }
-                    </div>
+                    ${
+                        isManagingDirector === "yes"
+                            ? `<span class="managing-director-tag">
+                                    YES Managing Director
+                            </span>`
+                            : ""
+                    }
                 </td>
 
                 <td>

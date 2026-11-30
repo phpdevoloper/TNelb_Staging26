@@ -51,6 +51,7 @@ use App\Http\Controllers\Admin\generateLicencepdfController;
 use App\Http\Controllers\Admin\FilelocationController;
 use App\Http\Controllers\Admin\FormAprocessController;
 use App\Http\Controllers\Admin\PaymentReports;
+use App\Http\Controllers\Admin\SMSController;
 use App\Http\Controllers\FormAController;
 
 // use App\Models\Admin;
@@ -197,6 +198,9 @@ Route::prefix('admin')->name('admin.')->middleware('web')->group(function () {
         Route::post('/forwardApplicationforma/{role}', [SupervisorController::class, 'forwardApplicationforma'])->name('forwardApplicationforma');
         Route::post('/approveApplicationForma', [SupervisorController::class, 'approveApplicationForma'])
             ->name('approveApplicationForma');
+
+            // reject forma--------------------
+            Route::post('/rejectApplicationforma', [ApplicationController::class, 'rejectApplicationforma'])->name('rejectApplicationforma');
 
         // return forma-------------------
 
@@ -545,6 +549,7 @@ Route::prefix('admin')->name('admin.')->middleware('web')->group(function () {
 
         Route::post('/verifylicense', [LicenseController::class, 'verifylicense'])->name('verifylicense');
 
+       
 
         //  ----------------------------checklist---------------------------
         Route::get('/checklist', [ChecklistController::class, 'index'])->name('checklist');
@@ -577,6 +582,21 @@ Route::prefix('admin')->name('admin.')->middleware('web')->group(function () {
         Route::post('/equipment/updateStatus', [EquipmentController::class, 'updateStatus'])->name('equipment.updateStatus');
 
         Route::post('/equipment/operations', [EquipmentController::class, 'operations'])->name('equipment.operations');
+
+
+         // ---------------sms--------------------------------
+          Route::get('/sms_title', [SMSController::class, 'index'])->name('sms_title');
+          Route::get('/sms', [SMSController::class, 'smsshow'])->name('sms');
+          Route::post('/smstitle/storetitle', [SMSController::class, 'storetitle'])->name('smstitle.storetitle');
+
+          Route::post('/addsmstempl/storetempl', [SMSController::class, 'storetempl'])->name('addsmstempl.storetempl');
+
+          Route::post('/sms/updateStatus', [SmsController::class, 'updateStatus'])
+                ->name('sms.updateStatus');
+
+        Route::post('/checkliststore', [ChecklistController::class, 'store'])->name('checkliststore');
+        Route::post('/update-checklist-status', [ChecklistController::class, 'updateStatus'])
+            ->name('updateChecklistStatus');
 
         // --------------------Filepath----------------------
 

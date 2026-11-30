@@ -3029,6 +3029,8 @@ const dateFieldNames = [
     "date_of_test[]"
 ];$(document).on("change blur", "input[type='date']", function () {
 
+    
+
     let $input = $(this);
     let value = $input.val();
 

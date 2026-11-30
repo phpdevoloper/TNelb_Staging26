@@ -39,7 +39,7 @@ class PreviewController extends BaseController
 
         $cl_ownership_table = DB::table('cl_ownership_table')
             ->where('application_id', $application_id)
-            ->orderBy('id', 'Desc')
+            ->orderBy('id', 'ASC')
             ->where('proprietor_flag', '1')
             ->get();
 

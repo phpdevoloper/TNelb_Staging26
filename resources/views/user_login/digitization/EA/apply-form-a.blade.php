@@ -288,20 +288,9 @@ exit; -->
                                 </div>
                             </div>
                         </div>
-                        <div class="col-md-6">
-                            <div class="row align-items-center">
-                                <div class="col-12 col-md-12">
-                                    <label for="Name">2. Business Address <span
-                                            style="color: red;">*</span></label>
-                                </div>
-                                <div class="col-12 col-md-12">
-                                    <textarea id="business_address" rows="2" class="form-control" name="business_address"
-                                        placeholder="Business Address">{{ $application->business_address ?? '' }}</textarea>
-                                    <span class="error text-danger" id="business_address_error"></span>
-                                </div>
-                            </div>
-                        </div>
+                        
                     </div>
+                      @include('user_login.forma-address.address')
 
                     @if (!empty($proprietors) && $proprietors->isNotEmpty())
                         <div class="mt-4 table-responsive" style="display: none;">
@@ -1684,7 +1673,18 @@ exit; -->
                                         @foreach ($proprietors as $p)
                                             @if ($p->ownership_type === 'dr')
                                                   <tr data-id="{{ $p->id }}">
-                                                    <td>{{ $p->proprietor_name }}</td>
+                                                       <td data-managing_director="{{ strtolower(trim($p->managing_director ?? 'no')) }}"
+                                                    data-name="{{ $p->proprietor_name }}">
+
+                                                    <span class="director-name">{{ $p->proprietor_name }}</span>
+
+                                                    @if (strtolower(trim($p->managing_director ?? 'no')) === 'yes')
+                                                        <span class="managing-director-tag">
+                                                            YES Managing Director
+                                                        </span>
+                                                    @endif
+
+                                                </td>
                                                     <td>{{ $p->fathers_name }}</td>
                                                     <td data-dob="{{ $p->dob }}"
                                                         data-age="{{ $p->age }}"
@@ -8872,24 +8872,19 @@ if (qual_proof) {
 
                 $("#director-section table tbody").append(`
             <tr>
-
                 <td
                     data-name="${name}"
                     data-managing_director="${isManagingDirector}"
                 >
-                    <div class="director-name-wrapper">
-                        <span class="director-name">
-                            ${name}
-                        </span>
+                    <span class="director-name">${name}</span>
 
-                        ${
-                            isManagingDirector === "yes"
-                                ? `<span class="managing-director-tag">
-                                        Managing Director
-                                       </span>`
-                                : ""
-                        }
-                    </div>
+                    ${
+                        isManagingDirector === "yes"
+                            ? `<span class="managing-director-tag">
+                                    YES Managing Director
+                            </span>`
+                            : ""
+                    }
                 </td>
 
                 <td>

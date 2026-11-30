@@ -153,14 +153,73 @@
                                                     <div class="row">
                                                         <div class="col-lg-3">
 
-                                                            <p class="text-info"><strong>2. Business address:</strong>
+                                                            <p class="text-info"><strong>2. Business Address Line 1:</strong>
                                                             </p>
 
                                                         </div>
                                                         <div class="col-lg-8">
 
 
-                                                            <p>{{ $applicant->business_address }}</p>
+                                                            <p>{{ $applicant->address_line1 }}</p>
+
+
+                                                        </div>
+
+                                                        {{-- --------------------- --}}
+                                                        <div class="col-lg-3">
+
+                                                            <p class="text-info"><strong> Business Address Line 2:</strong>
+                                                            </p>
+
+                                                        </div>
+                                                        <div class="col-lg-8">
+
+
+                                                            <p>{{ $applicant->address_line2 }}</p>
+
+
+                                                        </div>
+
+                                                        {{-- --------------------- --}}
+                                                        <div class="col-lg-3">
+
+                                                            <p class="text-info"><strong> City:</strong>
+                                                            </p>
+
+                                                        </div>
+                                                        <div class="col-lg-8">
+
+
+                                                            <p>{{ $applicant->city }}</p>
+
+
+                                                        </div>
+                                                         {{-- --------------------- --}}
+                                                        <div class="col-lg-3">
+
+                                                            <p class="text-info"><strong> State:</strong>
+                                                            </p>
+
+                                                        </div>
+                                                        <div class="col-lg-8">
+
+
+                                                            <p>{{ $applicant->state }}</p>
+
+
+                                                        </div>
+
+                                                            {{-- --------------------- --}}
+                                                        <div class="col-lg-3">
+
+                                                            <p class="text-info"><strong> Pincode:</strong>
+                                                            </p>
+
+                                                        </div>
+                                                        <div class="col-lg-8">
+
+
+                                                            <p>{{ $applicant->pincode }}</p>
 
 
                                                         </div>

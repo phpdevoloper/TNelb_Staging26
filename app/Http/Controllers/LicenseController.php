@@ -7,6 +7,7 @@ use App\Services\Competency\CompetencyMetaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use App\Models\Register;
+use App\Models\Tnelb_banksolvency_a;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Intervention\Image\Colors\Rgb\Channels\Red;
@@ -919,58 +920,76 @@ class LicenseController extends Controller
     // ----------------------------------------------------------------------
 
     public function checkBankValidity(Request $request)
-    {
-        $bankValidity = $request->bank_validity;
+        {
+            $bankValidity = $request->bank_validity;
+            $appl_type = $request->appl_type;
+            $old_application = $request->old_application;
 
-        // ---------------------------
-        // BASIC VALIDATION
-        // ---------------------------
-        if (!$bankValidity) {
+            // BASIC VALIDATION
+            if (!$bankValidity) {
+                return response()->json([
+                    'status' => 'invalid_bank',
+                    'msg' => 'Bank Validity date is required.'
+                ]);
+            }
+
+            try {
+                $validityDate = Carbon::parse($bankValidity)->startOfDay();
+            } catch (\Exception $e) {
+                return response()->json([
+                    'status' => 'invalid_bank',
+                    'msg' => 'Invalid Bank Validity date.'
+                ]);
+            }
+
+            $today = Carbon::today();
+
+            // MUST BE GREATER THAN TODAY
+            if ($validityDate->lte($today)) {
+                return response()->json([
+                    'status' => 'invalid_bank',
+                    'msg' => 'Bank Validity must be a future date.'
+                ]);
+            }
+
+            // CHECK OLD APPLICATION BANK VALIDITY
+            if (in_array($appl_type, ['A', 'R'])) {
+
+                $bank_existingdata = Tnelb_banksolvency_a::where(
+                    'application_id',
+                    $old_application
+                )->max('bank_validity');
+
+                // dd($bank_existingdata); exit;
+
+                if ($bank_existingdata) {
+                    // dd('Bank Validity must be greater than the old application Bank Validity date'); exit;
+
+                    $oldValidityDate = Carbon::parse($bank_existingdata)->startOfDay();
+
+                    if ($validityDate->lt($oldValidityDate)) {
+                        return response()->json([
+                            'status' => 'invalid_bank',
+                            'msg' => 'Bank Validity must be greater than or equal to the old application Bank Validity date (' .
+                                $oldValidityDate->format('d-m-Y') . ').'
+                        ]);
+                    }
+                }
+            }
+
+            // MUST HAVE AT LEAST 1 YEAR
+            if ($validityDate->lt($today->copy()->addYear())) {
+                return response()->json([
+                    'status' => 'invalid_bank',
+                    'msg' => 'Minimum 1 year required for Bank Solvency Validity Period.'
+                ]);
+            }
+
             return response()->json([
-                'status' => 'invalid_bank',
-                'msg'    => 'Bank Validity date is required.'
+                'status' => 'valid',
+                'msg' => 'Bank Validity is valid.'
             ]);
         }
-
-        try {
-            $validityDate = Carbon::parse($bankValidity)->startOfDay();
-        } catch (\Exception $e) {
-            return response()->json([
-                'status' => 'invalid_bank',
-                'msg'    => 'Invalid Bank Validity date.'
-            ]);
-        }
-
-        $today = Carbon::today();
-
-        // ---------------------------
-        // MUST BE GREATER THAN TODAY
-        // ---------------------------
-        if ($validityDate->lte($today)) {
-            return response()->json([
-                'status' => 'invalid_bank',
-                'msg'    => 'Bank Validity must be a future date.'
-            ]);
-        }
-
-        // ---------------------------
-        // MUST HAVE AT LEAST 1 YEAR
-        // ---------------------------
-        if ($validityDate->lt($today->copy()->addYear())) {
-            return response()->json([
-                'status' => 'invalid_bank',
-                'msg'    => 'Minimum 1 year required for Bank Solvency Validity Period.'
-            ]);
-        }
-
-        // ---------------------------
-        // VALID
-        // ---------------------------
-        return response()->json([
-            'status' => 'valid',
-            'msg'    => 'Bank Validity is valid.'
-        ]);
-    }
 
 
 

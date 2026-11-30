@@ -685,7 +685,12 @@ $(document).on("click", ".upload-btn", function () {
         let isValiddraft = true;
 
         let applicantName = $("#applicant_name").val().trim();
-        let businessAddress = $("textarea[name='business_address']").val().trim();
+        let addressLine1 = $("#address_line1").val()?.trim() || "";
+        let addressLine2 = $("#address_line2").val()?.trim() || "";
+        let city = $("#city").val()?.trim() || "";
+        let state = $("#state").val()?.trim() || "";
+        let district = $("#district").val()?.trim() || "";
+        let pincode = $("#pincode").val()?.trim() || "";
 
          let license_number =
             $("input[name='license_number']").val()?.trim() || "";
@@ -693,62 +698,103 @@ $(document).on("click", ".upload-btn", function () {
         let appl_type =
             $("input[name='appl_type']").val()?.trim() || "";
 
+                let old_application =
+            $("input[name='old_application']").val()?.trim() || "";
+
 
             // alert(appl_type);
 
         formData.append("module", $("input[name='module']").val());
         formData.append("appl_type", $("input[name='appl_type']").val());
         // formData.append("license_name", $("input[name='upload_license_name']").val());
+      
+        let addressInvalid =
+                addressLine1 === "" ||
+                city === "" ||
+                state === "" ||
+                (state === "Tamil Nadu" && district === "") ||
+                pincode === "" ||
+                !/^\d{6}$/.test(pincode);
+        
 
-        if ((applicantName === "") | (businessAddress === "")) {
-            Swal.fire({
-                icon: "error",
-                width: 450,
-                // title: 'Missing Details',
-                text: "Fill 1. Name in which Electrical Contractor/s licence is applied for and 2.Business Address to Save  ",
-            });
+         if (applicantName === "" || addressInvalid) {
 
-            if (applicantName === "") {
-                $("#applicant_name_error").text("Name is required.");
-            }
-
-            if (businessAddress === "") {
-                $("#business_address_error").text("Business address is required.");
-            }
-
-            $(".nav-item").each(function () {
-                if ($(this).text().trim() === "Basic Details") {
-                    $(this).addClass("tab-error-bg");
-                    $(this).trigger("click"); // switch to Basic Details tab
-                }
-            });
-
-            const ownershipNotice = document.querySelector(".text-red");
-            if (ownershipNotice) {
-                ownershipNotice.style.color = "red";
-                ownershipNotice.style.fontWeight = "bold";
-                ownershipNotice.scrollIntoView({
-                    behavior: "smooth",
-                    block: "center",
+                Swal.fire({
+                    icon: "error",
+                    width: 450,
+                    text: "Fill Applicant Name and all mandatory Address fields correctly to Save."
                 });
+
+                if (applicantName === "") {
+                    $("#applicant_name_error").text("Name is required.");
+                }
+
+                if (addressLine1 === "") {
+                    $("#address_line1_error").text("Address Line 1 is required.");
+                }
+
+                if (city === "") {
+                    $("#city_error").text("Village / Town / City is required.");
+                }
+
+                if (state === "") {
+                    $("#state_error").text("State is required.");
+                }
+
+                if (state === "Tamil Nadu" && district === "") {
+                    $("#district_error").text("District is required.");
+                }
+
+                if (pincode === "") {
+                    $("#pincode_error").text("Pincode is required.");
+                } else if (!/^\d{6}$/.test(pincode)) {
+                    $("#pincode_error").text("Enter a valid 6-digit Pincode.");
+                }
+
+                $(".nav-item").each(function () {
+                    if ($(this).text().trim() === "Basic Details") {
+                        $(this).addClass("tab-error-bg");
+                        $(this).trigger("click");
+                    }
+                });
+
+                const ownershipNotice = document.querySelector(".text-red");
+
+                if (ownershipNotice) {
+                    ownershipNotice.style.color = "red";
+                    ownershipNotice.style.fontWeight = "bold";
+                    ownershipNotice.scrollIntoView({
+                        behavior: "smooth",
+                        block: "center",
+                    });
+                }
+
+                return;
+                isValid = false;
             }
 
-            return;
-
-            isValid = false;
+    // Clear errors when entering values
+    $("#applicant_name").on("keyup", function () {
+        if ($(this).val().trim() !== "") {
+            $("#applicant_name_error").text("");
         }
+    });
 
-        $("#applicant_name").on("keyup", function () {
-            if ($(this).val().trim() !== "") {
-                $("#applicant_name_error").text("");
-            }
-        });
+    $("#address_line1, #city, #pincode").on("input", function () {
+        if ($(this).val().trim() !== "") {
+            $("#" + this.id + "_error").text("");
+        }
+    });
 
-        $("#business_address").on("keyup", function () {
-            if ($(this).val().trim() !== "") {
-                $("#business_address_error").text("");
-            }
-        });
+    $("#state, #district").on("change", function () {
+        if ($(this).val().trim() !== "") {
+            $("#" + this.id + "_error").text("");
+        }
+    });
+
+        
+
+       
 
         // -----------------------------------------
 
@@ -1255,6 +1301,88 @@ partners.forEach((p, index) => {
 
         });
 
+        // let directors = [];
+
+        // $("#director-section table tbody tr").each(function () {
+
+        //     let $tr = $(this);
+        //     let $tds = $tr.find("td");
+
+        //     directors.push({
+
+        //         id: $tr.data("id") || null,
+
+        //         proprietor_name:
+        //             $tds.eq(0).attr("data-name") ||
+        //             $tds.eq(0).find(".director-name").text().trim() ||
+        //             $tds.eq(0).find("input").val()?.trim() ||
+        //             "",
+
+        //         managing_director:
+        //             $tds.eq(0).attr("data-managing_director") || "no",
+
+        //         row_index: $tr.attr("data-row-index") || "",
+
+        //         fathers_name: $tds.eq(1).text().trim(),
+
+        //         dob: $tds.eq(2).attr("data-dob") || "",
+        //         age: $tds.eq(2).attr("data-age") || "",
+
+        //         age_proof: $tds.eq(2).attr("data-age_proof") || "",
+        //         qual_proof: $tds.eq(4).attr("data-qual_proof") || "",
+
+        //         proprietor_address: $tds.eq(3).text().trim(),
+
+        //         qualification: $tds.eq(4).attr("data-qualification") || "",
+        //         qualification_text: $tds.eq(4).attr("data-qual_text") || "",
+
+        //         present_business: $tds.eq(5).text().trim(),
+
+        //         competency: $tds.eq(6).attr("data-competency") || "",
+        //         competency_certno: $tds.eq(6).attr("data-certno") || "",
+        //         ccfirstissue: $tds.eq(6).attr("data-ccfirstissue") || "",
+        //         ccvalidityfrom: $tds.eq(6).attr("data-ccvalidityfrom") || "",
+        //         ccvalidityto: $tds.eq(6).attr("data-ccvalidityto") || "",
+        //         ccverify: $tds.eq(6).attr("data-ccverify") ?? "",
+
+        //         ownership_type:
+        //             $tds.eq(7).find("input[name='ownership_type[]']").val() ||
+        //             $tds.eq(7).attr("data-ownership") ||
+        //             ""
+        //     });
+        // });
+
+        // formData.append("directors", JSON.stringify(directors));
+
+        // directors.forEach((p, index) => {
+
+        //     formData.append(`director_id[${index}]`, p.id ?? "");
+        //     formData.append(`director_name[${index}]`, p.proprietor_name);
+        //     formData.append(`director_managing_director[${index}]`, p.managing_director);
+
+        //     formData.append(`director_fathers_name[${index}]`, p.fathers_name);
+        //     formData.append(`director_ownership_type[${index}]`, p.ownership_type);
+
+        //     formData.append(`director_age[${index}]`, p.age);
+        //     formData.append(`director_dob[${index}]`, p.dob);
+        //     formData.append(`director_proprietor_address[${index}]`, p.proprietor_address);
+
+        //     formData.append(`director_qualification[${index}]`, p.qualification);
+        //     formData.append(`director_qual_text[${index}]`, p.qualification_text);
+        //     formData.append(`director_present_business[${index}]`, p.present_business);
+
+        //     formData.append(`director_competency[${index}]`, p.competency);
+        //     formData.append(`director_competency_certno[${index}]`, p.competency_certno);
+        //     formData.append(`director_ccfirstissue[${index}]`, p.ccfirstissue);
+        //     formData.append(`director_ccvalidityfrom[${index}]`, p.ccvalidityfrom);
+        //     formData.append(`director_ccvalidityto[${index}]`, p.ccvalidityto);
+
+        //     formData.append(`director_age_proof[${index}]`, p.age_proof);
+        //     formData.append(`director_qual_proof[${index}]`, p.qual_proof);
+        //     formData.append(`director_ccverify[${index}]`, p.ccverify);
+
+        //     formData.append(`director_row_index[${index}]`, p.row_index);
+        // });
         // If draft and basic checks failed → stop right here
         if (actionType === "draft" && !isValid) {
             return false;
@@ -2964,6 +3092,7 @@ partners.forEach((p, index) => {
 
       
         function checkBankValidity(bankValidityValue) {
+            // alert(bankValidityValue);
             let isValid = true;
 
             $.ajax({
@@ -2972,7 +3101,9 @@ partners.forEach((p, index) => {
                 async: false,
                 data: {
                     _token: $('meta[name="csrf-token"]').attr("content"),
-                    bank_validity: bankValidityValue,
+                        bank_validity: bankValidityValue,
+                        appl_type: appl_type,
+                        old_application: old_application
                 },
                 success: function (res) {
                     if (res.status === "invalid_bank") {
@@ -3364,28 +3495,29 @@ partners.forEach((p, index) => {
 
         // let bankValidity = $("input[name='bank_validity']").val().trim();
         if (!checkBankValidity(bankValidity)) {
-            $(".nav-item").each(function () {
-                if ($(this).text().trim() === "Staff & Bank Details") {
-                    $(this).addClass("tab-error-bg");
-                    $(this).trigger("click");
-                }
-            });
 
-            $("#bank_validity_error").text(
-                "Minimum 1 year is required for Bank Solvency Validity Period.",
-            );
-
-            const bankValidityInput = $("input[name='bank_validity']")[0];
-            if (bankValidityInput) {
-                bankValidityInput.scrollIntoView({
-                    behavior: "smooth",
-                    block: "center",
+                $(".nav-item").each(function () {
+                    if ($(this).text().trim() === "Staff & Bank Details") {
+                        $(this).addClass("tab-error-bg");
+                        $(this).trigger("click");
+                    }
                 });
-                bankValidityInput.focus();
-            }
 
-            return false;
-        }
+                // Don't overwrite the Laravel error message here.
+
+                const bankValidityInput = $("input[name='bank_validity']")[0];
+
+                if (bankValidityInput) {
+                    bankValidityInput.scrollIntoView({
+                        behavior: "smooth",
+                        block: "center",
+                    });
+
+                    bankValidityInput.focus();
+                }
+
+                return false;
+            }
 
 
 
@@ -3787,6 +3919,8 @@ partners.forEach((p, index) => {
                     form_type = "New Application";
                 }
 
+                let appl_type = $("#appl_type").val();
+
                 let basic_fees = formData.get("basic_fees") || 0;
 
                 let lateFees_amt = formData.get("lateFees") || 0;
@@ -3838,6 +3972,10 @@ partners.forEach((p, index) => {
                         });
                     } else {
 
+                         if (response.smsMessage) {
+                            showOtpToast(response.smsMessage);
+                            }
+
                         // Fill success modal
                         $("#ps_applicantName").text(applicantName);
                         $("#ps_applicationId").text(loginId);
@@ -3875,6 +4013,34 @@ partners.forEach((p, index) => {
                         window.location.href = BASE_URL + "/dashboard";
                     });
                 } else {
+
+                     if (parseFloat(qcfees) === 0) {
+                    // QC fee is 0 → directly show payment success
+                    if (response.smsMessage) {
+                      showOtpToast(response.smsMessage);
+                    }
+
+                    showPaymentSuccessPopupformAalter(
+                        application_id,
+                        loginId,
+                        transactionId,
+                        transactionDate,
+                        licence_name,
+                        form_type,
+                        basic_fees,
+                        lateFees,
+                        lateFeeRow,
+                        applicantName,
+                        amount,
+                        dbNow,
+                        licenseName,
+                        formName,
+                        
+                    );
+
+
+
+                } else {
                     showPaymentInitiationPopupformA(
                         application_id,
                         loginId,
@@ -3892,7 +4058,9 @@ partners.forEach((p, index) => {
                         licenseName,
                         formName,
                         lateMonths,
+                        appl_type,
                     );
+                }
                 }
 
                 $(".save-draft, .submit-payment").prop("disabled", false);
@@ -3933,8 +4101,9 @@ partners.forEach((p, index) => {
         licenseName,
         formName,
         lateMonths,
+        appl_type
     ) {
-        // alert(licenseName);
+        // alert(appl_type);
         Swal.fire({
             title: "<span style='color:#0d6efd;'>₹ Payment Details</span>",
             html: `
@@ -4037,6 +4206,7 @@ partners.forEach((p, index) => {
                         actual_fees: parseFloat(basic_fees) || 0,
                         lateFee: parseFloat(lateFees) || 0,
                         lateMonths: parseInt(lateMonths, 10) || 0,
+                         qc_fees: parseFloat(qcfees) || 0, 
                     };
 
                     Object.keys(fields).forEach((name) => {
@@ -4068,6 +4238,7 @@ partners.forEach((p, index) => {
                         dbNow: dbNow,
                         licenseName: licenseName,
                         formName: formName,
+                        appl_type: appl_type,
                         payuWin: payuWin,
                     });
                     return false;
@@ -4098,6 +4269,8 @@ partners.forEach((p, index) => {
     }
 
     function watchContractorPayUPaymentProgress(opts) {
+
+    
         opts = opts || {};
         const applicationId = opts.applicationId;
         if (!applicationId) {
@@ -4112,8 +4285,11 @@ partners.forEach((p, index) => {
         let finished = false;
 
         function finishSuccess(payload) {
+
             if (finished) return;
+
             finished = true;
+
             clearContractorPayUWatch();
 
             try {
@@ -4123,6 +4299,31 @@ partners.forEach((p, index) => {
             } catch (e) {}
 
             Swal.close();
+
+            // Get payment details
+            const successApplicationId =
+                payload.application_id || applicationId;
+
+            const successAmount =
+                payload.amount != null ? payload.amount : opts.amount;
+
+            const successLicenseName =
+                payload.licence_name || opts.licenseName;
+
+                 const appl_type =
+                payload.appl_type || opts.appl_type;
+
+                // alert(formType);
+
+            // Generate and display both SMS template messages
+            getPaymentSuccessMessages(
+                successApplicationId,
+                successAmount,
+                successLicenseName,
+                appl_type
+            );
+
+            // Show payment success popup
             showPaymentSuccessPopupformA(
                 payload.application_id || applicationId,
                 payload.application_id || opts.loginId || applicationId,
@@ -4141,6 +4342,122 @@ partners.forEach((p, index) => {
                 opts.formName
             );
         }
+        // sms js----------------------
+        function getPaymentSuccessMessages(applicationId, amount, licenceName, appl_type) {
+
+                $.ajax({
+                    type: "POST",
+                    url: BASE_URL + "/payment/success-messages",
+
+                    data: {
+                        _token: $('meta[name="csrf-token"]').attr('content'),
+                        application_id: applicationId,
+                        amount: amount,
+                        license_name: licenceName,
+                        appl_type : appl_type
+                    },
+
+                    timeout: 15000,
+
+                    success: function (response) {
+
+                        if (response.success && response.messages) {
+
+                            response.messages.forEach(function (message, index) {
+
+                                setTimeout(function () {
+                                    showPaymentToast(message, index);
+                                }, index * 300);
+
+                            });
+                        }
+                    },
+
+                    error: function (xhr, status, error) {
+
+                        console.error("Payment message error:", {
+                            status: xhr.status,
+                            response: xhr.responseText,
+                            error: error
+                        });
+                    }
+                });
+            }
+        function showPaymentToast(message, index) {
+
+                    let container = document.getElementById("payment-toast-container");
+
+                    if (!container) {
+                        container = document.createElement("div");
+                        container.id = "payment-toast-container";
+
+                        container.style.cssText = `
+                            position: fixed;
+                            top: 20px;
+                            right: 20px;
+                            z-index: 999999;
+                            width: 380px;
+                            max-width: calc(100% - 30px);
+                            display: flex;
+                            flex-direction: column;
+                            gap: 10px;
+                        `;
+
+                        document.body.appendChild(container);
+                    }
+
+                    const toast = document.createElement("div");
+
+                    toast.style.cssText = `
+                        background: #198754;
+                        color: white;
+                        padding: 15px 40px 15px 15px;
+                        border-radius: 8px;
+                        box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+                        font-size: 14px;
+                        line-height: 1.6;
+                        position: relative;
+                    `;
+
+                    const title = document.createElement("strong");
+                    title.textContent = index === 0
+                        ? "Payment Successful"
+                        : "Application Submitted";
+
+                    const text = document.createElement("div");
+                    text.textContent = message;
+
+                    const closeButton = document.createElement("button");
+                    closeButton.type = "button";
+                    closeButton.textContent = "×";
+
+                    closeButton.style.cssText = `
+                        position: absolute;
+                        top: 5px;
+                        right: 10px;
+                        border: none;
+                        background: transparent;
+                        color: white;
+                        font-size: 23px;
+                        cursor: pointer;
+                    `;
+
+                    closeButton.addEventListener("click", function () {
+                        toast.remove();
+                    });
+
+                    toast.appendChild(closeButton);
+                    toast.appendChild(title);
+                    toast.appendChild(text);
+
+                    container.appendChild(toast);
+
+                    setTimeout(function () {
+                        toast.remove();
+                    }, 30000);
+                }
+
+                // -------------------------
 
         function finishPending(message) {
             if (finished) return;
@@ -4915,68 +5232,113 @@ partners.forEach((p, index) => {
 
         let isValiddraft = true;
 
-        let applicantName = $("#applicant_name").val().trim();
-        let businessAddress = $("textarea[name='business_address']").val().trim();
+         let applicantName = $("#applicant_name").val().trim();
+        let addressLine1 = $("#address_line1").val()?.trim() || "";
+        let addressLine2 = $("#address_line2").val()?.trim() || "";
+        let city = $("#city").val()?.trim() || "";
+        let state = $("#state").val()?.trim() || "";
+        let district = $("#district").val()?.trim() || "";
+        let pincode = $("#pincode").val()?.trim() || "";
 
          let license_number =
             $("input[name='license_number']").val()?.trim() || "";
 
-         let appl_type =
+        let appl_type =
             $("input[name='appl_type']").val()?.trim() || "";
+
+                let old_application =
+            $("input[name='old_application']").val()?.trim() || "";
+
+
+            // alert(appl_type);
 
         formData.append("module", $("input[name='module']").val());
         formData.append("appl_type", $("input[name='appl_type']").val());
         // formData.append("license_name", $("input[name='upload_license_name']").val());
+      
+        let addressInvalid =
+                addressLine1 === "" ||
+                city === "" ||
+                state === "" ||
+                (state === "Tamil Nadu" && district === "") ||
+                pincode === "" ||
+                !/^\d{6}$/.test(pincode);
+        
 
-        if ((applicantName === "") | (businessAddress === "")) {
-            Swal.fire({
-                icon: "error",
-                width: 450,
-                // title: 'Missing Details',
-                text: "Fill 1. Name in which Electrical Contractor/s licence is applied for and 2.Business Address to Save  ",
-            });
+         if (applicantName === "" || addressInvalid) {
 
-            if (applicantName === "") {
-                $("#applicant_name_error").text("Name is required.");
-            }
-
-            if (businessAddress === "") {
-                $("#business_address_error").text("Business address is required.");
-            }
-
-            $(".nav-item").each(function () {
-                if ($(this).text().trim() === "Basic Details") {
-                    $(this).addClass("tab-error-bg");
-                    $(this).trigger("click"); // switch to Basic Details tab
-                }
-            });
-
-            const ownershipNotice = document.querySelector(".text-red");
-            if (ownershipNotice) {
-                ownershipNotice.style.color = "red";
-                ownershipNotice.style.fontWeight = "bold";
-                ownershipNotice.scrollIntoView({
-                    behavior: "smooth",
-                    block: "center",
+                Swal.fire({
+                    icon: "error",
+                    width: 450,
+                    text: "Fill Applicant Name and all mandatory Address fields correctly to Save."
                 });
+
+                if (applicantName === "") {
+                    $("#applicant_name_error").text("Name is required.");
+                }
+
+                if (addressLine1 === "") {
+                    $("#address_line1_error").text("Address Line 1 is required.");
+                }
+
+                if (city === "") {
+                    $("#city_error").text("Village / Town / City is required.");
+                }
+
+                if (state === "") {
+                    $("#state_error").text("State is required.");
+                }
+
+                if (state === "Tamil Nadu" && district === "") {
+                    $("#district_error").text("District is required.");
+                }
+
+                if (pincode === "") {
+                    $("#pincode_error").text("Pincode is required.");
+                } else if (!/^\d{6}$/.test(pincode)) {
+                    $("#pincode_error").text("Enter a valid 6-digit Pincode.");
+                }
+
+                $(".nav-item").each(function () {
+                    if ($(this).text().trim() === "Basic Details") {
+                        $(this).addClass("tab-error-bg");
+                        $(this).trigger("click");
+                    }
+                });
+
+                const ownershipNotice = document.querySelector(".text-red");
+
+                if (ownershipNotice) {
+                    ownershipNotice.style.color = "red";
+                    ownershipNotice.style.fontWeight = "bold";
+                    ownershipNotice.scrollIntoView({
+                        behavior: "smooth",
+                        block: "center",
+                    });
+                }
+
+                return;
+                isValid = false;
             }
 
-            return;
-
-            isValid = false;
+    // Clear errors when entering values
+    $("#applicant_name").on("keyup", function () {
+        if ($(this).val().trim() !== "") {
+            $("#applicant_name_error").text("");
         }
+    });
 
-        $("#applicant_name").on("keyup", function () {
-            if ($(this).val().trim() !== "") {
-                $("#applicant_name_error").text("");
-            }
-        });
+    $("#address_line1, #city, #pincode").on("input", function () {
+        if ($(this).val().trim() !== "") {
+            $("#" + this.id + "_error").text("");
+        }
+    });
 
-        $("#business_address").on("keyup", function () {
-            if ($(this).val().trim() !== "") {
-                $("#business_address_error").text("");
-            }
-        });
+    $("#state, #district").on("change", function () {
+        if ($(this).val().trim() !== "") {
+            $("#" + this.id + "_error").text("");
+        }
+    });
 
         // -----------------------------------------
 
@@ -5299,198 +5661,281 @@ partners.forEach((p, index) => {
 });
         // ------------director push--------------
 
+        // let directors = [];
+
+        // // Collect all director rows
+        // $("#director-section table tbody tr").each(function () {
+
+        //     let $tr = $(this);
+        //     let $tds = $tr.find("td");
+
+        //     let id = $tr.data("id") || null;
+
+        //     directors.push({
+
+        //         id: id,
+
+        //        proprietor_name:
+        //         $tds.eq(0).attr("data-name") ||
+        //         $tds.eq(0).find("input").val() ||
+        //         $tds.eq(0).text().trim(),
+
+        //         managing_director:
+        //             $tds.eq(0).attr("data-managing_director") || "no",
+
+        //         fathers_name:
+        //             $tds.eq(1).text().trim(),
+
+        //         dob:
+        //             $tds.eq(2).attr("data-dob") || "",
+
+        //         age:
+        //             $tds.eq(2).attr("data-age") || "",
+
+        //         age_proof: $tds.eq(2).attr("data-age_proof") || "",
+        //         qual_proof: $tds.eq(4).attr("data-qual_proof") || "",
+
+        //         proprietor_address:
+        //             $tds.eq(3).text().trim(),
+
+        //         qualification:
+        //             $tds.eq(4).attr("data-qualification") || "",
+
+        //              age_proof: $tds.eq(2).attr("data-age_proof") || "",
+        //              qual_proof: $tds.eq(4).attr("data-qual_proof") || "",
+
+        //         qualification_text:
+        //             $tds.eq(4).attr("data-qual_text") || "",
+
+        //         present_business:
+        //             $tds.eq(5).text().trim(),
+
+        //         competency:
+        //             $tds.eq(6).attr("data-competency") || "",
+
+        //         competency_certno:
+        //             $tds.eq(6).attr("data-certno") || "",
+
+        //         ccfirstissue:
+        //             $tds.eq(6).attr("data-ccfirstissue") || "",
+
+        //         ccvalidityfrom:
+        //             $tds.eq(6).attr("data-ccvalidityfrom") || "",
+
+        //         ccvalidityto:
+        //             $tds.eq(6).attr("data-ccvalidityto") || "",
+
+        //         ccverify:
+        //             $tds.eq(6).attr("data-ccverify") ?? "",
+
+        //         ownership_type:
+        //             $tds.eq(7).find("input[name='ownership_type[]']").val() ||
+        //             $tds.eq(7).attr("data-ownership") ||
+        //             ""
+
+        //     });
+        // });
+
+        // // Append directors JSON
+        // formData.append(
+        //     "directors",
+        //     JSON.stringify(directors)
+        // );
+
+        // // Append individually indexed data
+        // directors.forEach((p, index) => {
+
+        //     formData.append(
+        //         `director_id[${index}]`,
+        //         p.id ?? ""
+        //     );
+
+        //     formData.append(
+        //         `director_name[${index}]`,
+        //         p.proprietor_name
+        //     );
+
+        //     // Managing Director - keep unchanged
+        //     formData.append(
+        //         `director_managing_director[${index}]`,
+        //         p.managing_director
+        //     );
+
+        //     formData.append(
+        //         `director_fathers_name[${index}]`,
+        //         p.fathers_name
+        //     );
+
+        //     formData.append(
+        //         `director_ownership_type[${index}]`,
+        //         p.ownership_type
+        //     );
+
+        //     formData.append(
+        //         `director_age[${index}]`,
+        //         p.age
+        //     );
+
+        //     formData.append(
+        //         `director_dob[${index}]`,
+        //         p.dob
+        //     );
+
+        //     formData.append(
+        //         `director_proprietor_address[${index}]`,
+        //         p.proprietor_address
+        //     );
+
+        //     formData.append(
+        //         `director_qualification[${index}]`,
+        //         p.qualification
+        //     );
+
+        //     formData.append(
+        //         `director_qual_text[${index}]`,
+        //         p.qualification_text
+        //     );
+
+        //     formData.append(
+        //         `director_present_business[${index}]`,
+        //         p.present_business
+        //     );
+
+        //     formData.append(
+        //         `director_competency[${index}]`,
+        //         p.competency
+        //     );
+
+        //     formData.append(
+        //         `director_competency_certno[${index}]`,
+        //         p.competency_certno
+        //     );
+
+        //     formData.append(
+        //         `director_ccfirstissue[${index}]`,
+        //         p.ccfirstissue
+        //     );
+
+        //     formData.append(
+        //         `director_ccvalidityfrom[${index}]`,
+        //         p.ccvalidityfrom
+        //     );
+
+        //     formData.append(
+        //         `director_ccvalidityto[${index}]`,
+        //         p.ccvalidityto
+        //     );
+
+        //        formData.append(
+        //         `director_age_proof[${index}]`,
+        //         p.age_proof
+        //     );
+
+        //     formData.append(
+        //         `director_qual_proof[${index}]`,
+        //         p.qual_proof
+        //     );
+
+        //     formData.append(
+        //         `director_ccverify[${index}]`,
+        //         p.ccverify
+        //     );
+
+        //         formData.append(
+        //         `director_age_proof[${index}]`,
+        //         p.age_proof
+        //     );
+
+        //     formData.append(
+        //         `director_qual_proof[${index}]`,
+        //         p.qual_proof
+        //     );
+
+        //     formData.append(`director_row_index[${index}]`, p.row_index);
+
+        // });
+
         let directors = [];
 
-        // Collect all director rows
         $("#director-section table tbody tr").each(function () {
 
             let $tr = $(this);
             let $tds = $tr.find("td");
 
-            let id = $tr.data("id") || null;
-
             directors.push({
 
-                id: id,
+                id: $tr.data("id") || null,
 
-               proprietor_name:
-                $tds.eq(0).attr("data-name") ||
-                $tds.eq(0).find("input").val() ||
-                $tds.eq(0).text().trim(),
+                proprietor_name:
+                    $tds.eq(0).attr("data-name") ||
+                    $tds.eq(0).find(".director-name").text().trim() ||
+                    $tds.eq(0).find("input").val()?.trim() ||
+                    "",
 
                 managing_director:
                     $tds.eq(0).attr("data-managing_director") || "no",
 
-                fathers_name:
-                    $tds.eq(1).text().trim(),
+                row_index: $tr.attr("data-row-index") || "",
 
-                dob:
-                    $tds.eq(2).attr("data-dob") || "",
+                fathers_name: $tds.eq(1).text().trim(),
 
-                age:
-                    $tds.eq(2).attr("data-age") || "",
+                dob: $tds.eq(2).attr("data-dob") || "",
+                age: $tds.eq(2).attr("data-age") || "",
 
                 age_proof: $tds.eq(2).attr("data-age_proof") || "",
                 qual_proof: $tds.eq(4).attr("data-qual_proof") || "",
 
-                proprietor_address:
-                    $tds.eq(3).text().trim(),
+                proprietor_address: $tds.eq(3).text().trim(),
 
-                qualification:
-                    $tds.eq(4).attr("data-qualification") || "",
+                qualification: $tds.eq(4).attr("data-qualification") || "",
+                qualification_text: $tds.eq(4).attr("data-qual_text") || "",
 
-                     age_proof: $tds.eq(2).attr("data-age_proof") || "",
-    qual_proof: $tds.eq(4).attr("data-qual_proof") || "",
+                present_business: $tds.eq(5).text().trim(),
 
-                qualification_text:
-                    $tds.eq(4).attr("data-qual_text") || "",
-
-                present_business:
-                    $tds.eq(5).text().trim(),
-
-                competency:
-                    $tds.eq(6).attr("data-competency") || "",
-
-                competency_certno:
-                    $tds.eq(6).attr("data-certno") || "",
-
-                ccfirstissue:
-                    $tds.eq(6).attr("data-ccfirstissue") || "",
-
-                ccvalidityfrom:
-                    $tds.eq(6).attr("data-ccvalidityfrom") || "",
-
-                ccvalidityto:
-                    $tds.eq(6).attr("data-ccvalidityto") || "",
-
-                ccverify:
-                    $tds.eq(6).attr("data-ccverify") ?? "",
+                competency: $tds.eq(6).attr("data-competency") || "",
+                competency_certno: $tds.eq(6).attr("data-certno") || "",
+                ccfirstissue: $tds.eq(6).attr("data-ccfirstissue") || "",
+                ccvalidityfrom: $tds.eq(6).attr("data-ccvalidityfrom") || "",
+                ccvalidityto: $tds.eq(6).attr("data-ccvalidityto") || "",
+                ccverify: $tds.eq(6).attr("data-ccverify") ?? "",
 
                 ownership_type:
                     $tds.eq(7).find("input[name='ownership_type[]']").val() ||
                     $tds.eq(7).attr("data-ownership") ||
                     ""
-
             });
         });
 
-        // Append directors JSON
-        formData.append(
-            "directors",
-            JSON.stringify(directors)
-        );
+        formData.append("directors", JSON.stringify(directors));
 
-        // Append individually indexed data
         directors.forEach((p, index) => {
 
-            formData.append(
-                `director_id[${index}]`,
-                p.id ?? ""
-            );
+            formData.append(`director_id[${index}]`, p.id ?? "");
+            formData.append(`director_name[${index}]`, p.proprietor_name);
+            formData.append(`director_managing_director[${index}]`, p.managing_director);
 
-            formData.append(
-                `director_name[${index}]`,
-                p.proprietor_name
-            );
+            formData.append(`director_fathers_name[${index}]`, p.fathers_name);
+            formData.append(`director_ownership_type[${index}]`, p.ownership_type);
 
-            // Managing Director - keep unchanged
-            formData.append(
-                `director_managing_director[${index}]`,
-                p.managing_director
-            );
+            formData.append(`director_age[${index}]`, p.age);
+            formData.append(`director_dob[${index}]`, p.dob);
+            formData.append(`director_proprietor_address[${index}]`, p.proprietor_address);
 
-            formData.append(
-                `director_fathers_name[${index}]`,
-                p.fathers_name
-            );
+            formData.append(`director_qualification[${index}]`, p.qualification);
+            formData.append(`director_qual_text[${index}]`, p.qualification_text);
+            formData.append(`director_present_business[${index}]`, p.present_business);
 
-            formData.append(
-                `director_ownership_type[${index}]`,
-                p.ownership_type
-            );
+            formData.append(`director_competency[${index}]`, p.competency);
+            formData.append(`director_competency_certno[${index}]`, p.competency_certno);
+            formData.append(`director_ccfirstissue[${index}]`, p.ccfirstissue);
+            formData.append(`director_ccvalidityfrom[${index}]`, p.ccvalidityfrom);
+            formData.append(`director_ccvalidityto[${index}]`, p.ccvalidityto);
 
-            formData.append(
-                `director_age[${index}]`,
-                p.age
-            );
-
-            formData.append(
-                `director_dob[${index}]`,
-                p.dob
-            );
-
-            formData.append(
-                `director_proprietor_address[${index}]`,
-                p.proprietor_address
-            );
-
-            formData.append(
-                `director_qualification[${index}]`,
-                p.qualification
-            );
-
-            formData.append(
-                `director_qual_text[${index}]`,
-                p.qualification_text
-            );
-
-            formData.append(
-                `director_present_business[${index}]`,
-                p.present_business
-            );
-
-            formData.append(
-                `director_competency[${index}]`,
-                p.competency
-            );
-
-            formData.append(
-                `director_competency_certno[${index}]`,
-                p.competency_certno
-            );
-
-            formData.append(
-                `director_ccfirstissue[${index}]`,
-                p.ccfirstissue
-            );
-
-            formData.append(
-                `director_ccvalidityfrom[${index}]`,
-                p.ccvalidityfrom
-            );
-
-            formData.append(
-                `director_ccvalidityto[${index}]`,
-                p.ccvalidityto
-            );
-
-               formData.append(
-                `director_age_proof[${index}]`,
-                p.age_proof
-            );
-
-            formData.append(
-                `director_qual_proof[${index}]`,
-                p.qual_proof
-            );
-
-            formData.append(
-                `director_ccverify[${index}]`,
-                p.ccverify
-            );
-
-                formData.append(
-                `director_age_proof[${index}]`,
-                p.age_proof
-            );
-
-            formData.append(
-                `director_qual_proof[${index}]`,
-                p.qual_proof
-            );
+            formData.append(`director_age_proof[${index}]`, p.age_proof);
+            formData.append(`director_qual_proof[${index}]`, p.qual_proof);
+            formData.append(`director_ccverify[${index}]`, p.ccverify);
 
             formData.append(`director_row_index[${index}]`, p.row_index);
-
         });
 
         // If draft and basic checks failed → stop right here
@@ -7617,29 +8062,30 @@ partners.forEach((p, index) => {
 
 
         // let bankValidity = $("input[name='bank_validity']").val().trim();
-        if (!checkBankValidity(bankValidity)) {
-            $(".nav-item").each(function () {
-                if ($(this).text().trim() === "Staff & Bank Details") {
-                    $(this).addClass("tab-error-bg");
-                    $(this).trigger("click");
-                }
-            });
+       if (!checkBankValidity(bankValidity)) {
 
-            $("#bank_validity_error").text(
-                "Minimum 1 year is required for Bank Solvency Validity Period.",
-            );
-
-            const bankValidityInput = $("input[name='bank_validity']")[0];
-            if (bankValidityInput) {
-                bankValidityInput.scrollIntoView({
-                    behavior: "smooth",
-                    block: "center",
+                $(".nav-item").each(function () {
+                    if ($(this).text().trim() === "Staff & Bank Details") {
+                        $(this).addClass("tab-error-bg");
+                        $(this).trigger("click");
+                    }
                 });
-                bankValidityInput.focus();
-            }
 
-            return false;
-        }
+                // Don't overwrite the Laravel error message here.
+
+                const bankValidityInput = $("input[name='bank_validity']")[0];
+
+                if (bankValidityInput) {
+                    bankValidityInput.scrollIntoView({
+                        behavior: "smooth",
+                        block: "center",
+                    });
+
+                    bankValidityInput.focus();
+                }
+
+                return false;
+            }
 
 
 
@@ -7949,6 +8395,11 @@ partners.forEach((p, index) => {
             success: function (response) {
                 const loginId = response.login_id;
                 const actionType = response.actionType;
+
+                  if (response.smsMessage) {
+                      showOtpToast(response.smsMessage);
+                    }
+
                 if (actionType === "draft") {
                     Swal.fire({
                         width: 450,
@@ -7990,6 +8441,34 @@ partners.forEach((p, index) => {
             },
         });
     }
+
+    function showOtpToast(message) {
+
+            const toast = document.createElement("div");
+
+            toast.textContent = message;
+
+            toast.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                z-index: 999999;
+                background: #198754;
+                color: white;
+                padding: 16px 25px;
+                border-radius: 8px;
+                box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+                max-width: 350px;
+                font-size: 14px;
+                line-height: 1.6;
+            `;
+
+            document.body.appendChild(toast);
+
+            setTimeout(function() {
+                toast.remove();
+            }, 30000);
+        }
 
     // -------------------------------------------------------------------------------------formA end--------------
 

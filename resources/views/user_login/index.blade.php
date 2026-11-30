@@ -1068,10 +1068,12 @@
                                                                         
                                         <tbody>
 
+                                          
+
                                             @if (isset($workflows_cl) && $workflows_cl->isNotEmpty())
 
                                                 @foreach ($workflows_cl as $index => $workflow)
-
+                                          
                                                     <tr>
 
                                                         {{-- S.NO --}}
@@ -1304,12 +1306,12 @@
 
                                                             @else
 
-                                                                @if ($workflow->appl_type == 'R')
+                                                                
 
                                                                     @if ($workflow->application_status == 'P')
 
                                                                         <span class="btn btn-sm btn-primary">
-                                                                            Renewal Form Submitted
+                                                                            Submitted
                                                                         </span>
 
                                                                     @elseif($workflow->application_status == 'F')
@@ -1318,32 +1320,10 @@
                                                                             In Progress
                                                                         </span>
 
-                                                                    @else
+                                                                     @elseif($workflow->application_status == 'R')
 
-                                                                        <span class="btn btn-sm btn-success">
-                                                                            Completed
-                                                                        </span>
-
-                                                                    @endif
-
-                                                                @else
-
-                                                                    @if ($workflow->application_status == 'P')
-
-                                                                        <span class="btn btn-sm btn-primary">
-                                                                            Submitted
-                                                                        </span>
-
-                                                                    @elseif ($workflow->application_status == 'F')
-
-                                                                        <span class="btn btn-sm btn-warning">
-                                                                            In Progress
-                                                                        </span>
-
-                                                                    @elseif ($workflow->application_status == 'RET')
-
-                                                                        <span class="btn btn-sm btn-return">
-                                                                            Returned
+                                                                        <span class="btn btn-sm btn-danger">
+                                                                            Rejected
                                                                         </span>
 
                                                                     @else
@@ -1354,7 +1334,7 @@
 
                                                                     @endif
 
-                                                                @endif
+                                                               
 
                                                             @endif
 
@@ -1438,6 +1418,7 @@
 
                                                         {{-- LICENSE NUMBER --}}
                                                         <td>
+                                                            
 
                                                             @if (!empty($workflow->license_number) && $workflow->application_status == 'A')
 
@@ -1585,6 +1566,12 @@
                                                                     </a>
 
                                                                 </span>
+
+                                                            @endif
+
+                                                            @if($workflow->application_status == 'R')
+                                                           <p class="text text-danger"> Reason For Rejection :</p>
+                                                                <span>{{ $workflow->reject_reason }} </span>
 
                                                             @endif
 

@@ -6,20 +6,26 @@ use App\Models\EA_Application_model;
 use App\Models\PaymentTransactionModel;
 use App\Services\FormAPayUSettlementService;
 use App\Services\PayUService;
+use App\Services\SMSTemplateService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+
+use Illuminate\Support\Facades\Validator;
 
 class FormAPayUController extends BaseController
 {
     public function initiate(Request $request, PayUService $payU)
     {
+
+        // dd($request->all()); exit;
         try {
             $request->validate([
                 'application_id' => 'required',
                 'amount' => 'required|numeric|min:0.01',
                 'actual_fees' => 'nullable|numeric|min:0',
                 'lateFee' => 'nullable|numeric|min:0',
+                'qc_fees' => 'nullable|numeric|min:0',
                 'lateMonths' => 'nullable|integer|min:0',
             ]);
 
@@ -38,6 +44,8 @@ class FormAPayUController extends BaseController
             $amount = (float) $request->amount;
             $lateFee = (int) round((float) ($request->input('lateFee', 0)));
             $lateMonths = (int) ($request->input('lateMonths', 0));
+
+            $qc_fees = (int) ($request->input('qc_fees', 0));
             $applicationFee = $request->filled('actual_fees')
                 ? (int) round((float) $request->input('actual_fees'))
                 : max(0, (int) round($amount) - $lateFee);
@@ -50,6 +58,8 @@ class FormAPayUController extends BaseController
                 'application_fee' => $applicationFee,
                 'late_fee' => $lateFee,
                 'late_months' => $lateMonths,
+
+                'qc_fees' => $qc_fees,
                 'gateway' => 'PAYU',
                 'status' => 'INITIATED',
             ]);
@@ -70,6 +80,7 @@ class FormAPayUController extends BaseController
                 'udf3' => (string) $lateMonths,
                 'udf4' => (string) $applicationFee,
                 'udf5' => 'CL',
+                'udf6' => (string) $qc_fees,
             ];
             $data['hash'] = $payU->generatePaymentHash($data);
 
@@ -281,12 +292,105 @@ class FormAPayUController extends BaseController
     {
         return response(
             '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Payment Error</title></head>'
-            . '<body style="font-family:sans-serif;padding:32px;">'
-            . '<h3>Unable to open payment gateway</h3>'
-            . '<p>' . e($message) . '</p>'
-            . '<p>You can close this window and try Pay Now again.</p>'
-            . '</body></html>',
+                . '<body style="font-family:sans-serif;padding:32px;">'
+                . '<h3>Unable to open payment gateway</h3>'
+                . '<p>' . e($message) . '</p>'
+                . '<p>You can close this window and try Pay Now again.</p>'
+                . '</body></html>',
             400
         );
+    }
+
+
+    public function paymentSuccessMessages(
+        Request $request,
+        SMSTemplateService $smsTemplateService
+    ) {
+
+        // dd($request->all()); exit;
+        $validator = Validator::make($request->all(), [
+            'application_id' => 'required',
+            'amount' => 'required|numeric|min:0',
+            'license_name' => 'required|string|max:100',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid payment details.',
+                'errors' => $validator->errors()
+            ], 422);
+        }
+
+        try {
+
+            $applicationId = $request->application_id;
+            $amount = $request->amount;
+            $licenseName = $request->license_name;
+            $appl_type = $request->appl_type;
+
+               // Template 1: Payment successful
+            $paymentSuccessMessage = $smsTemplateService->generateMessage(
+                3, // Replace with Payment Success temp_id
+                [
+                    'var1' => $applicationId,
+                    'var2' => $amount,
+
+                ]
+            );
+
+        // Template 2: Application submitted successfully
+            if($appl_type === 'N'){
+                $applicationSubmittedMessage = $smsTemplateService->generateMessage(
+                                4, // Replace with Application Submitted temp_id
+                                [
+
+                                    'var1' => $licenseName,
+                                    'var2' => $applicationId,
+                                ]
+                            );
+
+            } elseif($appl_type === 'A'){
+
+              $applicationSubmittedMessage = $smsTemplateService->generateMessage(
+                                12, // Replace with Application Submitted temp_id
+                                [
+                                    'var' => $applicationId,
+                                ]
+                            );
+
+            } else {
+
+              $applicationSubmittedMessage = $smsTemplateService->generateMessage(
+                                11, // Replace with Application Submitted temp_id
+                                 [
+                                    'var' => $applicationId,
+                                ]
+                            );
+
+            }
+
+            // dd($paymentSuccessMessage, $applicationSubmittedMessage); exit;
+
+            return response()->json([
+                'success' => true,
+                'messages' => [
+                    $paymentSuccessMessage,
+                    $applicationSubmittedMessage,
+                ]
+            ]);
+        } catch (\Throwable $e) {
+
+            Log::error('Payment Success SMS Message Error', [
+                'message' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to generate payment messages.'
+            ], 500);
+        }
     }
 }

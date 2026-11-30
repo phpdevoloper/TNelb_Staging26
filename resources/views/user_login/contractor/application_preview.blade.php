@@ -688,6 +688,12 @@
     };
 
     $businessAddress = trim(preg_replace('/\s+/', ' ', (string) ($applicant_data->business_address ?? '')) ?? '');
+    $addressLine1 = trim(preg_replace('/\s+/', ' ', (string) ($applicant_data->address_line1 ?? '')) ?? '');
+    $addressLine2 = trim(preg_replace('/\s+/', ' ', (string) ($applicant_data->address_line2 ?? '')) ?? '');
+    $city = trim(preg_replace('/\s+/', ' ', (string) ($applicant_data->city ?? '')) ?? '');
+    $state = trim(preg_replace('/\s+/', ' ', (string) ($applicant_data->state ?? '')) ?? '');
+    $pincode = trim(preg_replace('/\s+/', ' ', (string) ($applicant_data->pincode ?? '')) ?? '');
+
     $ownershipCode = strtolower(trim((string) ($applicant_data->application_ownershiptype ?? '')));
     $ownershipLabel = match ($ownershipCode) {
         'pr' => 'Proprietor',
@@ -823,9 +829,26 @@
                             <dt><span>1.</span> Name of the Applicant</dt>
                             <dd><span>:</span> {{ $applicant_data->applicant_name ?: '—' }}</dd>
                         </div>
+                       
                         <div>
-                            <dt><span>2.</span> Business address</dt>
-                            <dd><span>:</span> {{ $businessAddress !== '' ? $businessAddress : '—' }}</dd>
+                            <dt><span>2.</span> Business Address Line 1</dt>
+                            <dd><span>:</span> {{ $addressLine1 !== '' ? $addressLine1 : '—' }}</dd>
+                        </div>
+                        <div>
+                            <dt><span></span> Business Address Line 2</dt>
+                            <dd><span>:</span> {{ $addressLine2 !== '' ? $addressLine2 : '—' }}</dd>
+                        </div>
+                        <div>
+                            <dt><span></span> City</dt>
+                            <dd><span>:</span> {{ $city !== '' ? $city : '—' }}</dd>
+                        </div>
+                        <div>
+                            <dt><span></span> State</dt>
+                            <dd><span>:</span> {{ $state !== '' ? $state : '—' }}</dd>
+                        </div>
+                         <div>
+                            <dt><span></span> Pincode</dt>
+                            <dd><span>:</span> {{ $pincode !== '' ? $pincode : '—' }}</dd>
                         </div>
                         <div>
                             <dt><span>3.</span> Ownership Type</dt>

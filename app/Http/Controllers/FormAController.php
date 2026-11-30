@@ -17,6 +17,7 @@ use App\Models\Tnelb_cl_validitycheck;
 use App\Models\Tnelb_EA_QC_model;
 use App\Models\TnelbApplicantStaffDetail;
 use App\Services\Competency\CompetencyCertificateService;
+use App\Services\SMSTemplateService;
 use Carbon\Carbon;
 use Exception;
 // use Illuminate\Contracts\Validation\Rule;
@@ -3923,14 +3924,16 @@ class FormAController extends BaseController
         ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, SMSTemplateService $smsTemplateService)
     {
+
+    // dd($request->all()); exit;
 
         $sessionId = session()->getId();
 
-        $request->merge([
-            'aadhaar' => preg_replace('/\D/', '', $request->aadhaar)
-        ]);
+        // $request->merge([
+        //     'aadhaar' => preg_replace('/\D/', '', $request->aadhaar)
+        // ]);
         $isDraft = $request->input('form_action') === 'draft';
         $recordId = trim((string) $request->input('record_id', ''));
 
@@ -3941,7 +3944,17 @@ class FormAController extends BaseController
             // Draft mode: minimal required fields, rest nullable
             $rules = [
                 'applicant_name' => 'required|string|max:255',
-                'business_address' => 'required|string|max:500',
+
+                // 'business_address' => 'required|string|max:500',
+
+                'address_line1' => 'required|string|max:500',
+                // 'address_line2' => 'required|string|max:500',
+                'city' => 'required|string|max:500',
+                'state' => 'required|string|max:500',
+                'district' => 'required|string|max:500',
+
+                'pincode' => 'required',
+
                 'form_name' => 'required|string|max:255',
                 'license_name' => 'required|string|max:255',
                 'appl_type' => 'required',
@@ -3982,7 +3995,14 @@ class FormAController extends BaseController
             // Final submission: all required fields
             $rules = [
                 'applicant_name' => 'required|string|max:255',
-                'business_address' => 'required|string|max:500',
+
+                'address_line1' => 'required|string|max:500',
+                // 'address_line2' => 'required|string|max:500',
+                'city' => 'required|string|max:500',
+                'state' => 'required|string|max:500',
+                'district' => 'required|string|max:500',
+
+                'pincode' => 'required',
 
                 'application_ownershiptype' => 'required|string',
 
@@ -6872,6 +6892,9 @@ class FormAController extends BaseController
                         'dt_submit'  => $this->dbNow,
                         'updated_at' => $this->dbNow,
                     ]);
+                    $smsMessage = $smsTemplateService->generateMessage(13, [
+                        'var' => $applicationId
+                    ]);
                 // $this->datastore_history($applicationId);
                 return response()->json([
                     'draft_status'    => false,
@@ -6880,6 +6903,7 @@ class FormAController extends BaseController
                     'transaction_id'  => null,
                     'application_type' => 'D',
                     'dbNow'           => $this->formaMetaSubmitDate($applicationId),
+                    'smsMessage' => $smsMessage
                 ]);
             }
 
@@ -7155,7 +7179,7 @@ class FormAController extends BaseController
 
 
 
-    public function storerenewal(Request $request)
+    public function storerenewal(Request $request, SMSTemplateService $smsTemplateService)
     {
 
         // dd($request->old_application); exit;
@@ -7164,9 +7188,9 @@ class FormAController extends BaseController
 
         $sessionId = session()->getId();
 
-        $request->merge([
-            'aadhaar' => preg_replace('/\D/', '', $request->aadhaar)
-        ]);
+        // $request->merge([
+        //     'aadhaar' => preg_replace('/\D/', '', $request->aadhaar)
+        // ]);
         $isDraft = $request->input('form_action') === 'draft';
         $recordId = trim((string) $request->input('record_id', ''));
 
@@ -7177,7 +7201,15 @@ class FormAController extends BaseController
             // Draft mode: minimal required fields, rest nullable
             $rules = [
                 'applicant_name' => 'required|string|max:255',
-                'business_address' => 'required|string|max:500',
+                // 'business_address' => 'required|string|max:500',
+                 'address_line1' => 'required|string|max:500',
+                // 'address_line2' => 'required|string|max:500',
+                'city' => 'required|string|max:500',
+                'state' => 'required|string|max:500',
+                'district' => 'required|string|max:500',
+
+                'pincode' => 'required',
+
                 'form_name' => 'required|string|max:255',
                 'license_name' => 'required|string|max:255',
                 'appl_type' => 'required',
@@ -7218,7 +7250,14 @@ class FormAController extends BaseController
             // Final submission: all required fields
             $rules = [
                 'applicant_name' => 'required|string|max:255',
-                'business_address' => 'required|string|max:500',
+                // 'business_address' => 'required|string|max:500',
+                 'address_line1' => 'required|string|max:500',
+                // 'address_line2' => 'required|string|max:500',
+                'city' => 'required|string|max:500',
+                'state' => 'required|string|max:500',
+                'district' => 'required|string|max:500',
+
+                'pincode' => 'required',
 
                 'application_ownershiptype' => 'required|string',
 
@@ -10307,6 +10346,12 @@ class FormAController extends BaseController
             //     'license_name'   => $request->license_name,
             // ]);
 
+              $smsMessage = $smsTemplateService->generateMessage(11, [
+                        'var' => $applicationId
+                    ]);
+
+                    // dd($smsMessage); exit;
+
             return response()->json([
                 'draft_status' => $isDraft,
                 'message' => 'Payment Processed!',
@@ -10314,6 +10359,8 @@ class FormAController extends BaseController
                 'transaction_id' => null,
                 'qcfees'     => $qcFee ?? 0,
                 'dbNow'      => $this->formaMetaSubmitDate($applicationId),
+                'smsMessage' => $smsMessage
+
             ]);
         }
 
@@ -10467,9 +10514,9 @@ class FormAController extends BaseController
     public function store_bk(Request $request)
     {
         $isDraft = $request->input('form_action') === 'draft';
-        $request->merge([
-            'aadhaar' => preg_replace('/\D/', '', $request->aadhaar)
-        ]);
+        // $request->merge([
+        //     'aadhaar' => preg_replace('/\D/', '', $request->aadhaar)
+        // ]);
         // ✅ Validation Rules
         $rules = [
             'applicant_name' => 'required|string|max:255',
@@ -10840,13 +10887,20 @@ class FormAController extends BaseController
         $isDraft = $request->input('form_action') === 'draft';
 
 
-        $request->merge([
-            'aadhaar' => preg_replace('/\D/', '', $request->aadhaar)
-        ]);
+        // $request->merge([
+        //     'aadhaar' => preg_replace('/\D/', '', $request->aadhaar)
+        // ]);
 
         $rules = [
             'applicant_name'                => 'required|string|max:255',
-            'business_address'              => 'required|string|max:500',
+            // 'business_address'              => 'required|string|max:500',
+             'address_line1' => 'required|string|max:500',
+                // 'address_line2' => 'required|string|max:500',
+                'city' => 'required|string|max:500',
+                'state' => 'required|string|max:500',
+                'district' => 'required|string|max:500',
+
+                'pincode' => 'required',
             'authorised_name_designation'   => 'required',
             'authorised_name'               => 'nullable|string|max:255',
             'authorised_designation'        => 'nullable|string|max:255',

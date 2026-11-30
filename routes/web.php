@@ -49,6 +49,7 @@ use App\Http\Controllers\PayUPaymentController;
 use App\Http\Controllers\FormAPayUController;
 use App\Http\Controllers\PaymentMaintenanceController;
 use App\Http\Controllers\PreviewController;
+use App\Http\Controllers\SMSTemplateController;
 
 # Public Pages
 
@@ -75,7 +76,8 @@ Route::get('/feedback', [IndexController::class, 'feedback'])->name('feedback');
 
 Route::post('/check-mobile', [RegisterController::class, 'checkMobile'])->name('check-mobile');
 Route::post('/generate-otp', [RegisterController::class, 'generateOtp'])->name('generate-otp');
-Route::post('/verify-otp', [RegisterController::class, 'verifyOtp'])->name('verify-otp');
+Route::post('/verify-otp', [RegisterController::class, 'verifyOtp'])
+    ->name('verify-otp');
 
 Route::get('/register', [RegisterController::class, 'register'])->name('register');
 Route::post('/register', [RegisterController::class, 'store'])->name('register.store');
@@ -110,7 +112,28 @@ Route::get('/reload-captcha', [LoginController::class, 'reloadCaptcha']);
 
 # Protected Routes (Logged-in Users Only)
 
+Route::post('/payment/success-messages', [
+    FormAPayUController::class,
+    'paymentSuccessMessages'
+])->name('payment.success.messages');
+
 Route::middleware(['auth'])->group(function () {
+
+
+    // payment success--------------
+//     Route::post('/payment/success-messages', [
+//     FormAPayUController::class,
+//     'paymentSuccessMessages'
+// ])->name('payment.success.messages');
+
+// ------------sms template info-----------------
+
+    Route::post('/get-sms-template', [SMSTemplateController::class, 'index']);
+
+    Route::post('/generate-sms-template', [SMSTemplateController::class, 'index'])
+    ->name('sms.template.generate');
+
+
     Route::get('/user_login', [RegisterController::class, 'user_login'])->name('user_login');
 
     # Payment maintenance (testing only — logged-in users)
@@ -120,9 +143,6 @@ Route::middleware(['auth'])->group(function () {
     Route::delete('/payment-maintenance/payment-transactions', [PaymentMaintenanceController::class, 'deletePaymentTransactions'])->name('payment.maintenance.delete_payment_transactions');
 
     Route::get('/apply-form-s', [RegisterController::class, 'apply_form_s'])->name('apply-form-s');
-    Route::get('/form-s/board-meeting/verify', [FormController::class, 'verifyBoardMeeting'])
-        ->middleware('throttle:60,1')
-        ->name('form-s.board-meeting.verify');
 
     Route::get('/apply-form-w', [FormWController::class, 'create'])->name('apply-form-w');
     Route::get('/apply-form-wh', [FormWHController::class, 'create'])->name('apply-form-wh');

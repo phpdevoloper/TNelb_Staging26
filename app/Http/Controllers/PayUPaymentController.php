@@ -86,6 +86,8 @@ class PayUPaymentController extends BaseController
                 'udf2' => (string) $lateFee,
                 'udf3' => (string) $lateMonths,
                 'udf4' => (string) $applicationFee,
+
+                
             ];
             $data['hash'] = $payU->generatePaymentHash($data);
 

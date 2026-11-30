@@ -15,6 +15,7 @@ use App\Models\Tnelb_banksolvency_a;
 use App\Models\Tnelb_cl_validitycheck;
 use App\Models\Tnelb_Equimentsuser_cl;
 use App\Models\TnelbApplicantStaffDetail;
+use App\Services\SMSTemplateService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 
@@ -200,7 +201,7 @@ class ReturnapplicantController extends BaseController
 
 
 
-    public function storereturn(Request $request)
+    public function storereturn(Request $request, SMSTemplateService $smsTemplateService)
     {
         // dd($request->all()); exit;
         $sessionId = session()->getId();
@@ -221,12 +222,23 @@ class ReturnapplicantController extends BaseController
             // Draft mode: minimal required fields, rest nullable
             $rules = [
                 'applicant_name' => 'required|string|max:255',
-                'business_address' => 'required|string|max:500',
+
+                
+                'address_line1' => 'required|string|max:500',
+                // 'address_line2' => 'required|string|max:500',
+                'city' => 'required|string|max:500',
+                'state' => 'required|string|max:500',
+                'district' => 'required|string|max:500',
+
+                'pincode' => 'required',
+               
                 'form_name' => 'required|string|max:255',
                 'license_name' => 'required|string|max:255',
                 'appl_type' => 'required',
 
                 'application_ownershiptype' => 'nullable|string',
+
+                
 
                 // Optional fields in draft mode
                 'authorised_name_designation' => 'nullable|string|max:255',
@@ -262,8 +274,16 @@ class ReturnapplicantController extends BaseController
             // Final submission: all required fields
             $rules = [
                 'applicant_name' => 'required|string|max:255',
-                'business_address' => 'required|string|max:500',
 
+                
+                'address_line1' => 'required|string|max:500',
+                // 'address_line2' => 'required|string|max:500',
+                'city' => 'required|string|max:500',
+                'state' => 'required|string|max:500',
+                'district' => 'required|string|max:500',
+
+                'pincode' => 'required',
+               
                 // 'application_ownershiptype' => 'required|string',
 
                 'previous_contractor_license' => 'required|string|max:10',
@@ -3070,7 +3090,7 @@ class ReturnapplicantController extends BaseController
             }
         });
 
-        if (!$isDraft) {
+        
 
             // dd('111');exit;
 
@@ -3109,36 +3129,40 @@ class ReturnapplicantController extends BaseController
                 ]);
 
 
+                $smsMessage = $smsTemplateService->generateMessage(10, [
+                                'var' => $applicationId
+                            ]);
             return response()->json([
-                'draft_status' => $isDraft,
+                // 'draft_status' => $isDraft,
                 'actionType' => $request->input('form_action'),
                 'message' => 'Application Submitted!',
                 'login_id' => $applicationId,
                 'transaction_id' => '',
+                 'smsMessage' => $smsMessage
             ]);
-        }
+        
 
-        //  DB::table('ccl_forma_meta')
-        //         ->where('application_id', $applicationId)
-        //          ->update([
-        //                     'payment_status'   => $request->input('form_action'),
+     
+        // DB::table('ccl_forma_meta')
+        //     ->where('application_id', $applicationId)
+        //     ->update([
+        //         'application_status'   => 'RETD',
 
-        //                 ]);
+        //     ]);
 
-        // dd('1111');exit;
-        DB::table('ccl_forma_meta')
-            ->where('application_id', $applicationId)
-            ->update([
-                'application_status'   => 'RETD',
+        //         $smsMessage = $smsTemplateService->generateMessage(10, [
+        //                         'var' => $applicationId
+        //                     ]);
 
-            ]);
-        return response()->json([
-            'message' => 'Draft',
-            'actionType' => $request->input('form_action'),
-            'login_id' => $applicationId,
-            'transaction_id' => '',
-            'draft_status' => $isDraft
-        ]);
+            
+        // return response()->json([
+        //     'message' => 'Draft',
+        //     'actionType' => $request->input('form_action'),
+        //     'login_id' => $applicationId,
+        //     'transaction_id' => '',
+        //     'draft_status' => $isDraft,
+        //     'smsMessage' => $smsMessage
+        // ]);
     }
     // ---------------------form ea   -----------------------------------------------------------------
     public function storereturn_bk(Request $request)

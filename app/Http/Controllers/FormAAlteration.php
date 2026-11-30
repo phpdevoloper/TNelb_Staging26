@@ -38,6 +38,7 @@ use Illuminate\Support\Facades\File;
 
 
 use App\Models\Tnelb_cl_validitycheck;
+use App\Services\SMSTemplateService;
 
 class FormAAlteration extends BaseController
 {
@@ -417,20 +418,22 @@ class FormAAlteration extends BaseController
                 // -------------------------------------------------
 
                 $copyTableRecords(
-                    'cl_ownership_table',
-                    DB::table('cl_ownership_table')
-                        ->where('application_id', $old_application_id)
-                );
+                        'cl_ownership_table',
+                        DB::table('cl_ownership_table')
+                            ->where('application_id', $old_application_id)
+                            ->orderBy('id', 'ASC')
+                    );
 
-                // -------------------------------------------------
-                // 2. All Staff (QC, QSC, B, C, etc.)
-                // -------------------------------------------------
+                    // -------------------------------------------------
+                    // 2. All Staff (ID ASC)
+                    // -------------------------------------------------
 
-                $copyTableRecords(
-                    'cl_staff_tbl',
-                    DB::table('cl_staff_tbl')
-                        ->where('application_id', $old_application_id)
-                );
+                    $copyTableRecords(
+                        'cl_staff_tbl',
+                        DB::table('cl_staff_tbl')
+                            ->where('application_id', $old_application_id)
+                            ->orderBy('id', 'ASC')
+                    );
 
                 // -------------------------------------------------
                 // 3. Applicant Documents
@@ -827,7 +830,7 @@ class FormAAlteration extends BaseController
         }
     }
 
-    public function storeAlter(Request $request)
+    public function storeAlter(Request $request, SMSTemplateService $smsTemplateService)
     {
 
 
@@ -847,7 +850,13 @@ class FormAAlteration extends BaseController
             // Draft mode: minimal required fields, rest nullable
             $rules = [
                 'applicant_name' => 'required|string|max:255',
-                'business_address' => 'required|string|max:500',
+                'address_line1' => 'required|string|max:500',
+                // 'address_line2' => 'required|string|max:500',
+                'city' => 'required|string|max:500',
+                'state' => 'required|string|max:500',
+                'district' => 'required|string|max:500',
+
+                'pincode' => 'required',
                 'form_name' => 'required|string|max:255',
                 'license_name' => 'required|string|max:255',
                 'appl_type' => 'required',
@@ -888,7 +897,13 @@ class FormAAlteration extends BaseController
             // Final submission: all required fields
             $rules = [
                 'applicant_name' => 'required|string|max:255',
-                'business_address' => 'required|string|max:500',
+                  'address_line1' => 'required|string|max:500',
+                // 'address_line2' => 'required|string|max:500',
+                'city' => 'required|string|max:500',
+                'state' => 'required|string|max:500',
+                'district' => 'required|string|max:500',
+
+                'pincode' => 'required',
 
                 'application_ownershiptype' => 'required|string',
 
@@ -1009,7 +1024,12 @@ class FormAAlteration extends BaseController
         }
 
         //  Save Bank Solvency data in separate table
+
+
+
         if (!empty($request->bank_address) || !empty($request->bank_validity) || !empty($request->bank_amount)) {
+
+            
 
 
             $bankData = [
@@ -3768,6 +3788,9 @@ class FormAAlteration extends BaseController
                 ->get();
 
 
+                // dd($qc_old); exit;
+
+
             // ==========================================================
             // NEW APPLICATION QC / QSC
             // ==========================================================
@@ -3912,19 +3935,27 @@ class FormAAlteration extends BaseController
                     'payment_status' => 'paid'
                 ]));
 
+            $smsMessage = $smsTemplateService->generateMessage(12, [
+                        'var' => $applicationId
+                    ]);
+
+           
 
 
-            return response()->json([
-                'draft_status' => $isDraft,
-                'message' => 'Payment Processed!',
-                'login_id' => $applicationId,
-                'transaction_id' => $transactionId,
-                'qcfees'     => $qcFee,
+                    return response()->json([
+                        'draft_status' => $isDraft,
+                        'message' => 'Payment Processed!',
+                        'login_id' => $applicationId,
+                        'transaction_id' => $transactionId,
+                        'qcfees'     => $qcFee,
+                        'dbNow' => $dbNow,
+                        'smsMessage' => $smsMessage
 
-                'dbNow' => $dbNow,
-
-            ]);
+                    ]);
+            
         }
+
+        
 
         return response()->json([
             'message' => 'Draft',
