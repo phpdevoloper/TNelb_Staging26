@@ -50,6 +50,7 @@ use App\Http\Controllers\FormAPayUController;
 use App\Http\Controllers\PaymentMaintenanceController;
 use App\Http\Controllers\PreviewController;
 use App\Http\Controllers\SMSTemplateController;
+use Illuminate\Support\Facades\DB;
 
 # Public Pages
 
