@@ -360,18 +360,24 @@
             {{-- ── Card header ── --}}
             <div class="fs-card-header">
                 <div class="header-titles">
-                    <h5>Application for Power Generating Station Operation &amp; Maintenance Competency Certificate</h5>
-                    <h5 class="tamil-title">மின்சார உற்பத்தி நிலையத்தின் செயல்பாடு மற்றும் பராமரிப்பு திறன் சான்றிதழுக்கான விண்ணப்பம்</h5>
-                    <span class="form-badge">FORM - {{ $formName }} / Certificate {{ $formName }}</span>
+                    @php
+                        $isDigitizationDraft = strtoupper(trim((string) ($application_details->appl_type ?? ''))) === 'D';
+                    @endphp
+                    @if($isDigitizationDraft)
+                        {{-- Same wording as user_login/digitization/apply-form-p_d --}}
+                        <h5>Digitization of Power Generating Station Operation &amp; Maintenance Competency Certificate</h5>
+                        <h5 class="tamil-title">மின் உற்பத்தி நிலையம் செயலாக்கம் மற்றும் பராமரிப்புக்கான தகுதிச் சான்றிதழை மின்னணுமயமாக்குதல்</h5>
+                        <span class="form-badge">Form P / Certificate D</span>
+                    @else
+                        <h5>Application for Power Generating Station Operation &amp; Maintenance Competency Certificate</h5>
+                        <h5 class="tamil-title">மின் உற்பத்தி நிலையம் செயலாக்கம் மற்றும் பராமரிப்புக்கான தகுதிச் சான்றிதழ் பெறுவதற்கான விண்ணப்பம்</h5>
+                        <span class="form-badge">Form {{ $formName }}</span>
+                    @endif
                     @if($isReturned)
                         <h5 class="draft-title">Returned Application</h5>
                     @else
                         <span class="form-substatus">Draft</span>
                     @endif
-                </div>
-                <div class="instructions-link">
-                    <span class="text-white font-weight-bold" style="font-size:.82rem;">Instructions &nbsp;</span>
-                    <a href="{{ url('assets/pdf/form_p_notes.pdf') }}" target="_blank">English <i class="fa fa-file-pdf-o"></i> (8 KB)</a>
                 </div>
             </div>
 
@@ -474,7 +480,7 @@
                                 <div class="col-12 col-md-6">
                                     <div class="fs-field-label">2. Father's Name <span class="req">*</span></div>
                                     <div class="fs-field-tamil">தகப்பனார் பெயர்</div>
-                                    <input autocomplete="off" class="form-control" id="Fathers_Name" name="fathers_name" type="text" value="{{ isset($application_details) ? $application_details->fathers_name : '' }}" maxlength="80">
+                                    <input autocomplete="off" class="form-control" id="Fathers_Name" name="fathers_name" type="text" value="{{ isset($application_details) ? $application_details->fathers_name : '' }}" maxlength="80" placeholder="e.g. Arun Srinivasakannan G">
                                     <span class="error-message text-danger"></span>
                                 </div>
                                 @php
@@ -601,7 +607,7 @@
                                                             <select name="year_of_passing[]" class="form-control" style="flex:1;min-width:0;">
                                                                 <option value="0" disabled {{ empty($edu->year_of_passing) ? 'selected' : '' }}>Select Year</option>
                                                                 @php $currentYear = date('Y'); @endphp
-                                                                @for ($year = $currentYear; $year >= 1980; $year--)
+                                                                @for ($year = $currentYear; $year >= 1900; $year--)
                                                                     <option value="{{ $year }}" {{ $edu->year_of_passing == $year ? 'selected' : '' }}>{{ $year }}</option>
                                                                 @endfor
                                                             </select>
@@ -661,7 +667,7 @@
                                                         <select name="year_of_passing[]" class="form-control" style="flex:1;min-width:0;">
                                                             <option value="0">Select Year</option>
                                                             @php $currentYear = date('Y'); @endphp
-                                                            @for ($year = $currentYear; $year >= 1980; $year--)
+                                                            @for ($year = $currentYear; $year >= 1900; $year--)
                                                                 <option value="{{ $year }}">{{ $year }}</option>
                                                             @endfor
                                                         </select>
@@ -689,14 +695,14 @@
 
                             {{-- (ii) Institute table --}}
                             <div class="fp-return-block{{ $retLockClass('education') }}" data-return-section="education">
-                            <div class="fs-field-label mb-2">(ii) Institute in which the applicant has undergone the training and the period <span class="req">*</span> <span style="font-weight:400;font-size:.78rem;">(Upload the documents)</span></div>
-                            <div class="fs-field-tamil mb-2">விண்ணப்பதாரர் பயிற்சி பெற்ற நிறுவனம் மற்றும் பயிற்சி பெற்ற காலம் <span style="font-size:.72rem;">(ஆவணங்களை பதிவேற்ற வேண்டும்)</span></div>
+                            <div class="fs-field-label mb-2">(ii) Institution Name and Training duration <span class="req">*</span> <span style="font-weight:400;font-size:.78rem;">(Upload the documents)</span></div>
+                            <div class="fs-field-tamil mb-2">நிறுவனத்தின் பெயர் மற்றும் பயிற்சி காலம் <span style="font-size:.72rem;">(ஆவணங்களை பதிவேற்ற வேண்டும்)</span></div>
                             <div class="fs-table-wrap mb-4">
                                 <table class="table table-bordered" id="institute-table">
                                     <thead>
                                         <tr>
                                             <th>S.No</th>
-                                            <th style="width:22%">Institute Name &amp; Address</th>
+                                            <th style="width:22%">Institution Name &amp; Address</th>
                                             <th>From date</th>
                                             <th>To date</th>
                                             <th>Year / Month / Day</th>
@@ -779,8 +785,12 @@
 
                             {{-- (iii) Power Station table --}}
                             <div class="fp-return-block{{ $retLockClass('experience') }}" data-return-section="experience">
-                            <div class="fs-field-label mb-2">(iii) Power Station to which he is attached at present <span style="font-weight:400;font-size:.78rem;">(Upload the documents)</span></div>
-                            <div class="fs-field-tamil mb-2">தற்போது பணியாற்றும் மின்சார நிலையம் மற்றும் பயிற்சி பெற்ற காலம் <span style="font-size:.72rem;">(ஆவணங்களை பதிவேற்ற வேண்டும்)</span></div>
+                            <div class="fs-field-label mb-2">(iii) Power Station to which the application is attached at present <span style="font-weight:400;font-size:.78rem;">(Upload the documents)</span></div>
+                            <div class="fs-field-tamil mb-2">விண்ணப்பதாரர் தற்போது பணிபுரியும் மின் உற்பத்தி நிலையத்தின் பெயர் &amp; பணிக்காலம் <span style="font-size:.72rem;">(ஆவணங்களை பதிவேற்ற வேண்டும்)</span></div>
+                            <div class="text-danger mb-2" style="font-size:.78rem;" id="work-experience-certificate-note">
+                                Requirement: You must upload a valid experience certificate issued by the Head of the Power Generating Station (not below the rank of Chief Engineer).
+                                <br><span class="tamil-note" lang="ta">தேவை: மின் உற்பத்தி நிலையத் தலைவரால் (தலைமைப் பொறியாளர் நிலைக்குக் குறையாத அதிகாரி) வழங்கப்பட்ட செல்லுபடியாகும் அனுபவச் சான்றிதழைப் பதிவேற்ற வேண்டும்.</span>
+                            </div>
                             <div class="fs-table-wrap mb-4">
                                 <table class="table table-bordered" id="work-table">
                                     <thead>
@@ -1121,8 +1131,8 @@
                             <input type="checkbox" id="declarationCheckbox" required {{ $isReturned ? 'checked' : '' }}>
                             <span class="checkmark"></span>
                             <div class="decl-text">
-                                I hereby declare that all the details mentioned above are correct and true to the best of my knowledge. I request you to issue me the qualification certificate. <span class="req">*</span>
-                                <span class="tamil">என் அறிவுக்கு எட்டியவரை மேலே குறிப்பிட்டுள்ள விவரங்கள் யாவும் சரியானவை எனவும் உண்மையானவை எனவும் உறுதி கூறுகிறேன். தகுதி சான்றிதழ் எனக்கு வழங்குமாறு வேண்டுகிறேன்.</span>
+                                I hereby declare that all the details mentioned above are correct and true to the best of my knowledge.<span class="req">*</span>
+                                <span class="tamil">என் அறிவின் படி மேலே குறிப்பிட்டுள்ள விவரங்கள் அனைத்தும் சரியானதும் உண்மையானதுமாக இருப்பதாக நான் இங்கே அறிவிக்கிறேன்.</span>
                             </div>
                         </label>
                         <span id="checkboxError" class="text-danger mt-2 d-block" style="display:none!important;font-size:.82rem;">Please check the declaration box before proceeding.</span>
@@ -1319,7 +1329,7 @@
 
             let currentYear = new Date().getFullYear();
             let yearOptions = '<option value="">Select Year</option>';
-            for (let year = currentYear; year >= 1980; year--) {
+            for (let year = currentYear; year >= 1900; year--) {
                 yearOptions += `<option value="${year}">${year}</option>`;
             }
 

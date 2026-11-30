@@ -329,6 +329,8 @@
                         // let total_charge = Number(amount) + Number(serviceCharge);
                         let lateFeeRow = "";
                         if (lateFee > 0) {
+
+                            lateFee = lateMonths * lateFee;
                             lateFeeRow = `
                                 <tr>
                                     <th style="text-align: left; padding: 6px 10px; color: #555;">Late Fees (${lateMonths} Months)</th>
@@ -662,6 +664,25 @@
                 opts.isFormP === true,
                 { feeExempt: false }
             );
+
+            // Form P: after a successful payment go to the dashboard, where the submitted application now is.
+            // The delay keeps the Download button usable on the success popup.
+            if (opts.isFormP === true) {
+                var seconds = 10;
+                var dashboardTarget = cfg.dashboardUrl || ((typeof BASE_URL !== 'undefined' ? BASE_URL : '') + '/dashboard');
+                var $note = $('<p id="ps_redirect_note" class="text-muted small text-center mt-2 mb-0"></p>');
+                $('#paymentSuccessModal .modal-body').first().append($note);
+                var tick = function () {
+                    $note.text('You will be taken to your dashboard in ' + seconds + ' second' + (seconds === 1 ? '' : 's') + '.');
+                    if (seconds <= 0) {
+                        window.location.href = dashboardTarget;
+                        return;
+                    }
+                    seconds--;
+                    setTimeout(tick, 1000);
+                };
+                tick();
+            }
         }
 
         function finishPending(message) {
@@ -853,7 +874,7 @@
         } else {
             url = (language === 'tamil')
                 ? `${(cfg.baseUrl || (typeof BASE_URL !== "undefined" ? BASE_URL : "")).replace(/\/$/, "")}/generateTamilPDF/${window.paymentAppId}`
-                : `${(cfg.baseUrl || (typeof BASE_URL !== "undefined" ? BASE_URL : "")).replace(/\/$/, "")}/generate-pdf/${window.paymentAppId}`;
+                : `${(cfg.baseUrl || (typeof BASE_URL !== "undefined" ? BASE_URL : "")).replace(/\/$/, "")}/application-pdf/${window.paymentAppId}`;
         }
         window.open(url, '_blank');
     }
@@ -956,6 +977,7 @@
                 const applicantName = params.get('applicant_name') || 'N/A';
                 const licenceName = params.get('licence_name') || 'N/A';
                 const formType = params.get('form_type') || 'New Application';
+                const returnedFormName = String(params.get('form_name') || '').toUpperCase();
                 const transactionDate = params.get('transaction_date')
                     || new Date().toLocaleDateString('en-GB');
 
@@ -971,7 +993,7 @@
                     amount,
                     formType,
                     licenceName,
-                    false,
+                    returnedFormName === 'P',
                     { feeExempt: false }
                 );
 
@@ -2020,9 +2042,15 @@
 
                 const $eduTable = $('#education-table');
                 if ($eduTable.length) $eduTable.next('.education-error').remove();
-                $box.find('.education-fields .edu-serial').each(function (idx) {
-                    $(this).text(String(idx + 1));
-                });
+                // Shared Form S table: renumber serials AND education_document[i] so file keys stay
+                // aligned with educational_level[] / edu_id[] after rows are dropped.
+                if (typeof window.fsRenumberEducationRows === 'function') {
+                    window.fsRenumberEducationRows();
+                } else {
+                    $box.find('.education-fields .edu-serial').each(function (idx) {
+                        $(this).text(String(idx + 1));
+                    });
+                }
             }
         }
 
@@ -2105,19 +2133,18 @@
                     padding: 16px 22px 14px; flex-shrink: 0;
                     display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
                 }
-                .prv-sw-modal-root .prv-sw-header-main { min-width: 0; }
+                .prv-sw-modal-root .prv-sw-header-main { min-width: 0; flex: 1 1 auto; text-align: left; }
                 .prv-sw-modal-root .prv-sw-title {
                     margin: 0; font-size: 1.05rem; font-weight: 700; color: #fff; line-height: 1.35;
                     display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
                 }
-                .prv-sw-modal-root .prv-sw-title .fa { opacity: .9; }
                 .prv-sw-modal-root .prv-sw-badge {
                     display: inline-block; background: rgba(255,255,255,.16);
                     border: 1px solid rgba(255,255,255,.32); color: #fff;
                     border-radius: 999px; padding: 2px 11px; font-size: .72rem; font-weight: 600;
                 }
                 .prv-sw-modal-root .prv-sw-badge--renew { background: rgba(255, 193, 7, .22); border-color: rgba(255, 220, 100, .45); }
-                .prv-sw-modal-root .prv-sw-subtitle { font-size: .78rem; color: rgba(255,255,255,.82); margin-top: 4px; line-height: 1.4; }
+                .prv-sw-modal-root .prv-sw-subtitle { font-size: .78rem; color: rgba(255,255,255,.82); margin-top: 4px; line-height: 1.5; }
                 .prv-sw-modal-root .prv-sw-close {
                     background: rgba(255,255,255,.14); border: none; color: #fff;
                     width: 34px; height: 34px; border-radius: 50%; font-size: 1.25rem;
@@ -2387,12 +2414,12 @@
                         <div class="prv-sw-header">
                             <div class="prv-sw-header-main">
                                 <h2 class="prv-sw-title" id="prvSwTitle">
-                                    <i class="fa fa-file-text-o"></i>
                                     Application Preview
                                     <span class="prv-sw-badge" id="prvSwFormBadge">FORM</span>
                                     <span class="prv-sw-badge prv-sw-badge--renew" id="prvSwRenewBadge" style="display:none;">Renewal</span>
                                 </h2>
-                                <div class="prv-sw-subtitle">Review every section carefully before proceeding to payment. Use <strong>Back to Edit</strong> if anything needs correction.</div>
+                                <div class="prv-sw-subtitle">“Confirm every section carefully before submitting the application. Use Back to Edit if anything needs correction”.</div>
+                                <div class="prv-sw-subtitle" style="margin-top:4px;">“விண்ணப்பத்தைச் சமர்ப்பிக்கும் முன் ஒவ்வொரு பகுதியையும் கவனமாகச் சரிபார்க்கவும். ஏதேனும் திருத்தம் தேவைப்பட்டால், Back to Edit என்பதைப் பயன்படுத்தவும்.”</div>
                             </div>
                             <button type="button" class="prv-sw-close" id="prvSwCloseBtn" title="Close preview" aria-label="Close preview">&times;</button>
                         </div>
@@ -2413,7 +2440,7 @@
                                 <div class="prv-sw-meta-value" id="prvSwMetaAppId">&mdash;</div>
                             </div>
                             <div class="prv-sw-meta-card">
-                                <div class="prv-sw-meta-label">Licence / Certificate</div>
+                                <div class="prv-sw-meta-label">Type of Certificate</div>
                                 <div class="prv-sw-meta-value" id="prvSwMetaLicence">&mdash;</div>
                             </div>
                         </div>
@@ -2651,7 +2678,7 @@
                                     <span class="prv-sw-section-num prv-sw-section-num--sub" data-section-num="wireman">9</span>
                                     <div>
                                         <div class="prv-sw-section-title" id="prvSwSecWcTitle">Do you also possess Wireman Competency Certificate issued by this Board? If so furnish the details.</div>
-                                        <div class="prv-sw-section-tamil" id="prvSwSecWcTamil">இந்த வாரியம் வழங்கிய கம்பி இணைப்பாளர் திறன் சான்றிதழ் உள்ளதா? இருந்தால், அதன் விவரங்களை வழங்கவும்.</div>
+                                        <div class="prv-sw-section-tamil" id="prvSwSecWcTamil">இந்த வாரியம் வழங்கிய மின்கம்பியாளர் தகுதிச் சான்றிதழ் உள்ளதா? இருந்தால், அதன் விவரங்களை வழங்கவும்.</div>
                                     </div>
                                 </div>
                                 <div class="prv-sw-section-body">
@@ -3383,7 +3410,7 @@
             if (workTitleEl && workTamilEl) {
                 if (formCode === 'S') {
                     workTitleEl.innerHTML = 'Details of Previous and Current Work experiences <span class="prv-sw-section-hint">(Upload the documents)</span>';
-                    workTamilEl.textContent = 'பெற்றுள்ள முந்தைய மற்றும் தற்போதைய அனுபவங்களின் விவரங்கள் (ஆவணங்களை பதிவேற்ற வேண்டும்)';
+                    workTamilEl.textContent = 'முந்தைய மற்றும் தற்போதைய பணியனுபவ விவரங்கள் (ஆவணங்களை பதிவேற்ற வேண்டும்)';
                 } else {
                     workTitleEl.textContent = 'Previous & Current Work Experience';
                     workTamilEl.textContent = 'முந்தைய மற்றும் தற்போதைய பணி அனுபவம்';
@@ -3572,7 +3599,7 @@
                     wcTitleEl.textContent = 'Do you also possess Wireman Competency Certificate issued by this Board? If so furnish the details.';
                 }
                 if (wcTamilEl) {
-                    wcTamilEl.textContent = 'இந்த வாரியம் வழங்கிய கம்பி இணைப்பாளர் திறன் சான்றிதழ் உள்ளதா? இருந்தால், அதன் விவரங்களை வழங்கவும்.';
+                    wcTamilEl.textContent = 'இந்த வாரியம் வழங்கிய மின்கம்பியாளர் தகுதிச் சான்றிதழ் உள்ளதா? இருந்தால், அதன் விவரங்களை வழங்கவும்.';
                 }
                 const wcYesEl = document.getElementById('yesOption');
                 const wcYesValue = !!(wcYesEl && wcYesEl.checked);
@@ -3938,6 +3965,66 @@
             }
         });
 
+        /* ── Form S Q8 / Q9 certificate dates: no future Date of First Issue / From date ── */
+        const FS_CERT_PAST_DATE_SELECTOR = '#previously_issue_date, #previously_valid_from, #certificate_issue_date, #certificate_valid_from';
+        const FS_FUTURE_DATE_MSG = 'Future dates are not allowed.';
+
+        function fsTodayIso() {
+            const t = new Date();
+            return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+        }
+
+        function fsCertDateIso($el) {
+            const raw = String($el.val() || '').trim();
+            let m = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            if (m) return raw;
+            m = raw.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})$/);
+            if (m) return m[3] + '-' + String(m[2]).padStart(2, '0') + '-' + String(m[1]).padStart(2, '0');
+            return '';
+        }
+
+        function fsCertDatePanelActive($el) {
+            if ($el.prop('disabled') || $el.prop('readonly') || $el.closest('.fs-return-section-locked').length) {
+                return false;
+            }
+            const panelId = $el.closest('.fs-toggle-panel').attr('id');
+            if (!panelId) return true;
+            const $yes = $('input.toggle-details[data-target="#' + panelId + '"][value="yes"]');
+            return !$yes.length || $yes.is(':checked');
+        }
+
+        /** Writes "Future dates are not allowed." under each offending input; returns the first one or null. */
+        function fsValidateCertPastDates() {
+            const today = fsTodayIso();
+            let $first = null;
+            $(FS_CERT_PAST_DATE_SELECTOR).each(function () {
+                const $el = $(this);
+                if (!fsCertDatePanelActive($el)) return;
+                const iso = fsCertDateIso($el);
+                if (iso !== '' && iso > today) {
+                    const $err = $($el.data('error'));
+                    if ($err.length) {
+                        $err.text(FS_FUTURE_DATE_MSG);
+                    } else {
+                        $el.after('<span class="error-message text-danger d-block mt-1">' + FS_FUTURE_DATE_MSG + '</span>');
+                    }
+                    if (!$first) $first = $el;
+                }
+            });
+            return $first;
+        }
+
+        $(document).on('change', FS_CERT_PAST_DATE_SELECTOR, function () {
+            if (($('#form_name').val() || '').toString().trim().toUpperCase() !== 'S') return;
+            // custom.js (fsValidateCertificateDates) owns the change-time messages; this stays as a fallback only.
+            if (typeof window.fsValidateCertificateDates === 'function') return;
+            const $el = $(this);
+            const iso = fsCertDateIso($el);
+            if (iso !== '' && iso > fsTodayIso()) {
+                $($el.data('error')).text(FS_FUTURE_DATE_MSG);
+            }
+        });
+
         async function validateCompetencyFormForSubmit(options) {
             const requireDeclaration = !(options && options.requireDeclaration === false);
             normalizeCompetencyDynamicSections();
@@ -4058,8 +4145,29 @@
                         }
                     });
 
-                    /* Experience: start at age 18 or later; no future dates (Till date rows have no To date). */
-                    const earliestStart = new Date(dobDate.getFullYear() + 18, dobDate.getMonth(), dobDate.getDate());
+                    /* Experience (Form S only). Mirrors FormSSubmissionGuard::minExperienceStartAge:
+                       20 for New (N), Digitisation (D) and unknown types (ELB item 21); the previous 18 for
+                       Renewal (R) / Alteration (A). No future dates (Till date rows have no To date).
+                       Rows carried over from the parent certificate / locked / read-only are skipped,
+                       as the server exempts carried-over rows. Forms W/WH/P never reach this block. */
+                    const formSApplType = String($('#appl_type').first().val() || '').trim().toUpperCase();
+                    const FORM_S_LEGACY_EXPERIENCE_AGE = 18;
+                    const FORM_S_MIN_EXPERIENCE_AGE = (formSApplType === 'R' || formSApplType === 'A')
+                        ? FORM_S_LEGACY_EXPERIENCE_AGE
+                        : 20;
+                    const earliestStart = new Date(dobDate.getFullYear() + FORM_S_MIN_EXPERIENCE_AGE, dobDate.getMonth(), dobDate.getDate());
+                    const experienceAgeMessage = FORM_S_MIN_EXPERIENCE_AGE === FORM_S_LEGACY_EXPERIENCE_AGE
+                        ? 'Experience cannot start before age 18 (Date of Birth: ' + fmtDmy(dobDate) + ').'
+                        : 'Experience cannot start before the applicant is 20 years old';
+                    const isCarriedOverWorkRow = function ($row, $fromEl) {
+                        if ($row.hasClass('fs-alt-existing-work') || $row.hasClass('fs-renew-existing-work')
+                            || $row.attr('data-renew-locked') === '1'
+                            || $row.closest('.fs-return-section-locked').length) {
+                            return true;
+                        }
+                        // Not `disabled`: Form S card rows render the date inputs disabled until expanded.
+                        return !!($fromEl.length && $fromEl.prop('readonly'));
+                    };
                     const isoToDate = function (iso) {
                         const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
                         return m ? new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10)) : null;
@@ -4069,10 +4177,11 @@
                         if (isFormS7bCurrentWorkRow($r) && !isFormS7bBoardGateYes()) return;
                         const $from = $r.find('.work-date-from').first();
                         const $to = $r.find('.work-date-to').first();
+                        if (isCarriedOverWorkRow($r, $from)) return;
                         const from = $from.length ? isoToDate(readWorkDateIsoGeneric($from)) : null;
                         if (from) {
                             if (from < earliestStart) {
-                                chronoFail($from, 'Experience cannot start before age 18 (Date of Birth: ' + fmtDmy(dobDate) + ').');
+                                chronoFail($from, experienceAgeMessage);
                             } else if (from > chronoToday) {
                                 chronoFail($from, 'Experience From date cannot be in the future.');
                             }
@@ -4157,7 +4266,7 @@
                 } else if (eduLevel.length) {
                     let formName = ($('#form_name').val() || '').toString().toUpperCase();
                     if (formName === 'S') {
-                        const allowed = ['DEE', 'BEE', 'MEE', 'AMIE', 'EX'];
+                        const allowed = ['DEE', 'BEE', 'MEE', 'AMIE', 'EXS'];
                         const val = (eduLevel.val() || '').toString().toUpperCase();
                         if (val !== '' && !allowed.includes(val)) {
                             eduLevel.after('<span class="error-message text-danger d-block mt-1">For FORM S, only Diploma (EE), B.E (EE), M.E (EE), A pass in AMIE, or Ex Serviceman options are allowed.</span>');
@@ -4258,7 +4367,7 @@
                 if (String(el.value || '').trim() !== '') return true;
                 if (String(el.getAttribute('data-has-local-file') || '') === '1') return true;
                 const $wrap = $input.closest('.form-s-file-upload-wrap');
-                if ($wrap.length && $wrap.next('.local-file-preview').find('.preview-link').length) return true;
+                if ($wrap.length && $wrap.nextAll('.local-file-preview').find('.preview-link').length) return true;
                 return false;
             }
 
@@ -4854,6 +4963,31 @@
                             }
                         }
                     }
+                }
+            }
+
+            /* Form S Q8 (supervisor, 5 digits) / Q9 (wireman, 6 digits) certificate numbers:
+               block submit when "Yes" is chosen and the number is invalid (helper lives in custom.js). */
+            if (typeof window.fsValidateCertNumbers === 'function') {
+                const $badCertNo = window.fsValidateCertNumbers($('#competency_form_ws'));
+                if ($badCertNo) {
+                    if (!firstErrorField) firstErrorField = $badCertNo;
+                    isValid = false;
+                }
+            }
+
+            /* Form S Q8 / Q9 (ELB item 14): Date of First Issue and From date cannot be in the future.
+               The To / validity date is intentionally not restricted (Board decision pending). */
+            if (($('#form_name').val() || '').toString().trim().toUpperCase() === 'S') {
+                const $badCertDate = fsValidateCertPastDates();
+                if ($badCertDate) {
+                    if (!firstErrorField) firstErrorField = $badCertDate;
+                    isValid = false;
+                }
+                /* Full range/ordering rules (custom.js); runs after the future-date check so its messages win. */
+                if (typeof window.fsValidateCertificateDates === 'function' && !window.fsValidateCertificateDates()) {
+                    if (!firstErrorField) firstErrorField = window.fsLastInvalidCertDate;
+                    isValid = false;
                 }
             }
 

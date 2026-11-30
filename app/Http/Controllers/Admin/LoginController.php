@@ -1659,6 +1659,12 @@ class LoginController extends Controller
      */
     public function applicationTimeline(string $application_id)
     {
+        // Admin-only panel (completed_applications modal). Applicants use FormController::previewApplicationTimeline
+        // behind the owns.application middleware, so no applicant session may read this one.
+        if (! Auth::guard('admin')->check()) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
         $validate = Validator::make(['application_id' => $application_id], [
             'application_id' => 'required|string|max:20',
         ]);
@@ -1679,6 +1685,10 @@ class LoginController extends Controller
             }
         }
 
+        // Not-found check BEFORE reading $application->appl_type (was a null-property error / 500).
+        if (! $application) {
+            return response()->json(['message' => 'Application not found.'], 404);
+        }
 
         if ($application->appl_type == 'A' && $application->old_application != '') {
             $application_id = $application->old_application;
@@ -1695,10 +1705,6 @@ class LoginController extends Controller
             ->exists();
 
         $get_issued_certificate = CC_Forms_cert::where('application_id', $application_id)->first();
-
-        if (! $application) {
-            return response()->json(['message' => 'Application not found.'], 404);
-        }
 
         $timeline = app(DashboardApplicationTimeline::class)->build($application_id, $application);
 
@@ -1948,6 +1954,25 @@ class LoginController extends Controller
 
         return view($view, compact('applicant', 'educationalQualifications', 'workExperience', 'uploadedPhoto', 'uploadedSign', 'documents', 'nextForwardUser', 'returnForwardUser', 'workflows', 'queries', 'user_entry', 'staff'));
     }
+    
+    /**
+     * Licence / certificate name (mst_licences.licence_name, e.g. "Supervisor Competency Certificate")
+     * for a form code such as S, W, WH, P (mst_licences.form_code).
+     * Returns null when the code is empty, no row matches, or licence_name is blank.
+     */
+    private function getLicenceNameByFormCode($form_code): ?string
+    {
+        $code = strtoupper(trim((string) $form_code));
+        if ($code === '') {
+            return null;
+        }
+
+        $certificate = MstLicence::whereRaw('UPPER(TRIM(form_code)) = ?', [$code])->first();
+
+        $licenceName = trim((string) ($certificate->licence_name ?? ''));
+
+        return $licenceName !== '' ? $licenceName : null;
+    }
 
 
     // showApplicantDetails
@@ -1969,10 +1994,13 @@ class LoginController extends Controller
         $formSWorkflowAppPk = null;
         $formSMasterWorkflowAppPk = null;
         $parentApplicantForAlter = null;
-        $formName = strtoupper((string) ($applicant->form_name ?? ''));
+        // $formCode (S, W, WH, P...) drives storage/workflow checks; $formName is the licence name shown on the page.
+        $formCode = strtoupper(trim((string) ($applicant->form_name ?? '')));
+        $formName = $this->getLicenceNameByFormCode($formCode) ?? $formCode;
 
-
-        if (CompetencyDocumentSupport::usesVersionedStorage($formName)) {
+        $applicant->formName = $formName;
+        
+        if (CompetencyDocumentSupport::usesVersionedStorage($formCode)) {
 
             $workflowApp = CC_Forms_Meta::findByApplicationId($applicant_id);
             if ($workflowApp) {

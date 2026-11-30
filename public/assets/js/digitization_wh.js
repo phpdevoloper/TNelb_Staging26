@@ -309,8 +309,8 @@ $(document).on("click", "#digitizationSubmit", function () {
     if (ccnumber === "") {
         $("#ccnumber_error").html("Certificate Number is required");
         isValid = false;
-    } else if (!/^\d{1,5}$/.test(ccnumber)) {
-        $("#ccnumber_error").html("Certificate Number must be 1 to 5 digits only");
+    } else if (!/^\d{1,6}$/.test(ccnumber)) {
+        $("#ccnumber_error").html("Certificate Number must be 1 to 6 digits only");
         isValid = false;
     }
 
@@ -458,6 +458,15 @@ $(document).on("click", "#digitizationSubmit", function () {
                 $("#declaration-error-renew").addClass("d-none");
 
                 showContractorDetails(response.contractorDetails);
+
+                // Show the Instructions & Declaration popup after certificate details are saved.
+                if (typeof competencyModal !== "undefined" && competencyModal) {
+                    $("#competencyInstructionsModal .modal-subtitle").text(
+                        "Please read the instructions below and confirm the declaration to continue.",
+                    );
+                    await loadInstructions();
+                    competencyModal.show();
+                }
             }
         },
         error: function (xhr) {

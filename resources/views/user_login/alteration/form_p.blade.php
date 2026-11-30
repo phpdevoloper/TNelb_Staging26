@@ -460,6 +460,9 @@
         cursor: pointer;
         transition: background .15s ease, color .15s ease, border-color .15s ease;
         flex-shrink: 0;
+        /* Bootstrap .col-* are position:relative and come later in the DOM, so they painted over
+           this absolutely positioned button; lift it above the section content. */
+        z-index: 10;
     }
     .fs-section-edit-toggle:hover { background: #035ab3; color: #fff; border-color: #035ab3; }
     .fs-section-edit-toggle i { font-size: .9rem; }
@@ -1260,10 +1263,12 @@
                         <h5 class="draft-title">Draft Application</h5>
                     @endif
                 </div>
+                @if(strtoupper((string) $editFormName) !== 'P') {{-- Form P pages carry no header instructions link --}}
                 <div class="instructions-link">
                     <span class="text-white font-weight-bold" style="font-size:.82rem;">Instructions &nbsp;</span>
                     <a href="{{url($editNotesPdf)}}" target="_blank">{{ $editNotesLang }} <i class="fa fa-file-pdf-o"></i> ({{ $editNotesSize }})</a>
                 </div>
+                @endif
             </div>
 
             {{-- ── Mandatory notice ── --}}
@@ -1341,7 +1346,17 @@
                                 $emailVal = trim((string) (Auth::user()->email ?? ''));
                             }
                         }
-                        $addressVal = isset($application_details) ? $application_details->applicant_address : Auth::user()->address;
+                        $addressVal = isset($application_details)
+                            ? trim((string) ($application_details->applicant_address ?? $application_details->applicants_address ?? ''))
+                            : (string) (Auth::user()->address ?? '');
+                        // The locked alteration block shows the PARENT's address (what is posted while "Edit" is
+                        // off) - never the draft's address or the registration profile.
+                        $altParentAddress = isset($parent_application_details)
+                            ? trim((string) ($parent_application_details->applicant_address ?? $parent_application_details->applicants_address ?? ''))
+                            : $addressVal;
+                        if (strcasecmp($altParentAddress, 'Not provided') === 0) {
+                            $altParentAddress = '';
+                        }
                         $dobIsoVal = !empty($application_details->d_o_b) ? \Carbon\Carbon::parse($application_details->d_o_b)->format('Y-m-d') : '';
                         $dobDisplayVal = $dobIsoVal ? \Carbon\Carbon::parse($dobIsoVal)->format('d-m-Y') : '';
                         $ageVal = isset($application_details) ? $application_details->age : '';
@@ -1423,14 +1438,24 @@
                                                 <div class="fs-field-tamil">விண்ணப்பதாரர் முகவரி</div>
                                             </div>
                                         </div>
-                                        <div @unless($isAlterationMode) class="fs-view-grid-value-box" @endunless>
+                                        @if($isAlterationMode)
+                                            {{-- Structured address, locked until "Edit" is chosen (alteration.js toggles
+                                                 data-address-locked); applicant_address.js composes the hidden #applicants_address. --}}
+                                            @include('user_login.partials.applicant-address-fields', [
+                                                'addressSaved' => $altParentAddress,
+                                                'addressLocked' => true,
+                                                'addressNoProfileFallback' => true,
+                                                'addressParts' => $parent_address_parts
+                                                    ?? (empty($alteration_draft) ? ($application_details->address_parts ?? null) : null),
+                                            ])
+                                        @else
+                                        <div class="fs-view-grid-value-box">
                                             <textarea rows="3"
                                                 class="form-control"
-                                                id="applicants_address"
-                                                name="applicants_address"
                                                 maxlength="255"
-                                                @unless($isAlterationMode) readonly @endunless>{{ $isAlterationMode ? $addressVal : ($addressVal ?: 'Not provided') }}</textarea>
+                                                readonly>{{ $addressVal ?: 'Not provided' }}</textarea>
                                         </div>
+                                        @endif
                                         @if($isAlterationMode)
                                         @include('user_login.alteration.partials.alt-proof-upload', [
                                             'panelId' => 'fsAltAddressProofPanel',
@@ -1519,8 +1544,12 @@
                                                 <div class="fs-field-tamil">விண்ணப்பதாரர் முகவரி <span style="font-size:.72rem;">(தெளிவாக இருத்தல் வேண்டும்)</span></div>
                                             </div>
                                         </div>
-                                        <textarea rows="3" class="form-control" id="applicants_address" name="applicants_address" maxlength="250">{{ $addressVal }}</textarea>
-                                        <span id="applicants_address_error" class="text-danger" style="font-size:.78rem;"></span>
+                                        {{-- Structured address; applicant_address.js composes it into hidden #applicants_address. --}}
+                                        @include('user_login.partials.applicant-address-fields', [
+                                            'addressSaved' => $addressVal,
+                                            'addressLocked' => false,
+                                            'addressParts' => $application_details->address_parts ?? null,
+                                        ])
                                     </div>
                                     <div class="col-12 col-md-6">
                                         <div class="row">
@@ -1662,7 +1691,7 @@
                                                                     @php
                                                                         $currentYear = date('Y');
                                                                     @endphp
-                                                                    @for ($year = $currentYear; $year >= 1980; $year--)
+                                                                    @for ($year = $currentYear; $year >= 1900; $year--)
                                                                         <option value="{{ $year }}" {{ $edu_details->year_of_passing == $year ? 'selected' : '' }}>
                                                                             {{ $year }}
                                                                         </option>
@@ -1779,7 +1808,7 @@
                                                                     @php
                                                                         $currentYear = date('Y');
                                                                     @endphp
-                                                                    @for ($year = $currentYear; $year >= 1980; $year--)
+                                                                    @for ($year = $currentYear; $year >= 1900; $year--)
                                                                         <option value="{{ $year }}">{{ $year }}</option>
                                                                     @endfor
                                                                 </select>
@@ -1813,13 +1842,13 @@
                                                 </table>
                                             </div>
                             @if(($application_details->form_name ?? '') === 'P')
-                            <div class="fs-field-label mb-2 mt-4">(ii) Institute in which the applicant has undergone training and the period</div>
-                            <div class="fs-field-tamil mb-2">விண்ணப்பதாரர் பயிற்சி பெற்ற நிறுவனம் மற்றும் பயிற்சி பெற்ற காலம்</div>
+                            <div class="fs-field-label mb-2 mt-4">(ii) Institution Name and Training duration</div>
+                            <div class="fs-field-tamil mb-2">நிறுவனத்தின் பெயர் மற்றும் பயிற்சி காலம்</div>
                             <div class="fs-table-wrap mb-2">
                                 <table class="table table-bordered" id="institute-table">
                                     <thead>
                                         <tr>
-                                            <th>Institute Name &amp; Address</th>
+                                            <th>Institution Name &amp; Address</th>
                                             <th>From date</th>
                                             <th>To date</th>
                                             <th>Year / Month / Day</th>
@@ -1860,7 +1889,7 @@
                         <div class="fs-section-header">
                             <div>
                                 <div class="fs-section-title">
-                                    (iii) Power Station to which he is attached at present
+                                    (iii) Power Station to which the application is attached at present
                                     <span class="section-hint">(Upload the documents)</span>
                                     @if($isAlterationMode)
                                     <button type="button" class="badge badge-danger fs-alt-edit-badge" id="fsAltBadgeWork" data-alt-opt="work" aria-pressed="false" title="Edit power station experience">
@@ -1868,10 +1897,14 @@
                                     </button>
                                     @endif
                                 </div>
-                                <div class="fs-section-tamil">தற்போது இணைக்கப்பட்டுள்ள மின் நிலையம் <span style="font-size:.72rem;">(ஆவணங்களை பதிவேற்ற வேண்டும்)</span></div>
+                                <div class="fs-section-tamil">விண்ணப்பதாரர் தற்போது பணிபுரியும் மின் உற்பத்தி நிலையத்தின் பெயர் &amp; பணிக்காலம் <span style="font-size:.72rem;">(ஆவணங்களை பதிவேற்ற வேண்டும்)</span></div>
                             </div>
                         </div>
                         <div class="fs-section-body">
+                            <div class="text-danger mb-2" style="font-size:.78rem;" id="work-experience-certificate-note">
+                                Requirement: You must upload a valid experience certificate issued by the Head of the Power Generating Station (not below the rank of Chief Engineer).
+                                <br><span class="tamil-note" lang="ta">தேவை: மின் உற்பத்தி நிலையத் தலைவரால் (தலைமைப் பொறியாளர் நிலைக்குக் குறையாத அதிகாரி) வழங்கப்பட்ட செல்லுபடியாகும் அனுபவச் சான்றிதழைப் பதிவேற்ற வேண்டும்.</span>
+                            </div>
                             <div class="fs-table-wrap">
                                 <table class="table table-bordered" id="work-table">
                                     <thead>
@@ -2706,9 +2739,8 @@
                             <span class="checkmark"></span>
                             <div class="decl-text">
                                 @if ($isAlterationMode && $formName === 'P')
-                                    I hereby declare that the particulars stated above are correct and true to the best of my knowledge.<span class="req">*</span><br>
-                                    I request that the selected alteration(s) to my Power Generating Station Operation and Maintenance Competency Certificate may be processed.
-                                    <span class="tamil">என் அறிவின் படி மேலே குறிப்பிட்டுள்ள விவரங்கள் அனைத்தும் சரியானதும் உண்மையானதுமாக இருப்பதாக நான் இங்கே அறிவிக்கிறேன்.<br>எனது மின்சாரம் உற்பத்தி நிலையத்தின் செயல்பாடு மற்றும் பராமரிப்பு திறன் சான்றிதழில் தேர்ந்தெடுத்த மாற்றம்(கள்) செயல்படுத்தப்பட வேண்டும் என்று கேட்டுக்கொள்கிறேன்.</span>
+                                    I hereby declare that all the details mentioned above are correct and true to the best of my knowledge.<span class="req">*</span>
+                                    <span class="tamil">என் அறிவின் படி மேலே குறிப்பிட்டுள்ள விவரங்கள் அனைத்தும் சரியானதும் உண்மையானதுமாக இருப்பதாக நான் இங்கே அறிவிக்கிறேன்.</span>
                                 @elseif ($isAlterationMode)
                                     I hereby declare that the particulars stated above are correct and true to the best of my knowledge.<br>
                                     I request that the selected alteration(s) to my Supervisor Competency Certificate may be processed.<span class="req">*</span>
@@ -2726,9 +2758,8 @@
                                     I request that I may be granted a Wireman Helper Competency Certificate.
                                     <span class="tamil">என் அறிவுக்கு எட்டியவரை மேலே குறிப்பிட்டுள்ள விவரங்கள் யாவும் சரியானவை எனவும் உண்மையானவை எனவும் உறுதி கூறுகிறேன். <br>எனக்கு மின்கம்பி உதவியாளர் தகுதி சான்றிதழ் எனக்கு வழங்குமாறு வேண்டுகிறேன்.</span>
                                 @elseif ($formName === 'P')
-                                    I hereby declare that the particulars stated above are correct and true to the best of my knowledge.<span class="req">*</span><br>
-                                    I request that I may be granted a Power Generating Station Operation and maintenance Competency Certificate.
-                                    <span class="tamil">என் அறிவின் படி மேலே குறிப்பிட்டுள்ள விவரங்கள் அனைத்தும் சரியானதும் உண்மையானதுமாக இருப்பதாக நான் இங்கே அறிவிக்கிறேன். <br>மின்சாரம் உற்பத்தி நிலையத்தின் செயல்பாடு மற்றும் பராமரிப்பு திறன் சான்றிதழை எனக்கு வழங்குமாறு நான் கேட்டுக்கொள்கிறேன்.</span>
+                                    I hereby declare that all the details mentioned above are correct and true to the best of my knowledge.<span class="req">*</span>
+                                    <span class="tamil">என் அறிவின் படி மேலே குறிப்பிட்டுள்ள விவரங்கள் அனைத்தும் சரியானதும் உண்மையானதுமாக இருப்பதாக நான் இங்கே அறிவிக்கிறேன்.</span>
                                 @else
                                     I hereby declare that the particulars stated above are correct and true to the best of my knowledge.
                                     <span class="tamil">என் அறிவுக்கு எட்டியவரை மேலே குறிப்பிட்டுள்ள விவரங்கள் யாவும் சரியானவை எனவும் உண்மையானவை எனவும் உறுதி கூறுகிறேன்.</span>
@@ -2878,6 +2909,7 @@
     })();
 </script>
 @endif
+<script src="{{ url('assets/js/applicant_address.js') }}?v={{ filemtime(public_path('assets/js/applicant_address.js')) }}"></script>
 <script src="{{ url('assets/js/alteration.js') }}"></script>
 
 <script>
@@ -2965,9 +2997,8 @@
 <script>
     function clearLocalPreview($fileInput) {
         var $wrap = $fileInput.closest('.form-s-file-upload-wrap');
-        var $preview = $wrap.next('.local-file-preview');
-        var oldUrl = $preview.data('blobUrl');
-        if (oldUrl) URL.revokeObjectURL(oldUrl);
+        var $preview = $wrap.nextAll('.local-file-preview');
+        $preview.each(function () { var oldUrl = $(this).data('blobUrl'); if (oldUrl) URL.revokeObjectURL(oldUrl); });
         $preview.remove();
         $fileInput.removeAttr('data-has-local-file');
     }
@@ -3144,7 +3175,7 @@
 
             let currentYear = new Date().getFullYear();
             let yearOptions = '<option value="">Select Year</option>';
-            for (let year = currentYear; year >= 1980; year--) {
+            for (let year = currentYear; year >= 1900; year--) {
                 yearOptions += `<option value="${year}">${year}</option>`;
             }
 

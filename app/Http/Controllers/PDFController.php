@@ -40,6 +40,7 @@ use App\Services\Competency\CompetencyDocumentSupport;
 use App\Services\DocumentVersion\DocumentStorageService;
 
 
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -513,12 +514,15 @@ class PDFController extends Controller
 
     public function generateFormPPDF($newApplicationId)
     {
-        $form = TnelbFormP::where('application_id', $newApplicationId)->first();
+        // Current applications live in cc_form_p_meta; tnelb_form_p only holds older ones.
+        $form = $this->resolveApplicationFormForPdf((string) $newApplicationId)
+            ?? TnelbFormP::where('application_id', $newApplicationId)->first();
         $education = CC_Education::where('application_id', $newApplicationId)->get();
         $experience = CC_Experience::where('application_id', $newApplicationId)->get();
         $institutes = CC_Proof_doc::where('application_id', $newApplicationId)->get();
         $applicant_photo = TnelbApplicantPhoto::where('application_id', $newApplicationId)->first();
-        $payment = DB::table('payments')->where('application_id', $newApplicationId)->first();
+        $payment = $this->getPayment((string) $newApplicationId)
+            ?? DB::table('payments')->where('application_id', $newApplicationId)->first();
 
         if (!$form) {
             return redirect()->back()->with('error', 'No records found!');
@@ -557,6 +561,46 @@ class PDFController extends Controller
         }
 
         $employerUpper = mb_strtoupper(trim($form->employer_detail ?? '') !== '' ? trim($form->employer_detail) : 'NIL', 'UTF-8');
+
+        // Digitisation only: existing competency certificate details (empty string for New/Renewal)
+        $digiRowsHtml = '';
+        if ($applTypeCode === 'D') {
+            $digi = Tnelb_CC_Digitization::where('application_id', $newApplicationId)->first();
+            if ($digi) {
+                $digiDate = function ($value) {
+                    if ($value === null || trim((string) $value) === '') {
+                        return '-';
+                    }
+                    try {
+                        return format_date($value);
+                    } catch (\Throwable $e) {
+                        return (string) $value;
+                    }
+                };
+                $digiCcNumber = trim((string) ($digi->ccnumber ?? ''));
+                $digiRows = [
+                    'CERTIFICATE NUMBER' => $digiCcNumber !== '' ? $digiCcNumber : '-',
+                    'DATE OF FIRST ISSUE' => $digiDate($digi->fissue),
+                    'VALIDITY FROM' => $digiDate($digi->from_date),
+                    'VALIDITY TO' => $digiDate($digi->to_date),
+                ];
+                $digiRowsHtml = '<tr>
+            <td class="fp-num"></td>
+            <td class="fp-section-span" colspan="4">DETAILS OF COMPETENCY CERTIFICATE</td>
+        </tr>
+        ';
+                foreach ($digiRows as $label => $value) {
+                    $digiRowsHtml .= '<tr>
+            <td class="fp-num"></td>
+            <td class="fp-label">' . $label . '</td>
+            <td class="fp-colon">:</td>
+            <td class="fp-val">' . e(mb_strtoupper($value, 'UTF-8')) . '</td>
+            <td class="fp-photo">&nbsp;</td>
+        </tr>
+        ';
+                }
+            }
+        }
 
         $mpdf = new Mpdf([
             'mode' => 'utf-8',
@@ -657,7 +701,7 @@ class PDFController extends Controller
             </tr>
             <tr>
                 <td style="font-size:11pt; font-weight:bold;">
-                    FORM "' . $formNameUpper . ($applTypeCode === 'R' ? '" - RENEWAL' : '"') . '
+                    FORM "' . $formNameUpper . ($applTypeCode === 'R' ? '" - RENEWAL' : ($applTypeCode === 'D' ? '" - DIGITIZATION' : '"')) . '
                 </td>
             </tr>
             <tr>
@@ -751,7 +795,7 @@ class PDFController extends Controller
         $html .= '<table class="form-p-grid form-p-section-hdr" cellpadding="0" cellspacing="0">
         <tr>
             <td class="fp-num"></td>
-            <td class="fp-section-span" colspan="4">(II) INSTITUTE IN WHICH THE APPLICANT HAS UNDERGONE THE TRAINING AND THE PERIOD</td>
+            <td class="fp-section-span" colspan="4">(II) INSTITUTION NAME AND TRAINING DURATION</td>
         </tr>
         </table>
         <div class="section-table">
@@ -777,7 +821,7 @@ class PDFController extends Controller
         $html .= '<table class="form-p-grid form-p-section-hdr" cellpadding="0" cellspacing="0">
         <tr>
             <td class="fp-num"></td>
-            <td class="fp-section-span" colspan="4">(III) POWER STATION TO WHICH HE IS ATTACHED AT PRESENT</td>
+            <td class="fp-section-span" colspan="4">(III) POWER STATION TO WHICH THE APPLICATION IS ATTACHED AT PRESENT</td>
         </tr>
         </table>
         <div class="section-table">
@@ -829,7 +873,7 @@ class PDFController extends Controller
             <td class="fp-val">' . e($employerUpper) . '</td>
             <td class="fp-photo">&nbsp;</td>
         </tr>
-        <tr class="form-p-q6">
+        ' . $digiRowsHtml . '<tr class="form-p-q6">
             <td class="fp-num">6.</td>
             <td class="fp-label">HAVE YOU MADE ANY PREVIOUS APPLICATION? IF SO, STATE REFERENCE NO. AND DATE</td>
             <td class="fp-colon">:</td>
@@ -893,14 +937,17 @@ class PDFController extends Controller
     public function generateFormPPDFTA($newApplicationId)
     {
 
-        $form = TnelbFormP::where('application_id', $newApplicationId)->first();
+        // Current applications live in cc_form_p_meta; tnelb_form_p only holds older ones.
+        $form = $this->resolveApplicationFormForPdf((string) $newApplicationId)
+            ?? TnelbFormP::where('application_id', $newApplicationId)->first();
 
         // var_dump(format_date($form->previously_number));die;
         $education = CC_Education::where('application_id', $newApplicationId)->get();
         $experience = CC_Experience::where('application_id', $newApplicationId)->get();
         $institutes = CC_Proof_doc::where('application_id', $newApplicationId)->get();
         $applicant_photo = TnelbApplicantPhoto::where('application_id', $newApplicationId)->first();
-        $payment = DB::table('payments')->where('application_id', $newApplicationId)->first();
+        $payment = $this->getPayment((string) $newApplicationId)
+            ?? DB::table('payments')->where('application_id', $newApplicationId)->first();
 
         if (!$form) {
             return redirect()->back()->with('error', 'No records found!');
@@ -958,7 +1005,7 @@ class PDFController extends Controller
             'S' => 'Application for Competency Certificate for Supervisor',
             'W' => 'Application for Competency Certificate for Wireman',
             'WH' => 'Application for Competency Certificate for Wireman Helper',
-            default => 'மின் உற்பத்தி நிலைய செயல்பாடு மற்றும் பராமரிப்பு திறன் சான்றிதழுக்கான விண்ணப்பம்',
+            default => 'மின் உற்பத்தி நிலையம் செயலாக்கம் மற்றும் பராமரிப்புக்கான தகுதிச் சான்றிதழ் பெறுவதற்கான விண்ணப்பம்',
         };
 
         $html = '
@@ -1029,7 +1076,7 @@ class PDFController extends Controller
         $html .= '</table>';
 
         // Experience
-        $html .= '<h4 class="ta">(ii). விண்ணப்பதாரர் பயிற்சி பெற்ற நிறுவனம் மற்றும் காலம்</h4>
+        $html .= '<h4 class="ta">(ii). நிறுவனத்தின் பெயர் மற்றும் பயிற்சி காலம்</h4>
         <table class="tbl-bordered">
         <tr>
         <th class="ta">வரிைச எண</th><th class="ta">நிறுவனத்தின் பெயர் & முகவரி</th><th class="ta">பயிற்சி பெற்ற காலம்</th><th class="ta">தேதி முதல்</th><th class="ta">தேதி வரை</th>
@@ -1047,7 +1094,7 @@ class PDFController extends Controller
 
 
         // Section 5 (iii) – Tamil – தற்போது பணியாற்றி வரும் மின் நிலையம்
-        $html .= '<h4 class="ta">(iii). தற்போது பணியாற்றி வரும் மின் நிலையம்</h4>
+        $html .= '<h4 class="ta">(iii). விண்ணப்பதாரர் தற்போது பணிபுரியும் மின் உற்பத்தி நிலையத்தின் பெயர் &amp; பணிக்காலம்</h4>
         <table class="tbl-bordered">
         <tr>
         <th class="ta">வரிசை எண்</th><th class="ta">மின் நிலையத்தின் பெயர்</th><th class="ta">தேதி முதல்</th><th class="ta">தேதி வரை</th><th class="ta">மொத்த ஆண்டுகள்</th><th class="ta">பதவி</th>
@@ -1203,6 +1250,71 @@ class PDFController extends Controller
             return null;
         }
     }
+    /**
+     * Decrypt (if needed) and expose image bytes to mPDF as a file path.
+     * Temp files are removed when the request ends.
+     */
+    private function materializeMpdfImageBytes(string $bytes, string $referencePath): ?string
+    {
+        if ($bytes === '') {
+            return null;
+        }
+
+        try {
+            if (SensitiveProofCryptService::isEncryptedProofDocumentPath($referencePath)) {
+                $bytes = app(SensitiveProofCryptService::class)->decryptFileContents($bytes);
+            }
+
+            $normalizedRef = trim(str_replace('\\', '/', $referencePath), '/');
+            $needsTemp = SensitiveProofCryptService::isEncryptedProofDocumentPath($referencePath)
+                || preg_match('#^FORM_[A-Z]+/#', $normalizedRef)
+                || ! is_file($referencePath);
+
+            if ($needsTemp) {
+                $ext = strtolower(pathinfo($referencePath, PATHINFO_EXTENSION) ?: '');
+                if ($ext === '' || $ext === 'bin') {
+                    $ext = 'jpg';
+                    if (str_starts_with($bytes, "\x89PNG")) {
+                        $ext = 'png';
+                    } elseif (str_starts_with($bytes, 'GIF8')) {
+                        $ext = 'gif';
+                    }
+                }
+
+                // tempnam() creates and reserves $base; keep it until the request ends so a concurrent
+                // request cannot be handed the same name and overwrite $base.<ext> with another person's image.
+                $base = tempnam(sys_get_temp_dir(), 'tnelb_pdf_img_');
+                if ($base === false) {
+                    return null;
+                }
+
+                $tmp = $base . '.' . $ext;
+                if (file_put_contents($tmp, $bytes) === false) {
+                    @unlink($tmp);
+                    @unlink($base);
+
+                    return null;
+                }
+
+                register_shutdown_function(static function () use ($base, $tmp) {
+                    @unlink($tmp);
+                    @unlink($base);
+                });
+
+                return $tmp;
+            }
+
+            return $referencePath;
+        } catch (\Throwable $e) {
+            Log::warning('Failed to decode image bytes for application PDF', [
+                'path' => $referencePath,
+                'error' => $e->getMessage(),
+            ]);
+
+            return null;
+        }
+    }
+
     private function resolveMpdfImagePath(?string $storedPath): ?string
     {
         $storedPath = trim(str_replace('\\', '/', (string) $storedPath));
@@ -1266,6 +1378,18 @@ class PDFController extends Controller
     public function generatePDF($application_id)
     {
         $application = app(CompetencyApplicationService::class)->licensePdfApplication($application_id);
+
+        // Only the applicant who owns the application may download its PDF (404 hides whether the id exists).
+        $sessionLoginId = trim((string) (Auth::user()->login_id ?? ''));
+        abort_unless(
+            $application
+                && Auth::check()
+                && $sessionLoginId !== ''
+                && $sessionLoginId === trim((string) ($application->login_id ?? '')),
+            404
+        );
+
+        $digi_details = null;
         [$applicant_photo, $applicant_sign] = $this->resolveLicensePdfApplicantMedia($application_id);
 
 
@@ -1295,7 +1419,7 @@ class PDFController extends Controller
 
         $applicant = app(CompetencyApplicationService::class)->licensePdfApplicant($application_id, $application);
         if (!$applicant) {
-            return back()->with('error', 'Application not found.');
+            abort(404, 'Application not found.');
         }
         $certificateList = app(CompetencyCertificateService::class)
             ->activeCertificatesForLogin((string) ($application->login_id ?? ''))
@@ -1590,11 +1714,11 @@ class PDFController extends Controller
         // var_dump($photoPath);exit;
         $qc = [];
 
-        if ($application->qc == 1) {
+        if (($application->qc ?? 0) == 1) {
             $qc[] = 'QC';
         }
 
-        if ($application->qsc == 1) {
+        if (($application->qsc ?? 0) == 1) {
             $qc[] = 'QSC';
         }
 
@@ -1610,7 +1734,7 @@ class PDFController extends Controller
 
         $oldCertificateRow = '';
 
-        if ($application && $application->appl_type === 'D') {
+        if ($application && $application->appl_type === 'D' && ! empty($digi_details)) {
 
             $employment = $digi_details->cl_type . ' - ' .
                 $digi_details->licence_no . ' - ' .
@@ -1628,7 +1752,7 @@ class PDFController extends Controller
                                 </div>
                             </td>
                             <td class="colon">:</td>
-                            <td class="val">' . $employment . '</td>
+                            <td class="val">' . e($employment) . '</td>
                         </tr>';
             }
         }
@@ -1677,12 +1801,12 @@ class PDFController extends Controller
                                 <tr>
                                     <td class="lbl"><div class="lbl-bi"><div class="lbl-en">Name</div><div class="lbl-ta" lang="ta">பெயர்</div></div></td>
                                     <td class="colon">:</td>
-                                    <td class="val">' . $applicant->name . '</td>
+                                    <td class="val">' . e($applicant->name) . '</td>
                                 </tr>
                                 <tr>
                                     <td class="lbl"><div class="lbl-bi"><div class="lbl-en">Father / Husband Name</div><div class="lbl-ta" lang="ta">தந்தை / கணவர் பெயர்</div></div></td>
                                     <td class="colon">:</td>
-                                    <td class="val">' . $applicant->fathers_name . '</td>
+                                    <td class="val">' . e($applicant->fathers_name) . '</td>
                                 </tr>
                                 <tr>
                                     <td class="lbl"><div class="lbl-bi"><div class="lbl-en">Date of Birth</div><div class="lbl-ta" lang="ta">பிறந்த தேதி</div></div></td>
@@ -1692,12 +1816,12 @@ class PDFController extends Controller
                                 <tr>
                                     <td class="lbl"><div class="lbl-bi"><div class="lbl-en">Address</div><div class="lbl-ta" lang="ta">முகவரி</div></div></td>
                                     <td class="colon">:</td>
-                                    <td class="val">' . $applicant->applicants_address . '</td>
+                                    <td class="val">' . e($applicant->applicants_address) . '</td>
                                 </tr>
                                  <tr>
                                     <td class="lbl"><div class="lbl-bi"><div class="lbl-en">Certificate Name</div><div class="lbl-ta" lang="ta">சான்றிதழ் பெயர்</div></div></td>
                                     <td class="colon">:</td>
-                                    <td class="val">' . $licence_name->licence_name . '</td>
+                                    <td class="val">' . e($licence_name->licence_name ?? ($applicant->license_name ?? '-')) . '</td>
                                 </tr>
                                 <tr>
                                     <td class="lbl"><div class="lbl-bi"><div class="lbl-en">Type of Application</div><div class="lbl-ta" lang="ta">விண்ணப்ப வகை</div></div></td>
@@ -1899,7 +2023,7 @@ class PDFController extends Controller
 
         // Work Experience Section
         $pdf->SetFont('helvetica', '', 10);
-        $pdf->Cell(0, 10, '6. Details of Past and Present Experience', 0, 1, 'L');
+        $pdf->Cell(0, 10, '6. Details of Previous and Current Work experience', 0, 1, 'L');
         $pdf->SetFont('helvetica', '', 10);
 
         $pdf->SetFont('helvetica', '', 10);
@@ -1933,8 +2057,8 @@ class PDFController extends Controller
         }
         $pdf->Ln(1);
 
-        $pdf->Cell(100, 5, '8. Do you possess Wireman C.C / Wireman Helper C.C issued by this Board?', 0, 1, 'L');
-        $pdf->Cell(135, 5, 'If so, furnish the details and surrender the same.', 0, 0, 'L');
+        $pdf->Cell(100, 5, '8. Do you also possess Wireman Competency Certificate issued by this Board?', 0, 1, 'L');
+        $pdf->Cell(135, 5, 'If so furnish the details.', 0, 0, 'L');
 
         if ($form->wireman_details) {
             $pdf->Cell(20, 9, '', 0, 0);
@@ -2071,7 +2195,9 @@ class PDFController extends Controller
         $emailDisplay       = trim((string) ($form->applicant_email ?? ''));
         $emailDisplay       = $emailDisplay !== '' ? $emailDisplay : '—';
         $formCodeCompTa     = strtoupper((string) ($form->form_name ?? ''));
-        $showCompetencyEmailRowTa = in_array($formCodeCompTa, ['W', 'WH'], true);
+        // Form S shows the email row too, so the PDF items follow the form: 6 education, 7 experience,
+        // 8 Supervisor C.C, 9 Wireman C.C, 10 PAN (the form numbers these sections the same way).
+        $showCompetencyEmailRowTa = in_array($formCodeCompTa, ['S', 'W', 'WH'], true);
         $eduSectionNumTa    = $showCompetencyEmailRowTa ? '6' : '5';
         $expSectionNumTa  = $showCompetencyEmailRowTa ? '7' : '6';
         $formNameUpper      = mb_strtoupper($form->form_name ?? '', 'UTF-8');
@@ -2228,7 +2354,9 @@ class PDFController extends Controller
             <table style="width:100%; border-collapse:collapse; margin-top:8px;">
               <tr>
                 <td style="width:28pt; font-weight:normal; vertical-align:top; padding:4px 4px 4px 0; color:#1a1a1a; white-space:nowrap;">' . $expSectionNumTa . '.</td>
-                <td style="vertical-align:top; padding:4px 0; color:#1a1a1a;">பெற்றுள்ள முந்தைய மற்றும் தற்போதைய அனுபவங்களைப் பற்றிய விவரங்கள்</td>
+                <td style="vertical-align:top; padding:4px 0; color:#1a1a1a;">' . ($isFormS
+                    ? 'முந்தைய மற்றும் தற்போதைய பணியனுபவ விவரங்கள்'
+                    : 'பெற்றுள்ள முந்தைய மற்றும் தற்போதைய அனுபவங்களைப் பற்றிய விவரங்கள்') . '</td>
               </tr>
             </table>
             <table class="tbl-data" style="margin-top:4px;">';
@@ -2386,15 +2514,17 @@ class PDFController extends Controller
         $html .= '<table style="width:100%; border-collapse:collapse; margin-top:10px;">';
 
         if ($form->form_name == 'S') {
-            $html .= $qRow('7', 'முன்பு ஏதேனும் விண்ணப்பம் செய்துள்ளீர்களா? ஆம் எனில், குறிப்பு எண் மற்றும் தேதியை குறிப்பிடவும்.', e($value));
+            // Numbered 8 / 9 / 10 as on the Form S page (Q8 Supervisor C.C, Q9 Wireman C.C); Q8 / Q9 wording
+            // matches partials/form-s-question-{8,9}-head (ELB "C New" item 15 for Q9).
+            $html .= $qRow('8', 'இந்த வாரியத்தால் வழங்கப்பட்ட மேற்பார்வையாளர் தகுதி சான்றிதழ் உங்களிடம் உள்ளதா? ஆம் என்றால் அதன் குறிப்பு எண் மற்றும் தேதியை குறிப்பிடுக', e($value));
             if ($value === 'ஆம்') {
                 $html .= $certSubRowTa($previousRefNoTa ?: '-', $previousIssueDateTa, $previousValidityDateTa);
             }
-            $html .= $qRow('8', 'இந்த வாரியம் வழங்கிய மின்கம்பியாளர் தகுதி சான்றிதழ் / மின் கம்பி உதவியாளர் தகுதி சான்றிதழ் உங்களிடம் உள்ளதா? இருந்தால், அதன் விவரங்களை வழங்கி, அதனை ஒப்படைக்கவும்.', e($certno));
+            $html .= $qRow('9', 'இந்த வாரியம் வழங்கிய மின்கம்பியாளர் தகுதிச் சான்றிதழ் உள்ளதா? இருந்தால், அதன் விவரங்களை வழங்கவும்.', e($certno));
             if ($certno === 'ஆம்') {
                 $html .= $certSubRowTa($certificateRefNoTa ?: '-', $certificateIssueDateTa, $certificateValidityDateTa);
             }
-            $html .= $qRow('9', 'நிரந்தர கணக்கு எண்', e($maskedPan));
+            $html .= $qRow('10', 'நிரந்தர கணக்கு எண்', e($maskedPan));
         } else {
             $no = '8';
             $certLabelTa = ($form->form_name == 'WH')

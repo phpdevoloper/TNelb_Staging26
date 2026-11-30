@@ -24,6 +24,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -33,6 +34,11 @@ use App\Services\SMSTemplateService;
 class RegisterController extends BaseController
 {
     protected $today;
+
+    // TESTING values — restore to 30 seconds / 5 per hour before go-live.
+    private const OTP_RESEND_SECONDS = 20;
+
+    private const OTP_HOURLY_CAP = 20;
 
     public function __construct()
     {
@@ -381,34 +387,29 @@ public function verifyOtp(Request $request)
             ], 422);
         }
 
-        // Check if already verified
-        if ($otpRecord->isAlreadyVerified()) {
-            return response()->json([
-                'success' => true,
-                'message' => 'OTP already verified. Proceed to registration.',
-            ], 200);
-        }
+        // Atomically count this attempt; parallel requests cannot exceed the limit.
+        $claimed = OtpVerification::where('id', $otpRecord->id)
+            ->where('attempts', '<', 5)
+            ->increment('attempts');
 
-        // Check too many attempts (rate limiting)
-        if ($otpRecord->hasTooManyAttempts(5)) {
+        if ($claimed === 0) {
             return response()->json([
                 'success' => false,
                 'message' => 'Too many failed attempts. Please request a new OTP.',
             ], 429);
         }
 
-        // Check OTP value
-        if ($otpRecord->otp !== $otp) {
-            $otpRecord->recordAttempt();
-
+        // Check OTP value (constant-time)
+        if (! hash_equals((string) $otpRecord->otp, (string) $otp)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Invalid OTP. Please try again.',
             ], 422);
         }
 
-        // Mark OTP as verified
+        // Mark OTP as verified and bind it to this browser session
         $otpRecord->markAsVerified();
+        $request->session()->put('otp_verified_mobile', $mobile);
 
         return response()->json([
             'success' => true,

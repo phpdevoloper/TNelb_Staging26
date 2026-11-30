@@ -19,10 +19,15 @@
 
         let y, m, d;
         let match = text.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+<<<<<<< HEAD
 
         if (match) {
             [d, m, y] = [+match[1], +match[2], +match[3]];
 
+=======
+        if (match) {
+            [d, m, y] = [+match[1], +match[2], +match[3]];
+>>>>>>> 9cd1a0d3965bd1e40ebddcfe9359ed6eb5a67726
         } else if ((match = text.match(/^(\d{4})-(\d{2})-(\d{2})$/))) {
             [y, m, d] = [+match[1], +match[2], +match[3]];
 
@@ -164,15 +169,21 @@
             this.root = document.querySelector("[data-wizard]");
             if (!this.root) return;
 
+<<<<<<< HEAD
             const { otpUrl = "", storeUrl = "", verifyUrl = "" } = this.root.dataset;
             this.urls = { otp: otpUrl, store: storeUrl, verify: verifyUrl };
+=======
+            const { otpUrl = "", verifyUrl = "", storeUrl = "" } =
+                this.root.dataset;
+            this.urls = { otp: otpUrl, verify: verifyUrl, store: storeUrl };
+>>>>>>> 9cd1a0d3965bd1e40ebddcfe9359ed6eb5a67726
             this.csrf =
                 document.querySelector('meta[name="csrf-token"]')?.content ??
                 "";
 
-            if (!this.urls.otp || !this.urls.store) {
+            if (!this.urls.otp || !this.urls.verify || !this.urls.store) {
                 console.error(
-                    "[register] Missing data-otp-url / data-store-url on [data-wizard].",
+                    "[register] Missing data-otp-url / data-verify-url / data-store-url on [data-wizard].",
                 );
             }
             if (!this.csrf) {

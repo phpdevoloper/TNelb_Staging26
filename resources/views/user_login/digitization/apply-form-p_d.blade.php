@@ -12,7 +12,7 @@
     .fs-page-wrap { background: #f0f4f9; min-height: 100vh; padding-bottom: 48px; }
 
     /* ── Breadcrumb ───────────────────────────────────── */
-    .fs-breadcrumb-bar { background: #fff; border-bottom: 1px solid #e3e8f0; padding: 10px 0; }
+    .fs-breadcrumb-bar { background: #fff; border-bottom: 1px solid #556a8b; padding: 10px 0; }
     .fs-breadcrumb-bar #breadcrumb,
     .fs-breadcrumb-bar #breadcrumb li,
     .fs-breadcrumb-bar #breadcrumb li a { all: unset; }
@@ -215,13 +215,9 @@
             {{-- ── Card header ── --}}
             <div class="fs-card-header">
                 <div class="header-titles">
-                    <h5>Application for Power Generating Station Operation &amp; Maintenance Competency Certificate</h5>
-                    <h5 class="tamil-title">மின்சார உற்பத்தி நிலையத்தின் செயல்பாடு மற்றும் பராமரிப்பு திறன் சான்றிதழுக்கான விண்ணப்பம்</h5>
-                    <span class="form-badge">FORM - P / Certificate P</span>
-                </div>
-                <div class="instructions-link">
-                    <span class="text-white font-weight-bold" style="font-size:.82rem;">Instructions &nbsp;</span>
-                    <a href="{{url('assets/pdf/form_p_notes.pdf')}}" target="_blank">English <i class="fa fa-file-pdf-o"></i> (8 KB)</a>
+                    <h5>Digitization of Power Generating Station Operation &amp; Maintenance Competency Certificate</h5>
+                    <h5 class="tamil-title">மின் உற்பத்தி நிலையம் செயலாக்கம் மற்றும் பராமரிப்புக்கான தகுதிச் சான்றிதழை மின்னணுமயமாக்குதல்</h5>
+                    <span class="form-badge">Form P / Certificate D</span>
                 </div>
             </div>
 
@@ -257,7 +253,7 @@
                                             <div class="fs-section-tamil">தகப்பனார் பெயர்</div>
                                         </div>
                                     </div>
-                                    <input autocomplete="off" class="form-control" id="Fathers_Name" name="fathers_name" type="text" value="{{ isset($application) ? $application->fathers_name : '' }}" maxlength="80">
+                                    <input autocomplete="off" class="form-control" id="Fathers_Name" name="fathers_name" type="text" value="{{ isset($application) ? $application->fathers_name : '' }}" maxlength="80" placeholder="e.g. Arun Srinivasakannan G">
                                     <span class="error-message text-danger" style="font-size:.78rem;"></span>
                                 </div>
                                 <div class="col-12 col-md-6 mb-2 mt-1">
@@ -291,8 +287,9 @@
                                             <div class="fs-section-tamil">விண்ணப்பதாரர் முகவரி <span style="font-size:.72rem;">(தெளிவாக இருக்க வேண்டும்)</span></div>
                                         </div>
                                     </div>
-                                    <textarea rows="3" class="form-control" id="applicants_address" name="applicants_address" maxlength="255">{{Auth::user()->address}}</textarea>
-                                    <span id="applicants_address_error" class="text-danger error" style="font-size:.78rem;"></span>
+                                    {{-- Structured address (same as apply-form-p);
+                                         applicant_address.js composes the parts into the hidden #applicants_address. --}}
+                                    @include('user_login.partials.applicant-address-fields')
                                 </div>
                                 <div class="col-12 col-md-6">
                                     <div class="fs-dob-age-badge-row">
@@ -387,7 +384,7 @@
                                                     <select name="year_of_passing[]" class="form-control" style="flex:1;min-width:0;">
                                                         <option value="0">Year</option>
                                                         @php $currentYear = date('Y'); @endphp
-                                                        @for ($year = $currentYear; $year >= 1980; $year--)
+                                                        @for ($year = $currentYear; $year >= 1900; $year--)
                                                             <option value="{{ $year }}">{{ $year }}</option>
                                                         @endfor
                                                     </select>
@@ -406,13 +403,13 @@
                             </div>
 
                             {{-- (ii) Institute table --}}
-                            <div class="fs-field-label mb-2">(ii) Institute in which the applicant has undergone training and the period <span class="req">*</span> <span style="font-weight:400;font-size:.78rem;">(Upload the documents)</span></div>
-                            <div class="fs-field-tamil mb-2">விண்ணப்பதாரர் பயிற்சி பெற்ற நிறுவனம் மற்றும் பயிற்சி பெற்ற காலம் <span style="font-size:.72rem;">(ஆவணங்களை பதிவேற்ற வேண்டும்)</span></div>
+                            <div class="fs-field-label mb-2">(ii) Institution Name and Training duration <span class="req">*</span> <span style="font-weight:400;font-size:.78rem;">(Upload the documents)</span></div>
+                            <div class="fs-field-tamil mb-2">நிறுவனத்தின் பெயர் மற்றும் பயிற்சி காலம் <span style="font-size:.72rem;">(ஆவணங்களை பதிவேற்ற வேண்டும்)</span></div>
                             <div class="fs-table-wrap mb-4">
                                 <table class="table table-bordered" id="institute-table">
                                     <thead>
                                         <tr>
-                                            <th style="width:22%">Institute Name &amp; Address</th>
+                                            <th style="width:22%">Institution Name &amp; Address</th>
                                             <th>From date</th>
                                             <th>To date</th>
                                             <th>Year / Month / Day</th>
@@ -445,8 +442,12 @@
                             </div>
 
                             {{-- (iii) Power Station table --}}
-                            <div class="fs-field-label mb-2">(iii) Power Station to which he is attached at present <span style="font-weight:400;font-size:.78rem;">(Upload the documents)</span></div>
-                            <div class="fs-field-tamil mb-2">விண்ணப்பதாரர் பயிற்சி பெற்ற நிறுவனம் மற்றும் பயிற்சி பெற்ற காலம் <span style="font-size:.72rem;">(ஆவணங்களை பதிவேற்ற வேண்டும்)</span></div>
+                            <div class="fs-field-label mb-2">(iii) Power Station to which the application is attached at present <span style="font-weight:400;font-size:.78rem;">(Upload the documents)</span></div>
+                            <div class="fs-field-tamil mb-2">விண்ணப்பதாரர் தற்போது பணிபுரியும் மின் உற்பத்தி நிலையத்தின் பெயர் &amp; பணிக்காலம் <span style="font-size:.72rem;">(ஆவணங்களை பதிவேற்ற வேண்டும்)</span></div>
+                            <div class="text-danger mb-2" style="font-size:.78rem;" id="work-experience-certificate-note">
+                                Requirement: You must upload a valid experience certificate issued by the Head of the Power Generating Station (not below the rank of Chief Engineer).
+                                <br><span class="tamil-note" lang="ta">தேவை: மின் உற்பத்தி நிலையத் தலைவரால் (தலைமைப் பொறியாளர் நிலைக்குக் குறையாத அதிகாரி) வழங்கப்பட்ட செல்லுபடியாகும் அனுபவச் சான்றிதழைப் பதிவேற்ற வேண்டும்.</span>
+                            </div>
                             <div class="fs-table-wrap mb-4">
                                 <table class="table table-bordered" id="work-table">
                                     <thead>
@@ -631,9 +632,8 @@
                             <input type="checkbox" id="declarationCheckbox" required {{ isset($application) ? 'checked' : '' }}>
                             <span class="checkmark"></span>
                             <div class="decl-text">
-                                I hereby declare that the particulars stated above are correct and true to the best of my knowledge.<br>
-                                I request that I may be granted a Power Generating Station Operation and Maintenance Competency Certificate.<span class="req">*</span>
-                                <span class="tamil">என் அறிவின் படி மேலே குறிப்பிட்டுள்ள விவரங்கள் அனைத்தும் சரியானதும் உண்மையானதுமாக இருப்பதாக நான் இங்கே அறிவிக்கிறேன்.<br>மின்சாரம் உற்பத்தி நிலையத்தின் செயல்பாடு மற்றும் பராமரிப்பு திறன் சான்றிதழை எனக்கு வழங்குமாறு நான் கேட்டுக்கொள்கிறேன்.</span>
+                                I hereby declare that all the details mentioned above are correct and true to the best of my knowledge.<span class="req">*</span>
+                                <span class="tamil">என் அறிவின் படி மேலே குறிப்பிட்டுள்ள விவரங்கள் அனைத்தும் சரியானதும் உண்மையானதுமாக இருப்பதாக நான் இங்கே அறிவிக்கிறேன்.</span>
                             </div>
                         </label>
                         <span id="checkboxError" class="text-danger mt-2 d-block" style="display:none!important;font-size:.82rem;">Please check the declaration box before proceeding.</span>
@@ -722,22 +722,48 @@
 
     <script>
     /* ── File upload preview for Form P ─────────────────────────────────── */
-    function clearLocalPreviewP($inp) {
+    function clearFileErrorP($inp) {
+        var $err = $inp.data('fileErrorEl');
+        if ($err) $err.remove();
+        $inp.removeData('fileErrorEl');
+    }
+
+    function showFileErrorP($inp, msg) {
+        clearFileErrorP($inp);
+        var $err = $('<div class="text-danger mt-1 file-inline-error" role="alert"></div>')
+            .css({ 'font-size': '.78rem', 'line-height': '1.3' })
+            .text(msg);
         var $prev = $inp.next('.local-file-preview');
-        var old = $prev.data('blobUrl');
-        if (old) URL.revokeObjectURL(old);
+        if ($prev.length) { $prev.after($err); } else { $inp.after($err); }
+        $inp.data('fileErrorEl', $err);
+    }
+
+    function clearLocalPreviewP($inp) {
+        clearFileErrorP($inp);
+        var $prev = $inp.nextAll('.local-file-preview');
+        $prev.each(function () { var old = $(this).data('blobUrl'); if (old) URL.revokeObjectURL(old); });
         $prev.remove();
         $inp.removeAttr('data-has-local-file');
     }
 
     function showFilePreviewP($inp, file, maxKB, minKB) {
+        clearFileErrorP($inp);
         clearLocalPreviewP($inp);
         if (!file) return;
         var maxSize = (maxKB || 200) * 1024;
         var minSize = (minKB || 0) * 1024;
-        if (file.type !== 'application/pdf') { window.alert('Only PDF files are allowed.'); $inp[0].value = ''; return; }
-        if (minSize && file.size < minSize) { window.alert('File size must be at least ' + minKB + ' KB.'); $inp[0].value = ''; return; }
-        if (file.size > maxSize) { window.alert('File size should not exceed ' + maxKB + ' KB.'); $inp[0].value = ''; return; }
+        if (file.type !== 'application/pdf') {
+            showFileErrorP($inp, 'Only PDF files are allowed.');
+            $inp[0].value = ''; return;
+        }
+        if (minSize && file.size < minSize) {
+            showFileErrorP($inp, 'File size must be at least ' + minKB + ' KB.');
+            $inp[0].value = ''; return;
+        }
+        if (file.size > maxSize) {
+            showFileErrorP($inp, 'File size should not exceed ' + maxKB + ' KB.');
+            $inp[0].value = ''; return;
+        }
         var blobUrl = URL.createObjectURL(file);
         $inp.attr('data-has-local-file', '1');
         var $preview = $('<div class="local-file-preview"></div>').data('blobUrl', blobUrl);
@@ -750,7 +776,7 @@
         var n = this.name;
         if (n === 'upload_photo' || n === 'upload_sign') return;
         var maxKB = (n === 'pancard_doc') ? 250 : 200;
-        showFilePreviewP($(this), this.files && this.files[0], maxKB, 5);
+        showFilePreviewP($(this), this.files && this.files[0], maxKB, 1);
     });
     </script>
 
@@ -787,7 +813,7 @@
 </select>
 <select name="year_of_passing[]" class="form-control" style="flex:1;min-width:0;" required>
     <option value="0">Year</option>
-    ${[...Array(new Date().getFullYear() - 1979).keys()].map(i => `<option value="${new Date().getFullYear() - i}">${new Date().getFullYear() - i}</option>`).join('')}
+    ${[...Array(new Date().getFullYear() - 1899).keys()].map(i => `<option value="${new Date().getFullYear() - i}">${new Date().getFullYear() - i}</option>`).join('')}
 </select>
 </div></td>
 <td><input type="text" class="form-control certificate-input" name="certificate_no[]" maxlength="20" placeholder="Certificate No"></td>
@@ -875,3 +901,5 @@
     </script>
     @include('user_login.partials.form-p-preview-modal-script')
 </footer>
+{{-- Structured applicant address (compose / validate / submit guard); needs jQuery from the footer. --}}
+<script src="{{ url('assets/js/applicant_address.js') }}?v={{ filemtime(public_path('assets/js/applicant_address.js')) }}"></script>

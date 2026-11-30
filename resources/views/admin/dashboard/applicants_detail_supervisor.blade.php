@@ -775,107 +775,6 @@
         border-color: #4361ee !important;
     }
 
-    .dash-tl-overlay {
-        position: fixed;
-        inset: 0;
-        z-index: 10050;
-        background: rgba(10, 24, 48, 0.55);
-        display: none;
-        align-items: center;
-        justify-content: center;
-        padding: 0.85rem;
-        backdrop-filter: blur(2px);
-    }
-    .dash-tl-overlay.is-open {
-        display: flex;
-    }
-    .dash-tl-panel {
-        background: #eef3f9;
-        width: min(52rem, 96vw);
-        max-height: min(90vh, 46rem);
-        display: flex;
-        flex-direction: column;
-        border-radius: 0.85rem;
-        overflow: hidden;
-        box-shadow: 0 1.1rem 2.8rem rgba(3, 90, 179, 0.22);
-    }
-    .dash-tl-header {
-        background: linear-gradient(135deg, #035ab3 0%, #0472d9 100%);
-        padding: 0.8rem 1.1rem;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.75rem;
-        flex-shrink: 0;
-    }
-    .dash-tl-title {
-        margin: 0;
-        font-size: 1.02rem;
-        font-weight: 700;
-        color: #fff;
-        line-height: 1.3;
-    }
-    .dash-tl-subtitle {
-        margin: 0.15rem 0 0;
-        font-size: 0.76rem;
-        color: rgba(255, 255, 255, 0.88);
-        word-break: break-word;
-    }
-    .dash-tl-close {
-        background: rgba(255, 255, 255, 0.14);
-        border: none;
-        color: #fff;
-        width: 2.15rem;
-        height: 2.15rem;
-        border-radius: 50%;
-        font-size: 1.3rem;
-        line-height: 1;
-        cursor: pointer;
-        flex-shrink: 0;
-    }
-    .dash-tl-close:hover,
-    .dash-tl-close:focus-visible {
-        background: rgba(255, 255, 255, 0.28);
-        outline: 2px solid #fff;
-        outline-offset: 2px;
-    }
-    .dash-tl-body {
-        position: relative;
-        flex: 1;
-        min-height: 0;
-        overflow-y: auto;
-        padding: 1rem 1.1rem 1.2rem;
-        background: #eef3f9;
-    }
-    .dash-tl-loading {
-        display: none;
-        align-items: center;
-        justify-content: center;
-        flex-direction: column;
-        gap: 0.5rem;
-        min-height: 10rem;
-        color: #035ab3;
-        font-weight: 600;
-        font-size: 0.88rem;
-    }
-    .dash-tl-loading.is-visible {
-        display: flex;
-    }
-    .dash-tl-footer {
-        display: none;
-        justify-content: flex-end;
-        gap: 0.5rem;
-        padding: 0.75rem 1.1rem;
-        background: #fff;
-        border-top: 1px solid #d7e2f0;
-        flex-shrink: 0;
-    }
-    .dash-tl-overlay.is-approve .dash-tl-footer {
-        display: flex;
-    }
-    body.dash-tl-open {
-        overflow: hidden;
-    }
 
 
     @php $editFormName = strtoupper((string) ($applicant->form_name ?? 'S')); @endphp
@@ -915,8 +814,8 @@
                                             {{ $applicant->age }} yrs</span>
                                         <strong>Email:</strong>
                                         <span>{{ !empty($applicant->applicant_email) ? e($applicant->applicant_email) : '—' }}</span>
-                                        <strong>Applied For:</strong> <span>FORM {{ $applicant->form_name }} &middot;
-                                            Certificate {{ $applicant->license_name }}</span>
+                                        <strong>Applied For:</strong> <span>{{ \App\Support\FormDisplayName::adminTitle($applicant->form_name, 'FORM ' . ($applicant->form_name ?: '—') . ' : ' . (($applicant->formName ?? '') ?: '—')) }}</span>
+
                                         @if($applicant->appl_type == 'A' && !empty($applicant->old_application))
                                             <strong>Parent Application:</strong>
                                             <span>{{ $applicant->old_application }}</span>
@@ -967,8 +866,7 @@
                                         @if($cc_digitization->qc_det == '1')
 
                                             <div class="col-xl-6 col-md-6 col-sm-12 col-12">
-                                                <h3 class="digi_title">Is Supervisory Competency Certificate recognized as a
-                                                    Qualified </h3>
+                                                <h3 class="digi_title">Supervisory Competency Certificate recognized as a competent person</h3>
                                                 <div class="table-responsive digi_data">
                                                     <table class="table table-bordered table-sm">
                                                         <tbody>
@@ -1198,7 +1096,7 @@
                                                                 </tr>
                                                                 <tr>
                                                                     <td class="fw-bold">D.O.B & Age :</td>
-                                                                    <td>{{ $applicant->d_o_b }} ({{ $applicant->age }}
+                                                                    <td>{{ format_date($applicant->d_o_b) }} ({{ $applicant->age }}
                                                                         years old)</td>
                                                                 </tr>
                                                                 <tr>
@@ -2052,7 +1950,7 @@
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                        <button type="button" class="btn btn-success" id="confirmApprovalBtn" disabled>Approve
+                        <button type="button" class="btn btn-success" id="approvalModalConfirmBtn" disabled>Approve
                             Application</button>
                     </div>
                 </div>
@@ -2192,7 +2090,7 @@
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                        <button type="button" class="btn btn-success" id="confirmForwardPres" disabled>Forward to
+                        <button type="button" class="btn btn-success" id="forwardModalConfirmBtn" disabled>Forward to
                             President</button>
                     </div>
                 </div>
@@ -2229,7 +2127,7 @@
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                        <button type="button" id="confirmReturnBtn" class="btn btn-primary">Yes</button>
+                        <button type="button" id="returnModalConfirmBtn" class="btn btn-primary">Yes</button>
                     </div>
                 </div>
             </div>
@@ -2306,137 +2204,13 @@
             // var_dump($nextForwardUser);die;
         @endphp
 
-        <div id="dashAppTimelineModal" class="dash-tl-overlay" role="dialog" aria-modal="true" aria-labelledby="dashAppTimelineTitle" aria-hidden="true">
-            <div class="dash-tl-panel" role="document">
-                <header class="dash-tl-header">
-                    <div>
-                        <h2 id="dashAppTimelineTitle" class="dash-tl-title">
-                            Information of Digitisation Dependency
-                        </h2>
-                        <p class="dash-tl-subtitle" id="dashAppTimelineSubtitle"></p>
-                    </div>
-                    <button type="button" class="dash-tl-close" id="dashAppTimelineClose" aria-label="Close application timeline">&times;</button>
-                </header>
-                <div class="dash-tl-body">
-                    <div class="dash-tl-loading" id="dashAppTimelineLoading" aria-live="polite">
-                        <i class="fa fa-spinner fa-spin" aria-hidden="true"></i>
-                        <span>Loading digitisation details…</span>
-                    </div>
-                    <div id="dashAppTimelineContent"></div>
-                </div>
-                <footer class="dash-tl-footer">
-                    <button type="button" class="btn btn-light" id="dashAppTimelineCancel">Cancel</button>
-                    <button type="button" class="btn btn-success" id="dashAppTimelineProceed">Proceed to approve</button>
-                </footer>
-            </div>
-        </div>
-
         @include('admin.include.footer')
 
         <script>
-            var timelineUrlTemplate = "{{ route('admin.application.timeline', ['application_id' => '__APP__']) }}";
-            var pendingApprovalSubmit = null;
+            /* var switch_status = document.getElementById('Queryswitch');
+            var queryDropdown = document.getElementById('queryType'); */
 
-            (function bindDashboardApplicationTimeline() {
-                var modal = document.getElementById('dashAppTimelineModal');
-                var content = document.getElementById('dashAppTimelineContent');
-                var loading = document.getElementById('dashAppTimelineLoading');
-                var subtitle = document.getElementById('dashAppTimelineSubtitle');
-                var closeBtn = document.getElementById('dashAppTimelineClose');
-                var cancelBtn = document.getElementById('dashAppTimelineCancel');
-                var proceedBtn = document.getElementById('dashAppTimelineProceed');
-                var timelineRequest = null;
-
-                if (!modal || !content || !loading || !subtitle || !closeBtn) {
-                    window.openTimeline = function () {};
-                    return;
-                }
-
-                function setLoading(isLoading) {
-                    loading.classList.toggle('is-visible', isLoading);
-                }
-
-                function closeTimeline() {
-                    modal.classList.remove('is-open', 'is-approve');
-                    modal.setAttribute('aria-hidden', 'true');
-                    document.body.classList.remove('dash-tl-open');
-                    if (timelineRequest && timelineRequest.readyState !== 4) {
-                        timelineRequest.abort();
-                    }
-                    timelineRequest = null;
-                    content.innerHTML = '';
-                    pendingApprovalSubmit = null;
-                    setLoading(false);
-                }
-
-                window.openTimeline = function (trigger) {
-                    var url = trigger && trigger.getAttribute ? trigger.getAttribute('data-timeline-url') : '';
-                    var appId = trigger && trigger.getAttribute ? (trigger.getAttribute('data-application-id') || '') : '';
-                    if (!url) {
-                        return;
-                    }
-                    subtitle.textContent = appId ? ('Application ID: ' + appId) : '';
-                    content.innerHTML = '';
-                    setLoading(true);
-                    modal.classList.add('is-open');
-                    if (typeof pendingApprovalSubmit === 'function') {
-                        modal.classList.add('is-approve');
-                    }
-                    modal.setAttribute('aria-hidden', 'false');
-                    document.body.classList.add('dash-tl-open');
-
-                    timelineRequest = $.ajax({
-                        url: url,
-                        type: 'GET',
-                        headers: { 'X-Requested-With': 'XMLHttpRequest' },
-                        success: function (html) {
-                            content.innerHTML = html;
-                            setLoading(false);
-                        },
-                        error: function (xhr) {
-                            if (xhr.statusText === 'abort') {
-                                return;
-                            }
-                            var msg = 'Unable to load application timeline.';
-                            if (xhr.responseJSON && xhr.responseJSON.message) {
-                                msg = xhr.responseJSON.message;
-                            }
-                            content.innerHTML = '<p class="text-danger text-center py-4 mb-0">' + msg + '</p>';
-                            setLoading(false);
-                        }
-                    });
-                };
-
-                closeBtn.addEventListener('click', closeTimeline);
-                if (cancelBtn) {
-                    cancelBtn.addEventListener('click', closeTimeline);
-                }
-                modal.addEventListener('click', function (e) {
-                    if (e.target === modal) {
-                        closeTimeline();
-                    }
-                });
-                document.addEventListener('keydown', function (e) {
-                    if (e.key === 'Escape' && modal.classList.contains('is-open')) {
-                        closeTimeline();
-                    }
-                });
-                if (proceedBtn) {
-                    proceedBtn.addEventListener('click', function () {
-                        var submit = pendingApprovalSubmit;
-                        pendingApprovalSubmit = null;
-                        closeTimeline();
-                        if (typeof submit === 'function') {
-                            submit();
-                        }
-                    });
-                }
-            })();
-
-            var switch_status = document.getElementById('Queryswitch');
-            var queryDropdown = document.getElementById('queryType');
-
-            function toggleQueryOptions() {
+            /* function toggleQueryOptions() {
                 if (switch_status.checked) {
                     document.getElementById('queryOptions').style.display = 'block';
                 } else {
@@ -2452,13 +2226,13 @@
                         $(queryDropdown).val(null).trigger("change"); // Select2 reset
                     }
                 }
-            }
+            } */
 
             // Run on load
-            toggleQueryOptions();
+            /* toggleQueryOptions(); */
 
             // Run on change
-            switch_status.addEventListener('change', toggleQueryOptions);
+            /* switch_status.addEventListener('change', toggleQueryOptions); */
 
             $('#remarks').maxlength({
                 placement: "top"
@@ -2482,19 +2256,22 @@
 
 
                 //forwardbtn
-                var approveButton = $('#confirmApprovalBtn');
+                // Role button (#confirmApprovalBtn) and the declaration modal button (#approvalModalConfirmBtn)
+                // used to share one id, so jQuery only bound the first one. Both now run the same handler;
+                // the modal checkbox only enables/disables the modal button.
+                var approveButton = $('#confirmApprovalBtn, #approvalModalConfirmBtn');
                 var confirmApproval = $('#confirmApproval');
                 confirmApproval.change(function () {
-                    approveButton.prop('disabled', !this.checked);
+                    $('#approvalModalConfirmBtn').prop('disabled', !this.checked);
                 });
 
 
                 var checkPresident = $('#confirmPresident');
 
-                confirmForwardPres = $("#confirmForwardPres");
+                confirmForwardPres = $("#confirmForwardPres, #forwardModalConfirmBtn");
 
                 checkPresident.change(function () {
-                    confirmForwardPres.prop('disabled', !this.checked);
+                    $('#forwardModalConfirmBtn').prop('disabled', !this.checked);
                 });
 
 
@@ -2536,7 +2313,12 @@
                             let switchBtn = $(this).find("input[name^='status']");
                             let checkid = $(this).find("input[name^='check_id']");
 
-                            let id = checkbox.attr("name").match(/\d+/)[0];
+                            // Rows without a checklist input (e.g. "no checklist" placeholder) are skipped.
+                            let idMatch = String(checkbox.attr("name") || "").match(/\d+/);
+                            if (!idMatch) {
+                                return;
+                            }
+                            let id = idMatch[0];
                             checklists[id] = checkbox.is(":checked") ? 1 : 0;
                             status[id] = switchBtn.is(":checked") ? 1 : 0;
                             check_id[id] = checkid.val();
@@ -2562,8 +2344,6 @@
                         if (!result.isConfirmed) {
                             return;
                         }
-
-                        var isDigitisation = @json(strtoupper((string) ($applicant->appl_type ?? '')) == 'D' || strtoupper((string) ($applicant->appl_type ?? '')) == 'A');
 
                         function submitApproval() {
                             $.ajax({
@@ -2611,22 +2391,6 @@
                                     });
                                 }
                             });
-                        }
-
-                        if (isDigitisation) {
-                            pendingApprovalSubmit = submitApproval;
-                            openTimeline({
-                                getAttribute: function (name) {
-                                    if (name === 'data-timeline-url') {
-                                        return timelineUrlTemplate.replace('__APP__', applicationId);
-                                    }
-                                    if (name === 'data-application-id') {
-                                        return applicationId;
-                                    }
-                                    return '';
-                                }
-                            });
-                            return;
                         }
 
                         submitApproval();
@@ -2679,7 +2443,12 @@
                             let switchBtn = $(this).find("input[name^='status']");
                             let checkid = $(this).find("input[name^='check_id']");
 
-                            let id = checkbox.attr("name").match(/\d+/)[0];
+                            // Rows without a checklist input (e.g. "no checklist" placeholder) are skipped.
+                            let idMatch = String(checkbox.attr("name") || "").match(/\d+/);
+                            if (!idMatch) {
+                                return;
+                            }
+                            let id = idMatch[0];
                             checklists[id] = checkbox.is(":checked") ? 1 : 0;
                             status[id] = switchBtn.is(":checked") ? 1 : 0;
                             check_id[id] = checkid.val();
@@ -2826,7 +2595,12 @@
                             let switchBtn = $(this).find("input[name^='status']");
                             let checkid = $(this).find("input[name^='check_id']");
 
-                            let id = checkbox.attr("name").match(/\d+/)[0];
+                            // Rows without a checklist input (e.g. "no checklist" placeholder) are skipped.
+                            let idMatch = String(checkbox.attr("name") || "").match(/\d+/);
+                            if (!idMatch) {
+                                return;
+                            }
+                            let id = idMatch[0];
                             checklists[id] = checkbox.is(":checked") ? 1 : 0;
                             status[id] = switchBtn.is(":checked") ? 1 : 0;
                             check_id[id] = checkid.val();
@@ -3004,7 +2778,7 @@
                 // }
 
                 // Handle confirm button inside modal
-                $('#confirmReturnBtn').on('click', function () {
+                $('#confirmReturnBtn, #returnModalConfirmBtn').on('click', function () {
 
                     var queryType = [];
 
@@ -3037,7 +2811,12 @@
                             let switchBtn = $(this).find("input[name^='status']");
                             let checkid = $(this).find("input[name^='check_id']");
 
-                            let id = checkbox.attr("name").match(/\d+/)[0];
+                            // Rows without a checklist input (e.g. "no checklist" placeholder) are skipped.
+                            let idMatch = String(checkbox.attr("name") || "").match(/\d+/);
+                            if (!idMatch) {
+                                return;
+                            }
+                            let id = idMatch[0];
                             checklists[id] = checkbox.is(":checked") ? 1 : 0;
                             status[id] = switchBtn.is(":checked") ? 1 : 0;
                             check_id[id] = checkid.val();

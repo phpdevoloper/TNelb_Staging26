@@ -195,6 +195,9 @@
         cursor: pointer;
         transition: background .15s ease, color .15s ease, border-color .15s ease;
         flex-shrink: 0;
+        /* Bootstrap .col-* are position:relative and come later in the DOM, so they painted over
+           this absolutely positioned button; lift it above the section content. */
+        z-index: 10;
     }
     .fs-section-edit-toggle:hover { background: #035ab3; color: #fff; border-color: #035ab3; }
     .fs-section-edit-toggle i { font-size: .9rem; }
@@ -430,9 +433,18 @@
         padding: 6px 14px;
         white-space: nowrap;
     }
+    /* Rows are top-aligned so inline errors do not shift sibling inputs; if a button column is re-enabled, offset it by the label height. */
+    .fs-verify-grid > [class*="col-"] > .fs-verify-actions {
+        align-items: flex-start;
+        min-height: 0;
+        margin-top: 22px;
+    }
     @media (max-width: 767.98px) {
         .fs-verify-actions {
             min-height: 0;
+        }
+        .fs-verify-grid > [class*="col-"] > .fs-verify-actions {
+            margin-top: 0;
         }
     }
 
@@ -1304,7 +1316,8 @@
                                             </div>
                                         </div>
                                         <input autocomplete="off" class="form-control" id="Fathers_Name" name="fathers_name"
-                                            type="text" value="{{ $fathersNameVal }}" maxlength="50">
+                                            type="text" value="{{ $fathersNameVal }}"
+                                            @if(($application_details->form_name ?? '') === 'S') maxlength="80" placeholder="e.g. Arun Srinivasakannan G" @else maxlength="50" @endif>
                                         <span class="error-message text-danger" style="font-size:.78rem;"></span>
                                     </div>
                                 </div>
@@ -1369,6 +1382,20 @@
                     </div>
 
                     {{-- ═══ SECTION 6 — Education (Form S) / SECTION 5 — Education (others) ═══ --}}
+                    @if (($application_details->form_name ?? '') === 'S')
+                        @include('user_login.partials.form-s-education-section', [
+                            'eduMode' => 'edit',
+                            'eduSectionNo' => 6,
+                            'eduRows' => $edu_details,
+                            'eduApplicationId' => (int) ($application_details->id ?? 0),
+                            'eduLockSaved' => false,
+                            'eduDocRemovable' => true,
+                            'eduShowAdd' => ! (($returnedIsPartial ?? false) && ! $retCanEdit('education')),
+        'eduRowsLocked' => (($returnedIsPartial ?? false) && ! $retCanEdit('education')),
+                            'eduSectionClass' => trim($retLockClass('education')),
+                            'eduReturnSection' => 'education',
+                        ])
+                    @else
                     <div class="fs-section{{ $retLockClass('education') }}" data-return-section="education">
                         <div class="fs-section-header">
                             <span class="fs-section-num">{{ in_array($formName, ['S', 'W'], true) ? 6 : 5 }}</span>
@@ -1484,7 +1511,7 @@
                                                                     @php
                                                                         $currentYear = date('Y');
                                                                     @endphp
-                                                                    @for ($year = $currentYear; $year >= 1980; $year--)
+                                                                    @for ($year = $currentYear; $year >= 1900; $year--)
                                                                         <option value="{{ $year }}" {{ $edu_details->year_of_passing == $year ? 'selected' : '' }}>
                                                                             {{ $year }}
                                                                         </option>
@@ -1601,7 +1628,7 @@
                                                                     @php
                                                                         $currentYear = date('Y');
                                                                     @endphp
-                                                                    @for ($year = $currentYear; $year >= 1980; $year--)
+                                                                    @for ($year = $currentYear; $year >= 1900; $year--)
                                                                         <option value="{{ $year }}">{{ $year }}</option>
                                                                     @endfor
                                                                 </select>
@@ -1636,6 +1663,7 @@
                                             </div>
                         </div>
                     </div>
+                    @endif
                     {{-- /SECTION 5 --}}
 
                     @php
@@ -1656,7 +1684,7 @@
                                     @endif
                                     <span class="section-hint">(Upload the documents)</span>
                                 </div>
-                                <div class="fs-section-tamil">பெற்றுள்ள முந்தைய மற்றும் தற்போதைய அனுபவங்களின் விவரங்கள்
+                                <div class="fs-section-tamil">{{ ($application_details->form_name ?? '') === 'S' ? 'முந்தைய மற்றும் தற்போதைய பணியனுபவ விவரங்கள்' : 'பெற்றுள்ள முந்தைய மற்றும் தற்போதைய அனுபவங்களின் விவரங்கள்' }}
                                     @if(isset($application_details->form_name) && in_array($application_details->form_name, ['W','WH']))
                                         <span style="font-size:.72rem;">(விருப்பமெனில் நிரப்பலாம்)</span>
                                     @endif
@@ -1865,13 +1893,13 @@
                                 </div>
                             </div>
                             <div class="fs-toggle-panel mt-2" id="previously_details" style="display: {{ !empty($application_details->previous_scc_no) ? 'block' : 'none' }};">
-                                <div class="row g-2 align-items-end fs-verify-grid">
+                                <div class="row g-2 align-items-start fs-verify-grid">
                                     <div class="col-12 col-md-3">
-                                        <div class="fs-field-label">Certificate Number <span class="req">*</span> <span class="text-muted" style="font-size:.75rem;font-weight:400;">(eg. C1234)</span></div>
+                                        <div class="fs-field-label">Certificate Number <span class="req">*</span> <span class="text-muted" style="font-size:.75rem;font-weight:400;">(1 to 5 digits, eg. 12345)</span></div>
                                         <input autocomplete="off" class="form-control text-box single-line verify-input"
-                                               id="previously_number" name="previously_number" type="text"
-                                               data-type="license" data-error="#licenseError" data-msg="#license_messagdfde"
-                                               placeholder="Certificate Number" value="{{ $application_details->previous_scc_no }}" maxlength="80">
+                                               id="previously_number" name="previously_number" type="text" inputmode="numeric"
+                                               data-type="license" data-cert-digits="5" data-error="#licenseError" data-msg="#license_messagdfde"
+                                               placeholder="Certificate Number" value="{{ $application_details->previous_scc_no }}" maxlength="5">
                                         <input type="hidden" id="l_verify" name="l_verify" value="1">
                                         <span id="licenseError" class="text-danger"></span>
                                         <span id="verify_result"></span>
@@ -1962,13 +1990,14 @@
                                                                 $cert_type = 'certificate';
                                                             }
                                                         @endphp
-                                <div class="row g-2 align-items-end fs-verify-grid">
+                                <div class="row g-2 align-items-start fs-verify-grid">
                                                         <div class="col-12 col-md-3">
-                                                            <div class="fs-field-label">Certificate Number <span class="req">*</span>@if($application_details->form_name == 'S')<span class="text-muted" style="font-size:.75rem;font-weight:400;"> (eg. W1234)</span>@else<span class="text-muted" style="font-size:.75rem;font-weight:400;">(eg. W1234 / H1234, LB2026041234 / LWH2026041234)</span>@endif</div>
+                                                            <div class="fs-field-label">Certificate Number <span class="req">*</span>@if($application_details->form_name == 'S')<span class="text-muted" style="font-size:.75rem;font-weight:400;"> (1 to 5 digits, eg. 12345)</span>@else<span class="text-muted" style="font-size:.75rem;font-weight:400;">(eg. W1234 / H1234, LB2026041234 / LWH2026041234)</span>@endif</div>
                                                             <input class="form-control text-box single-line verify-input"
                                                                    id="certificate_no" name="competency_certificate_no" type="text"
                                                                    data-type="{{ $cert_type }}" data-error="#certError" data-msg="#license_message"
-                                                                   placeholder="Certificate Number" maxlength="80"
+                                                                   @if($application_details->form_name == 'S') data-cert-digits="5" inputmode="numeric" pattern="[0-9]{1,5}" maxlength="5" @else maxlength="80" @endif
+                                                                   placeholder="Certificate Number"
                                                                    value="{{ $application_details->wcc_no }}">
                                                             <input type="hidden" id="cert_verify" name="cert_verify" value="1">
                                                             <span id="licenseError" class="text-danger"></span>
@@ -2163,7 +2192,7 @@
                             <span class="checkmark"></span>
                             <div class="decl-text">
                                 @if ($formName === 'S')
-                                    I hereby declare that the particulars stated above are correct and true to the best of my knowledge.<span class="req">*</span>
+                                    I hereby declare that all the details mentioned above are correct and true to the best of my knowledge.<span class="req">*</span>
                                     <span class="tamil">என் அறிவுக்கு எட்டியவரை மேலே குறிப்பிட்டுள்ள விவரங்கள் யாவும் சரியானவை எனவும் உண்மையானவை எனவும் உறுதி கூறுகிறேன்.</span>
                                 @elseif ($formName === 'W')
                                     I hereby declare that all the details mentioned above are correct and true to the best of my knowledge.<br>
@@ -2228,6 +2257,9 @@
 </div>
 {{-- Structured applicant address (compose / validate / submit guard); needs jQuery from the footer. --}}
 <script src="{{ url('assets/js/applicant_address.js') }}?v={{ filemtime(public_path('assets/js/applicant_address.js')) }}"></script>
+@if (($application_details->form_name ?? '') === 'S')
+<script src="{{ url('assets/js/form_s_education.js') }}?v={{ filemtime(public_path('assets/js/form_s_education.js')) }}"></script>
+@endif
 <script>
     window.toggleSectionEdit = function(btn) {
         var section = btn.closest('.fs-section');
@@ -2339,9 +2371,8 @@
 <script>
     function clearLocalPreview($fileInput) {
         var $wrap = $fileInput.closest('.form-s-file-upload-wrap');
-        var $preview = $wrap.next('.local-file-preview');
-        var oldUrl = $preview.data('blobUrl');
-        if (oldUrl) URL.revokeObjectURL(oldUrl);
+        var $preview = $wrap.nextAll('.local-file-preview');
+        $preview.each(function () { var oldUrl = $(this).data('blobUrl'); if (oldUrl) URL.revokeObjectURL(oldUrl); });
         $preview.remove();
         $fileInput.removeAttr('data-has-local-file');
     }
@@ -2488,6 +2519,8 @@
 
     // Add more education row
     $(document).on('click', function(e) {
+        // Form S rows are handled by form_s_education.js (template cloned from the shared partial).
+        if ("{{ $application_details->form_name ?? '' }}" === 'S') return;
         if (!e.target.closest(".add-more-education") && !e.target.closest(".remove-education")) return;
         const refreshEducationSerials = () => {
             $('#education-container .education-fields td:first-child').each(function(index) {
@@ -2518,7 +2551,7 @@
 
             let currentYear = new Date().getFullYear();
             let yearOptions = '<option value="">Select Year</option>';
-            for (let year = currentYear; year >= 1980; year--) {
+            for (let year = currentYear; year >= 1900; year--) {
                 yearOptions += `<option value="${year}">${year}</option>`;
             }
 
@@ -3483,6 +3516,26 @@
      
 
         if (!__rfValidateBeforeSubmit($form, form)) {
+            return;
+        }
+
+        // Form S Q8/Q9 certificate numbers (5 / 6 digits) when "Yes" is chosen; helper is in custom.js.
+        if (typeof window.fsValidateCertNumbers === 'function') {
+            var $badCertNo = window.fsValidateCertNumbers($form);
+            if ($badCertNo) {
+                try { $badCertNo[0].scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+                $badCertNo.trigger('focus');
+                return;
+            }
+        }
+
+        // Form S Q8/Q9 date rules (custom.js; no-op unless form S and "Yes" chosen).
+        if (typeof window.fsValidateCertificateDates === 'function' && !window.fsValidateCertificateDates()) {
+            var $badCertDate = window.fsLastInvalidCertDate;
+            if ($badCertDate && $badCertDate.length) {
+                try { $badCertDate[0].scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+                $badCertDate.trigger('focus');
+            }
             return;
         }
 

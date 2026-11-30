@@ -3,10 +3,10 @@ $(document).ready(function () {
     // License verfication for FORM -w , FORM - WH ----------------------
 
    const regexRules = {
-        license: /^\d+$/,
-        certificate: /^\d+$/,
-        supervisor: /^\d+$/,
-        helper: /^\d+$/,
+        license:     /^\d+$/,                      // unchanged
+        certificate: /^(\d+|CB\d{11})$/i,          // 123213  or  CB20260900003
+        supervisor:  /^(\d+|CC\d{11})$/i,          // 123213  or  CC20260900010
+        helper:      /^(\d+|CH\d{11})$/i,          // 123213  or  CH20260900010
     };
 
     // ✅ Toggle Yes/No for all sections
@@ -21,8 +21,93 @@ $(document).ready(function () {
         }
     });
 
+    // Form S certificate numbers (Q8 supervisor and Q9 wireman = 1 to 5 digits, no C/W prefix).
+    // Only inputs that carry data-cert-digits are checked here; Form W/WH/P inputs keep the old behaviour.
+    const FS_CERT_INVALID_MSG = "Invalid certificate number";
+    const FS_CERT_REQUIRED_MSG = "Certificate Number is required";
+    window.FS_CERT_REQUIRED_MSG = FS_CERT_REQUIRED_MSG;
+    window.FS_CERT_INVALID_MSG = FS_CERT_INVALID_MSG;
+
+    function fsCertDigits($input) {
+        const n = parseInt($input.attr("data-cert-digits"), 10);
+        return isNaN(n) ? 0 : n;
+    }
+
+    function fsCertNumberIsValid(value, digits) {
+        // `digits` is the MAX length; 1..digits numeric characters are valid.
+        return /^[0-9]+$/.test(value) && value.length >= 1 && value.length <= digits;
+    }
+
+    /* True when the Yes option that opens this input's panel is selected (or the input has no Yes/No toggle). */
+    function fsCertYesSelected($input) {
+        const panelId = $input.closest(".fs-toggle-panel").attr("id");
+        if (!panelId) return true;
+        const $yes = $('input.toggle-details[data-target="#' + panelId + '"][value="yes"]');
+        if (!$yes.length) return true;
+        return $yes.is(":checked");
+    }
+
+    /**
+     * Validates every Form S certificate number input (data-cert-digits) inside $scope.
+     * Writes the inline red message into the input's data-error span.
+     * Returns the first invalid input (jQuery) or null when all are valid.
+     */
+    function fsValidateCertNumbers($scope) {
+        let $first = null;
+        ($scope && $scope.length ? $scope : $(document))
+            .find("input.verify-input[data-cert-digits]")
+            .each(function () {
+                const $el = $(this);
+                const $err = $($el.data("error"));
+                if ($el.prop("disabled") || $el.prop("readonly") || $el.closest(".fs-return-section-locked").length) {
+                    return;
+                }
+                if (!fsCertYesSelected($el)) {
+                    $err.text("");
+                    return;
+                }
+                const value = ($el.val() || "").trim();
+                let message = "";
+                if (value === "") {
+                    message = FS_CERT_REQUIRED_MSG;
+                } else if (!fsCertNumberIsValid(value, fsCertDigits($el))) {
+                    message = FS_CERT_INVALID_MSG;
+                }
+                $err.text(message);
+                if (message && !$first) $first = $el;
+            });
+        return $first;
+    }
+    window.fsValidateCertNumbers = fsValidateCertNumbers;
+
+    $(document).on("blur", "input.verify-input[data-cert-digits]", function () {
+        const $el = $(this);
+        const value = ($el.val() || "").trim();
+        if (value !== "" && !fsCertNumberIsValid(value, fsCertDigits($el))) {
+            $($el.data("error")).text(FS_CERT_INVALID_MSG);
+        }
+    });
+
     // ✅ Common Keyup Validation
     $(document).on("input", ".verify-input", function () {
+
+        const certDigits = fsCertDigits($(this));
+        if (certDigits) {
+            // Form S: do not strip silently; a prefix such as "C123"/"W123" is shown as invalid.
+            const certValue = ($(this).val() || "").trim();
+            const $certErr = $($(this).data("error"));
+            $($(this).data("msg")).text("");
+            if (certValue === "") {
+                $certErr.text(FS_CERT_REQUIRED_MSG);
+            } else if (!/^[0-9]+$/.test(certValue) || certValue.length > certDigits) {
+                $certErr.text(FS_CERT_INVALID_MSG);
+            } else {
+                // Any 1..max digit number is valid.
+                $certErr.text("");
+            }
+            return;
+        }
+
         let value = ($(this).val() || "").replace(/\D/g, "");
         $(this).val(value);
 
@@ -35,7 +120,7 @@ $(document).ready(function () {
         msgBox.text("");
 
         if (value === "") {
-            errorBox.text("Certificate Number is Required");
+            errorBox.text(FS_CERT_REQUIRED_MSG);
             return;
         }
 
@@ -65,6 +150,136 @@ $(document).ready(function () {
             $(target).find(".verify-issue-date, .verify-valid-from, .verify-date").val("");
         }
     });
+
+    /* ------------------------------------------------------------------
+     * Form S Q8 (#previously_details) / Q9 (#wireman_details) basic date rules.
+     *   Date of First Issue : real date, 1900-01-01 .. today
+     *   From date           : real date, >= Date of First Issue, <= today
+     *   To date             : real date, > From date, <= 2099-12-31
+     * Only active when #form_name is S (W/WH/P share the classes but are left untouched).
+     * Empty values are not reported here (the "is required" handlers own that).
+     * ------------------------------------------------------------------ */
+    const FS_DATE_SECTIONS = "#previously_details, #wireman_details";
+    const FS_DATE_MIN = "1900-01-01";
+    const FS_DATE_MAX_TO = "2099-12-31";
+
+    function fsIsFormS() {
+        return String($("#form_name").val() || "").trim().toUpperCase() === "S";
+    }
+
+    function fsTodayIso() {
+        const t = new Date();
+        return t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0");
+    }
+
+    function fsAddDaysIso(iso, days) {
+        const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!m) return "";
+        const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + days));
+        return d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0") + "-" + String(d.getUTCDate()).padStart(2, "0");
+    }
+
+    /* Returns {empty:true} | {valid:false} | {valid:true, iso}. Accepts yyyy-mm-dd and dd-mm-yyyy / dd/mm/yyyy. */
+    function fsParseCertDate($el) {
+        if (!$el || !$el.length) return { empty: true };
+        const raw = String($el.val() || "").trim();
+        if (raw === "") return { empty: true };
+        let y, mo, d, m = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (m) {
+            y = +m[1]; mo = +m[2]; d = +m[3];
+        } else if ((m = raw.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})$/))) {
+            d = +m[1]; mo = +m[2]; y = +m[3];
+        } else {
+            return { valid: false };
+        }
+        const dt = new Date(Date.UTC(y, mo - 1, d));
+        if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return { valid: false };
+        return { valid: true, iso: String(y).padStart(4, "0") + "-" + String(mo).padStart(2, "0") + "-" + String(d).padStart(2, "0") };
+    }
+
+    function fsCertDateEditable($el) {
+        return $el.length && !$el.prop("disabled") && !$el.prop("readonly") && !$el.closest(".fs-return-section-locked").length;
+    }
+
+    function fsSectionDateFields($section) {
+        return {
+            issue: $section.find(".verify-issue-date").first(),
+            from: $section.find(".verify-valid-from").first(),
+            to: $section.find(".verify-date").first(),
+        };
+    }
+
+    /* Validate one field; returns the error message ("" when fine or empty). */
+    function fsCertDateMessage(kind, f) {
+        const today = fsTodayIso();
+        const $el = f[kind];
+        const p = fsParseCertDate($el);
+        if (p.empty) return "";
+        if (!p.valid) return "Enter a valid date";
+        if (kind === "issue") {
+            if (p.iso < FS_DATE_MIN) return "Date of First Issue cannot be before 01-01-1900";
+            if (p.iso > today) return "Date of First Issue cannot be in the future";
+            return "";
+        }
+        if (kind === "from") {
+            if (p.iso < FS_DATE_MIN) return "From date cannot be before 01-01-1900";
+            const issue = fsParseCertDate(f.issue);
+            if (issue.valid && p.iso < issue.iso) return "From date cannot be before Date of First Issue";
+            if (p.iso > today) return "From date cannot be in the future";
+            return "";
+        }
+        // to
+        const base = f.from.length ? fsParseCertDate(f.from) : fsParseCertDate(f.issue);
+        if (base.valid && p.iso <= base.iso) return "To date must be after " + (f.from.length ? "From date" : "Date of First Issue");
+        if (p.iso > FS_DATE_MAX_TO) return "To date cannot be after 31-12-2099";
+        return "";
+    }
+
+    function fsWriteCertDateMessage($el, msg) {
+        const $err = $($el.data("error"));
+        if ($err.length) $err.text(msg);
+        return msg;
+    }
+
+    /**
+     * Validates the Q8/Q9 date fields of $section (default: both sections) and writes inline errors.
+     * Sections whose Yes option is not selected, and locked/readonly fields, are skipped.
+     * Returns true when everything checked is valid. window.fsLastInvalidCertDate holds the first bad input.
+     */
+    function fsValidateCertificateDates($section) {
+        window.fsLastInvalidCertDate = null;
+        if (!fsIsFormS()) return true;
+        const $secs = $section && $section.length ? $section : $(FS_DATE_SECTIONS);
+        let ok = true;
+        $secs.each(function () {
+            const f = fsSectionDateFields($(this));
+            const $probe = f.to.length ? f.to : (f.issue.length ? f.issue : f.from);
+            if (!$probe.length || !fsCertYesSelected($probe)) return;
+            ["issue", "from", "to"].forEach(function (kind) {
+                const $el = f[kind];
+                if (!$el.length || !fsCertDateEditable($el)) return;
+                if (fsParseCertDate($el).empty) return;
+                const msg = fsWriteCertDateMessage($el, fsCertDateMessage(kind, f));
+                if (msg) {
+                    ok = false;
+                    if (!window.fsLastInvalidCertDate) window.fsLastInvalidCertDate = $el;
+                }
+            });
+        });
+        return ok;
+    }
+    window.fsValidateCertificateDates = fsValidateCertificateDates;
+
+    // Live validation: re-check the changed field and the ones that depend on it.
+    $(document).on("change", FS_DATE_SECTIONS.split(", ").map(function (s) {
+        return s + " .verify-issue-date, " + s + " .verify-valid-from, " + s + " .verify-date";
+    }).join(", "), function () {
+        if (!fsIsFormS()) return;
+        const $section = $(this).closest(FS_DATE_SECTIONS);
+        if (!$section.length) return;
+        fsValidateCertificateDates($section);
+    });
+
 
     // ✅ Common Verify Button AJAX
     $(document).on("click", ".verify-btn", function () {
@@ -100,11 +315,12 @@ $(document).ready(function () {
 
         let isValid = true;
 
+        const verifyCertDigits = fsCertDigits(input);
         if (value === "") {
-            errorBox.text("Certificate Number is required");
+            errorBox.text(FS_CERT_REQUIRED_MSG);
             isValid = false;
-        } else if (!regexRules[type].test(value)) {
-            errorBox.text("Invalid Certificate Number");
+        } else if (verifyCertDigits ? !fsCertNumberIsValid(value, verifyCertDigits) : !regexRules[type].test(value)) {
+            errorBox.text(FS_CERT_INVALID_MSG);
             isValid = false;
         }
 
@@ -158,6 +374,11 @@ $(document).ready(function () {
         }
 
         if (!validateDateInput(toDate, "To date is required")) {
+            isValid = false;
+        }
+
+        // Form S: range / ordering rules (no-op on other forms)
+        if (isValid && section.length && !fsValidateCertificateDates(section)) {
             isValid = false;
         }
 
@@ -348,8 +569,8 @@ $(document).ready(function () {
                 const file = educationUpload[0].files[0]; // ✅ use raw DOM element
                 if (file) {
                     const allowedType = 'application/pdf';
-                    const minSize = 5 * 1024;   // 5 KB
-                    const maxSize = 250 * 1024; // 250 KB
+                    const minSize = 1 * 1024;   // 1 KB
+                    const maxSize = 200 * 1024; // 200 KB
 
                     if (file.type !== allowedType) {
                         $educationErrorTarget.after('<span class="error-message text-danger d-block mt-1">Only PDF files are allowed for Education upload.</span>');
@@ -397,6 +618,19 @@ $(document).ready(function () {
 
         if (licenseError) licenseError.textContent = '';
         if (dateError) dateError.textContent = '';
+
+        // Form S Q8/Q9 certificate numbers (only checked when "Yes" is chosen).
+        const $badCertNo = fsValidateCertNumbers($('#competency_form_ws'));
+        if ($badCertNo) {
+            if (!firstErrorField) firstErrorField = $badCertNo;
+            isValid = false;
+        }
+
+        // Form S Q8/Q9 date rules (only when "Yes" is chosen; no-op on other forms).
+        if (!fsValidateCertificateDates()) {
+            if (!firstErrorField) firstErrorField = window.fsLastInvalidCertDate;
+            isValid = false;
+        }
 
         $("#checkboxError").text("");
 
