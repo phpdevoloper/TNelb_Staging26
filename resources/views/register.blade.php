@@ -794,7 +794,7 @@
              id="registerWizard"
              data-wizard
              data-otp-url="{{ route('generate-otp') }}"
-             data-verify-url="{{ route('verify-otp') }}"
+               data-verify-url="{{ route('verify-otp') }}"
              data-store-url="{{ route('register.store') }}"
              data-otp-length="6">
 
@@ -856,7 +856,14 @@
                         <i class="fa fa-paper-plane" aria-hidden="true"></i> Send OTP
                     </button>
 
-                    <x-otp-input :length="6" :seconds="20" />
+                    <x-otp-input :length="6" :seconds="30" />
+                    <span
+                        id="otp-error"
+                        class="text-danger"
+                        role="alert"
+                        aria-live="polite"
+                        style="display:none; margin-top:8px; display:block;">
+                    </span>
 
                     <x-info-box>OTP will be sent to the entered mobile number via SMS.</x-info-box>
 
@@ -1063,5 +1070,6 @@
 
 <footer class="main-footer">
 @include('include.footer')
+
 {{-- defer: the DOM is parsed before register.js runs, so no document.ready wrapper is needed --}}
 <script src="{{ url('assets/js/register.js') }}?v={{ filemtime(public_path('assets/js/register.js')) }}" defer></script>

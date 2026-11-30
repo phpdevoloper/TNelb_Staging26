@@ -16,17 +16,30 @@
      */
     const parseDob = (value) => {
         const text = String(value ?? "").trim();
+
         let y, m, d;
         let match = text.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+<<<<<<< HEAD
+
         if (match) {
             [d, m, y] = [+match[1], +match[2], +match[3]];
+
+=======
+        if (match) {
+            [d, m, y] = [+match[1], +match[2], +match[3]];
+>>>>>>> 9cd1a0d3965bd1e40ebddcfe9359ed6eb5a67726
         } else if ((match = text.match(/^(\d{4})-(\d{2})-(\d{2})$/))) {
             [y, m, d] = [+match[1], +match[2], +match[3]];
+
         } else {
             return null;
         }
+
         const date = new Date(y, m - 1, d);
-        return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d
+
+        return date.getFullYear() === y &&
+            date.getMonth() === m - 1 &&
+            date.getDate() === d
             ? date
             : null;
     };
@@ -125,7 +138,10 @@
         step: 1,
         otpVerified: false,
         timerId: null,
+        otpBlockTimerId: null,
+        otpBlockedUntil: null,
         resizeFrame: null,
+        otpBlockExpired: false,
         root: null,
         urls: {},
         csrf: "",
@@ -153,9 +169,14 @@
             this.root = document.querySelector("[data-wizard]");
             if (!this.root) return;
 
+<<<<<<< HEAD
+            const { otpUrl = "", storeUrl = "", verifyUrl = "" } = this.root.dataset;
+            this.urls = { otp: otpUrl, store: storeUrl, verify: verifyUrl };
+=======
             const { otpUrl = "", verifyUrl = "", storeUrl = "" } =
                 this.root.dataset;
             this.urls = { otp: otpUrl, verify: verifyUrl, store: storeUrl };
+>>>>>>> 9cd1a0d3965bd1e40ebddcfe9359ed6eb5a67726
             this.csrf =
                 document.querySelector('meta[name="csrf-token"]')?.content ??
                 "";
@@ -196,6 +217,7 @@
                 otpDigits: findAll("[data-otp-digit]"),
                 otpTimer: find("[data-otp-timer]"),
                 otpTimerWrap: find("[data-otp-timer-wrap]"),
+                // otpResend: find("[startOtpBlockTimer]"),
                 otpResend: find("[data-otp-resend]"),
                 otpNext: find('[data-action="verify-otp"]'),
                 form: find("[data-register-form]"),
@@ -338,154 +360,474 @@
         /* Step 1 — mobile + OTP                                               */
         /* ------------------------------------------------------------------ */
 
-        async sendOtp() {
-            const { phone, sendBtn } = this.els;
-            const mobile = phone.value.trim();
+hideOtpSection() {
+    const { otpSection, otpResend, otpTimerWrap } = this.els;
 
-            this.clearError("mobile");
-            this.clearError("otp");
-            this.otpVerified = false;
-            this.setNextEnabled(false);
+    if (otpSection) {
+        otpSection.style.display = "none";
+        otpSection.classList.remove("is-visible");
+        otpSection.setAttribute("aria-hidden", "true");
+    }
 
-            if (!MOBILE_PATTERN.test(mobile)) {
-                this.showErrors([
-                    {
-                        field: "mobile",
-                        message:
-                            "Enter a valid 10-digit mobile number starting with 6-9.",
-                    },
-                ]);
-                phone.focus();
+    otpResend?.setAttribute("hidden", "");
+    otpTimerWrap?.setAttribute("hidden", "");
+
+    this.els.otpDigits.forEach(input => {
+        input.value = "";
+        input.disabled = true;
+    });
+},
+
+
+startOtpBlockTimer(blockedUntil) {
+
+    const { sendBtn, otpSection, otpResend, otpTimer, otpTimerWrap } = this.els;
+
+    // Parse the server's blocked_until timestamp.
+    // Laravel format: 2026-11-26 14:44:11
+    const normalizedDate = blockedUntil.includes("T")
+        ? blockedUntil
+        : blockedUntil.replace(" ", "T");
+
+    const blockedTime = new Date(normalizedDate).getTime();
+
+    if (!Number.isFinite(blockedTime)) {
+        console.error("Invalid blocked_until:", blockedUntil);
+        return;
+    }
+
+    this.otpBlockedUntil = blockedTime;
+    this.otpBlockExpired = false;
+
+    if (this.otpBlockTimerId) {
+        clearInterval(this.otpBlockTimerId);
+        this.otpBlockTimerId = null;
+    }
+
+    // Hide OTP section.
+    this.hideOtpSection();
+
+    // Hide Resend OTP.
+    if (otpResend) {
+        otpResend.hidden = true;
+        otpResend.disabled = true;
+    }
+
+    // Show countdown.
+    otpTimerWrap?.removeAttribute("hidden");
+
+    // Disable Send OTP.
+    if (sendBtn) {
+        sendBtn.disabled = true;
+    }
+
+    const updateTimer = () => {
+
+        const remaining = Math.max(
+            0,
+            Math.ceil((this.otpBlockedUntil - Date.now()) / 1000)
+        );
+
+        if (remaining <= 0) {
+            clearInterval(this.otpBlockTimerId);
+            this.otpBlockTimerId = null;
+            this.otpBlockedUntil = null;
+
+            if (otpTimer) {
+                otpTimer.textContent = "Block expired. Refreshing page...";
+            }
+
+            // Automatically refresh after the block period expires.
+            setTimeout(() => {
+                window.location.reload();
+            }, 1000);
+
+            return;
+        }
+        const minutes = Math.floor(remaining / 60);
+        const seconds = remaining % 60;
+
+        const formattedTime =
+            `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+
+        if (otpTimer) {
+            otpTimer.textContent = `Try again after ${formattedTime}`;
+        }
+
+        this.showErrors([{
+            field: "mobile",
+            message: `You have entered an incorrect OTP 3 times. OTP verification is blocked for ${formattedTime}.`
+        }]);
+    };
+
+    // Run immediately, then every second.
+    updateTimer();
+
+    if (this.otpBlockedUntil) {
+        this.otpBlockTimerId = setInterval(updateTimer, 1000);
+    }
+},
+
+async sendOtp() {
+    const { phone, sendBtn } = this.els;
+    const mobile = phone.value.trim();
+
+    // Prevent requests during an active block.
+    if (
+        this.otpBlockedUntil &&
+        Date.now() < this.otpBlockedUntil
+    ) {
+        return;
+    }
+
+    this.clearError("mobile");
+    this.clearError("otp");
+    this.otpVerified = false;
+    this.setNextEnabled(false);
+
+    // Validate mobile number.
+    if (!MOBILE_PATTERN.test(mobile)) {
+        this.showErrors([
+            {
+                field: "mobile",
+                message:
+                    "Enter a valid 10-digit mobile number starting with 6-9.",
+            },
+        ]);
+
+        phone.focus();
+        return;
+    }
+
+    const body = new FormData();
+    body.append("mobile", mobile);
+
+    this.setBusy(
+        sendBtn,
+        true,
+        '<i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Sending OTP…'
+    );
+
+    try {
+        const { ok, status, payload } = await this.post(
+            this.urls.otp,
+            body
+        );
+
+        // Handle blocked mobile first.
+        if (payload?.blocked_until) {
+            this.startOtpBlockTimer(payload.blocked_until);
+            return;
+        }
+
+        // Handle OTP generation errors.
+        if (!ok || payload.success !== true) {
+
+            // Laravel validation errors.
+            if (status === 422 && payload.errors) {
+                Object.entries(payload.errors).forEach(
+                    ([field, messages]) => {
+                        this.showErrors([
+                            {
+                                field: field,
+                                message: messages[0],
+                            },
+                        ]);
+                    }
+                );
+
                 return;
             }
 
-            const body = new FormData();
-            body.append("mobile", mobile);
+            const message =
+                payload.errors?.mobile?.[0] ??
+                payload.message ??
+                "Unable to send OTP.";
 
-            this.setBusy(
-                sendBtn,
-                true,
-                '<i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Sending OTP…',
+            this.showErrors([
+                {
+                    field: "mobile",
+                    message: message,
+                },
+            ]);
+
+            console.error(
+                `[register] generate-otp failed: ${message}`
             );
 
-            let otpSent = false;
+            return;
+        }
 
-            try {
-                const { ok, payload } = await this.post(this.urls.otp, body);
+        // OTP successfully generated.
+        this.otpBlockedUntil = null;
 
-                if (!ok || payload.success !== true) {
-                    const message =
-                        payload.errors?.mobile?.[0] ??
-                        payload.message ??
-                        "Unable to send OTP.";
-                    this.showErrors([{ field: "mobile", message }]);
-                    console.error(`[register] generate-otp failed: ${message}`);
-                } else {
-                    otpSent = true;
-                }
+        if (this.otpBlockTimerId) {
+            clearInterval(this.otpBlockTimerId);
+            this.otpBlockTimerId = null;
+        }
 
-                if (otpSent && payload.otp) {
-                    // Display OTP temporarily for testing (remove when SMS gateway is configured)
-                    console.log(
-                        `%c🔐 OTP for testing: ${payload.otp}`,
-                        "background: #ff6b6b; color: white; padding: 8px; border-radius: 4px; font-weight: bold;",
-                    );
-                    const otpDisplay = document.createElement("div");
-                    otpDisplay.style.cssText = `
-                        background: #ff6b6b;
-                        color: white;
-                        padding: 12px 16px;
-                        border-radius: 4px;
-                        margin-bottom: 12px;
-                        font-weight: 600;
-                        text-align: center;
-                        font-size: 18px;
-                        letter-spacing: 2px;
-                    `;
-                    otpDisplay.textContent = `Test OTP: ${payload.otp}`;
-                    this.els.otpSection?.parentElement?.insertBefore(
-                        otpDisplay,
-                        this.els.otpSection,
-                    );
-                    setTimeout(() => otpDisplay.remove(), 30000); // Remove after 30 seconds
-                }
-            } catch (error) {
-                this.showErrors([
-                    {
-                        field: "mobile",
-                        message:
-                            "Network problem — check your connection and try again.",
-                    },
-                ]);
-                console.error("[register] generate-otp request error:", error);
-            } finally {
-                this.setBusy(sendBtn, false);
+        // Custom OTP toast notification.
+        if (payload.otp) {
 
-                // Show the OTP boxes and start the resend timer only when the OTP was really sent.
-                if (otpSent) {
-                    this.revealOtpSection();
-                    this.resetOtpDigits();
-                    this.startOtpTimer(
-                        Number(this.els.otpSection?.dataset.otpSeconds) || 5,
-                    );
-                }
+            let toastContainer = document.getElementById(
+                "otp-toast-container"
+            );
+
+            if (!toastContainer) {
+                toastContainer = document.createElement("div");
+                toastContainer.id = "otp-toast-container";
+
+                toastContainer.style.cssText = `
+                    position: fixed;
+                    top: 20px;
+                    right: 20px;
+                    z-index: 99999;
+                    width: 350px;
+                    max-width: calc(100% - 30px);
+                `;
+
+                document.body.appendChild(toastContainer);
             }
-        },
+
+            // Remove previous toast.
+            toastContainer.innerHTML = "";
+
+            const toast = document.createElement("div");
+
+            toast.style.cssText = `
+                background: #198754;
+                color: #fff;
+                padding: 16px;
+                border-radius: 8px;
+                box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+                font-size: 14px;
+                line-height: 1.6;
+                position: relative;
+            `;
+
+            const message = document.createElement("div");
+
+            message.textContent =
+                payload.toast || "OTP generated successfully.";
+
+            const otpText = document.createElement("div");
+
+            otpText.style.cssText = `
+                font-size: 22px;
+                font-weight: bold;
+                letter-spacing: 5px;
+                margin-top: 10px;
+            `;
+
+            otpText.textContent = "OTP: " + payload.otp;
+
+            const closeBtn = document.createElement("button");
+
+            closeBtn.type = "button";
+            closeBtn.textContent = "×";
+
+            closeBtn.style.cssText = `
+                position: absolute;
+                top: 5px;
+                right: 10px;
+                background: none;
+                border: none;
+                color: white;
+                font-size: 24px;
+                cursor: pointer;
+            `;
+
+            closeBtn.addEventListener("click", () => toast.remove());
+
+            toast.appendChild(closeBtn);
+            toast.appendChild(message);
+            toast.appendChild(otpText);
+
+            toastContainer.appendChild(toast);
+
+            // Automatically disappear after 30 seconds.
+            setTimeout(() => {
+                toast.remove();
+            }, 30000);
+        }
+
+        // Reveal OTP section only after successful OTP generation.
+        this.revealOtpSection();
+        this.resetOtpDigits();
+
+        this.startOtpTimer(
+            Number(this.els.otpSection?.dataset.otpSeconds) || 30
+        );
+
+        // Refresh page only when the previous block has expired.
+        if (
+            this.otpBlockedUntil === null &&
+            this.otpBlockExpired === true
+        ) {
+            window.location.reload();
+        }
+
+    } catch (error) {
+
+        console.error(
+            "[register] generate-otp request error:",
+            error
+        );
+
+        this.showErrors([
+            {
+                field: "mobile",
+                message:
+                    "Network problem — check your connection and try again.",
+            },
+        ]);
+
+    } finally {
+
+        this.setBusy(sendBtn, false);
+
+        // Keep button disabled if mobile is still blocked.
+        if (
+            this.otpBlockedUntil &&
+            Date.now() < this.otpBlockedUntil
+        ) {
+            sendBtn.disabled = true;
+        }
+    }
+},
+
 
         async verifyOtp() {
-            const otp = this.otpValue();
-            const mobile = this.els.phone.value.trim();
 
-            this.clearError("otp");
+                const { phone } = this.els;
 
-            if (otp.length !== this.els.otpDigits.length) {
-                this.showErrors([
-                    {
+                const mobile = phone.value.trim();
+
+                const otpInputs = document.querySelectorAll(".otp-digit");
+
+                const enteredOtp = Array.from(otpInputs)
+                    .map(input => input.value.trim())
+                    .join("");
+
+                this.clearError("otp");
+
+                if (enteredOtp.length !== 6 || !/^\d{6}$/.test(enteredOtp)) {
+
+                    this.showErrors([{
                         field: "otp",
-                        message: `Enter the ${this.els.otpDigits.length}-digit OTP.`,
-                    },
-                ]);
-                this.els.otpDigits.find(({ value }) => value === "")?.focus();
-                return;
-            }
+                        message: "Please enter a valid 6-digit OTP."
+                    }]);
 
-            const body = new FormData();
-            body.append("_token", this.csrf);
-            body.append("mobile", mobile);
-            body.append("otp", otp);
-
-            this.setBusy(
-                this.els.otpNext,
-                true,
-                '<i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Verifying…',
-            );
-
-            try {
-                const { ok, payload } = await this.post(this.urls.verify, body);
-
-                if (!ok || payload.success !== true) {
-                    const message =
-                        payload.message ?? "OTP verification failed.";
-                    this.showErrors([{ field: "otp", message }]);
-                    console.error(`[register] verify-otp failed: ${message}`);
                     return;
                 }
 
-                this.otpVerified = true;
-                this.goToStep(2);
-            } catch (error) {
-                this.showErrors([
-                    {
+                const body = new FormData();
+
+                body.append("mobile", mobile);
+                body.append("otp", enteredOtp);
+
+                try {
+
+                    const { ok, payload } = await this.post(this.urls.verify, body);
+
+                    if (!ok || payload.success !== true) {
+                        const otpError = document.getElementById("otp-error");
+
+                        if (otpError) {
+                            otpError.textContent =
+                                payload.message || "Incorrect OTP. Please try again.";
+                            otpError.style.display = "block";
+                        }
+
+                        this.otpVerified = false;
+                        this.setNextEnabled(false);
+                        return;
+                    }
+
+                    // OTP successfully verified
+                    this.otpVerified = true;
+                    this.setNextEnabled(true);
+
+                    // Copy verified mobile number into Step 2 hidden input
+                    const mobile = this.els.phoneInput?.value.trim();
+
+                    const mobileMirror = document.querySelector("[data-mobile-mirror]");
+
+                    if (mobileMirror) {
+                        mobileMirror.value = mobile;
+                    }
+
+                    // Clear OTP error
+                    const otpError = document.getElementById("otp-error");
+
+                    if (otpError) {
+                        otpError.textContent = "";
+                        otpError.style.display = "none";
+                    }
+
+                    // Move to Registration Form
+                    this.goToStep(2);
+
+                } catch (error) {
+
+                    this.showErrors([{
                         field: "otp",
-                        message:
-                            "Network problem — check your connection and try again.",
-                    },
-                ]);
-                console.error("[register] verify-otp request error:", error);
-            } finally {
-                this.setBusy(this.els.otpNext, false);
-            }
-        },
+                        message: "Unable to verify OTP. Please try again."
+                    }]);
+
+                    console.error("OTP verification error:", error);
+                }
+            },
+
+            goToStep(step) {
+                // Switch panels
+                document.querySelectorAll("[data-panel]").forEach(panel => {
+                    const panelStep = Number(panel.dataset.panel);
+
+                    panel.classList.toggle("is-active", panelStep === step);
+                    panel.setAttribute(
+                        "aria-hidden",
+                        panelStep === step ? "false" : "true"
+                    );
+                });
+
+                // Update stepper
+                document.querySelectorAll("[data-wiz-step]").forEach(stepElement => {
+                    const stepNumber = Number(stepElement.dataset.wizStep);
+
+                    stepElement.classList.toggle(
+                        "is-active",
+                        stepNumber === step
+                    );
+
+                    stepElement.classList.toggle(
+                        "is-complete",
+                        stepNumber < step
+                    );
+                });
+
+                // Update progress lines
+                document.querySelectorAll("[data-wiz-line]").forEach(line => {
+                    const lineNumber = Number(line.dataset.wizLine);
+
+                    line.classList.toggle(
+                        "is-complete",
+                        lineNumber < step
+                    );
+                });
+
+                // Scroll to the active panel
+                const activePanel = document.querySelector(
+                    `[data-panel="${step}"]`
+                );
+
+                activePanel?.focus();
+
+                activePanel?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "start"
+                });
+            },
 
         revealOtpSection() {
             const { otpSection, otpDigits } = this.els;
@@ -608,33 +950,111 @@
             );
 
             try {
-                const { ok, payload } = await this.post(
+              const { ok, payload } = await this.post(
                     this.urls.store,
-                    new FormData(form),
+                    new FormData(form)
                 );
 
-                if (ok && payload.success === true) {
-                    this.fillSuccessCard(data);
-                    this.goToStep(3);
-                    return;
-                }
+                console.log("API Status:", ok);
+                console.log("API Response:", payload);
 
-                const serverErrors = Object.entries(payload.errors ?? {}).map(
-                    ([field, messages]) => ({
-                        field,
-                        message: messages?.[0] ?? "Invalid value.",
-                    }),
+              if (ok && payload.success === true) {
+
+                        let toastContainer = document.getElementById("otp-toast-container");
+
+                        if (!toastContainer) {
+                            toastContainer = document.createElement("div");
+                            toastContainer.id = "otp-toast-container";
+
+                            toastContainer.style.cssText = `
+                                position: fixed;
+                                top: 20px;
+                                right: 20px;
+                                z-index: 99999;
+                                width: 350px;
+                                max-width: calc(100% - 30px);
+                            `;
+
+                            document.body.appendChild(toastContainer);
+                        }
+
+                        toastContainer.innerHTML = "";
+
+                        const toast = document.createElement("div");
+
+                        toast.style.cssText = `
+                            background: #198754;
+                            color: #fff;
+                            padding: 16px;
+                            border-radius: 8px;
+                            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+                            font-size: 14px;
+                            line-height: 1.6;
+                            position: relative;
+                        `;
+
+                        const message = document.createElement("div");
+
+                        message.textContent = (payload.temp_msg || payload.message)
+                            .replace("{#var#}", payload.mobile || "");
+
+                        const closeBtn = document.createElement("button");
+
+                        closeBtn.type = "button";
+                        closeBtn.textContent = "×";
+
+                        closeBtn.style.cssText = `
+                            position: absolute;
+                            top: 5px;
+                            right: 10px;
+                            background: none;
+                            border: none;
+                            color: white;
+                            font-size: 24px;
+                            cursor: pointer;
+                        `;
+
+                        closeBtn.addEventListener("click", () => toast.remove());
+
+                        toast.appendChild(closeBtn);
+                        toast.appendChild(message);
+
+                        toastContainer.appendChild(toast);
+
+                        setTimeout(() => {
+                            toast.remove();
+                        }, 30000);
+
+                          this.fillSuccessCard(data);
+                            this.goToStep(3);
+
+                            return;
+                        
+                    }
+
+              // Handle registration failure
+            this.showFormAlert(
+                payload.message || "Registration failed."
+            );
+
+            const serverErrors = Object.entries(payload.errors ?? {}).map(
+                ([field, messages]) => ({
+                    field,
+                    message: messages?.[0] ?? "Invalid value.",
+                }),
+            );
+
+            if (serverErrors.length > 0) {
+
+                this.showErrors(serverErrors);
+                this.focusField(serverErrors[0].field);
+
+            } else {
+
+                this.showFormAlert(
+                    payload.message || "Registration could not be saved. Please try again."
                 );
-
-                if (serverErrors.length > 0) {
-                    this.showErrors(serverErrors);
-                    this.focusField(serverErrors[0].field);
-                } else {
-                    this.showFormAlert(
-                        payload.message ??
-                            "Registration could not be saved. Please try again.",
-                    );
-                }
+            }
 
                 console.error(
                     "[register] register.store rejected the submission:",
@@ -803,35 +1223,40 @@
          * POST a FormData payload and always resolve to a predictable shape.
          * @returns {Promise<{ok: boolean, status: number, payload: Object}>}
          */
-        async post(url, body) {
-            const response = await fetch(url, {
-                method: "POST",
-                credentials: "same-origin",
-                headers: {
-                    Accept: "application/json",
-                    "X-Requested-With": "XMLHttpRequest",
-                    "X-CSRF-TOKEN": this.csrf,
-                },
-                body,
-            });
-
-            let payload = {};
-
-            try {
-                payload = await response.json();
-            } catch (error) {
-                console.error(
-                    `[register] ${url} returned a non-JSON body (HTTP ${response.status}).`,
-                    error,
-                );
+        async post(url, formData) {
+    try {
+        const response = await fetch(url, {
+            method: "POST",
+            body: formData,
+            headers: {
+                "X-CSRF-TOKEN": document.querySelector(
+                    'meta[name="csrf-token"]'
+                )?.content,
+                "Accept": "application/json"
             }
+        });
 
-            return {
-                ok: response.ok,
-                status: response.status,
-                payload: payload ?? {},
-            };
-        },
+        const payload = await response.json();
+
+        return {
+            ok: response.ok,
+            status: response.status,
+            payload: payload
+        };
+
+    } catch (error) {
+        console.error("Fetch Error:", error);
+
+        return {
+            ok: false,
+            status: 0,
+            payload: {
+                success: false,
+                message: "Network problem — check your connection and try again."
+            }
+        };
+    }
+},
 
         applyFilter(input) {
             const pattern = INPUT_FILTERS[input.dataset.filter];

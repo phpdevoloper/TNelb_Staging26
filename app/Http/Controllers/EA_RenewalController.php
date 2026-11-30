@@ -376,20 +376,22 @@ public function renew_form_ea($application_id)
         // 1. Proprietors / Ownership
         // -------------------------------------------------
 
-        $copyTableRecords(
+      $copyTableRecords(
             'cl_ownership_table',
             DB::table('cl_ownership_table')
                 ->where('application_id', $old_application_id)
+                ->orderBy('id', 'ASC')
         );
 
         // -------------------------------------------------
-        // 2. All Staff
+        // 2. All Staff (ID ASC)
         // -------------------------------------------------
 
         $copyTableRecords(
             'cl_staff_tbl',
             DB::table('cl_staff_tbl')
                 ->where('application_id', $old_application_id)
+                ->orderBy('id', 'ASC')
         );
 
         // -------------------------------------------------

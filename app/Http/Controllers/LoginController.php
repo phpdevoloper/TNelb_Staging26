@@ -25,6 +25,11 @@ use App\Services\Competency\FormPPaymentStatusRules;
 use App\Models\CC_checklist_applicant;
 use App\Models\CC_Forms_cert;
 use App\Models\PaymentTransactionModel;
+use App\Models\Tnelb_sms_tbl;
+use App\Services\SMSTemplateService;
+use Illuminate\Support\Facades\Log;
+
+use Illuminate\Support\Facades\Validator;
 
 class LoginController extends BaseController
 {
@@ -1029,89 +1034,391 @@ class LoginController extends BaseController
     {
         return view('login');
     }
-    public function check(Request $request)
+    public function check(Request $request, SMSTemplateService $smsTemplateService)
     {
-        // dd('111');
-        // exit;
-        $request->validate([
-            'phone' => ['required', 'digits:10', 'regex:/^[6-9]\d{9}$/'],
-            // 'captcha' => ['required'],
+        $validator = Validator::make($request->all(), [
+            'phone' => [
+                'required',
+                'digits:10',
+                'regex:/^[6-9]\d{9}$/'
+            ],
+            'dob' => [
+                'required',
+                'date_format:Y-m-d'
+            ],
+            'captcha' => [
+                'required',
+                'captcha'
+            ],
         ], [
             'phone.required' => 'Enter Mobile Number.',
             'phone.digits' => 'Enter a valid 10-digit mobile number.',
+            'phone.regex' => 'Enter a valid mobile number.',
+            'dob.required' => 'Enter Date of Birth.',
+            'dob.date_format' => 'Enter a valid Date of Birth.',
+            'captcha.required' => 'Enter CAPTCHA.',
+            'captcha.captcha' => 'Invalid CAPTCHA. Please try again.',
         ]);
 
+       if ($validator->fails()) {
 
+                $errors = $validator->errors();
 
-        // Check if the phone number exists
-        $user = Register::where('mobile', $request->phone)->first();
+                return response()->json([
+                    'success' => false,
+                    'message' => $errors->first(),
+                    'errors' => $errors
+                ], 422);
+            }
 
-        if (!$user) {
+        try {
+
+            // Check whether mobile number and DOB belong to a registered user.
+            $user = Register::where('mobile', $request->phone)
+                ->where('date_of_birth', $request->dob)
+                ->first();
+
+            if (!$user) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You are not a valid user. Please register now.'
+                ], 422);
+            }
+
+            // Find existing login trial record.
+           $trial = DB::table('user_login_trial_tbl')
+            ->where('mobile', $request->phone)
+            ->orderByDesc('id')
+            ->first();
+
+            // Check whether user is blocked.
+            if ($trial && $trial->blocked_until) {
+
+                if (now()->lt(\Carbon\Carbon::parse($trial->blocked_until))) {
+
+                    $remainingSeconds = now()->diffInSeconds(
+                        \Carbon\Carbon::parse($trial->blocked_until)
+                    );
+
+                    $remainingMinutes = (int) ceil($remainingSeconds / 60);
+
+                    return response()->json([
+                        'success' => false,
+                        'blocked' => true,
+                        'message' => "Too many incorrect OTP attempts. Please try again after {$remainingMinutes} minutes.",
+                        'blocked_until' => $trial->blocked_until
+                    ], 429);
+                }
+            }
+
+            // Generate OTP.
+            $otp = (string) random_int(100000, 999999);
+
+            $otpExpiry = now()->addMinutes(5);
+
+            // Generate SMS message.
+            $smsMessage = $smsTemplateService->generateMessage(14, [
+                'var1' => $otp
+            ]);
+
+            $smsMessage = str_replace('{#var#}', $otp, $smsMessage);
+
+            // Store OTP in database.
+            // Reset attempts only if the previous 30-minute block has expired.
+            $failedAttempts = 0;
+
+            if ($trial && !$trial->blocked_until) {
+                $failedAttempts = $trial->failed_attempts;
+            }
+
+            DB::table('user_login_trial_tbl')->insert([
+                'mobile' => $request->phone,
+                'dob' => $request->dob,
+                'otp' => hash('sha256', $otp),
+                'otp_expires_at' => $otpExpiry,
+                'failed_attempts' => $failedAttempts,
+                'blocked_until' => null,
+                'verified_at' => null,
+                'created_at' => now(),
+                'updated_at' => now()
+            ]);
+
+            // Store temporary login details in session.
+            Session::put('login_user', $user->login_id);
+            Session::put('login_mobile', $request->phone);
+            Session::put('login_dob', $request->dob);
+
+            /*
+         * Send SMS through your SMS gateway here.
+         */
+
+            return response()->json([
+                'success' => true,
+                'message' => 'OTP sent successfully.',
+                'sms_message' => $smsMessage
+            ], 200);
+        } catch (\Throwable $e) {
+
+            Log::error('Login OTP Error', [
+                'message' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+            ]);
+
             return response()->json([
                 'success' => false,
-                'message' => 'You are not a valid user. Please register now.'
-            ], 422);
+                'message' => 'Unable to send OTP.'
+            ], 500);
         }
-
-
-        // Store login ID in session temporarily
-        Session::put('login_user', $user->login_id);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'OTP sent successfully'
-        ], 200);
     }
+
 
     public function verifyOtp(Request $request)
     {
-        $request->validate([
+        $validator = Validator::make($request->all(), [
             'otp' => 'required|digits:6',
+        ], [
+            'otp.required' => 'Please enter OTP.',
+            'otp.digits' => 'Please enter a valid 6-digit OTP.',
         ]);
 
-        if ($request->otp !== '123456') {
+        if ($validator->fails()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Invalid OTP. Please try again.'
+                'message' => $validator->errors()->first('otp')
             ], 422);
         }
 
-        $loginUser = Session::get('login_user');
-        if (!$loginUser) {
+        try {
+
+            $mobile = Session::get('login_mobile');
+            $loginUser = Session::get('login_user');
+            $dob = Session::get('login_dob');
+
+           if (!$mobile || !$loginUser || !$dob) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Session expired. Please login again.'
+                ], 401);
+            }
+
+            // Lock and verify the latest OTP record.
+            $result = DB::transaction(function () use ($mobile, $dob, $request) {
+
+               $trial = DB::table('user_login_trial_tbl')
+                    ->where('mobile', $mobile)
+                    ->whereNotNull('otp')
+                    ->whereNotNull('otp_expires_at')
+                    ->orderByDesc('id')
+                    ->lockForUpdate()
+                    ->first();
+
+
+                    // dd($trial); exit;
+
+                if (!$trial) {
+                    return [
+                        'success' => false,
+                        'status' => 422,
+                        'message' => 'OTP record not found. Please request a new OTP.'
+                    ];
+                }
+
+                // Check whether user is blocked.
+                if ($trial->blocked_until) {
+
+                    $blockedUntil = \Carbon\Carbon::parse($trial->blocked_until);
+
+                    if (now()->lt($blockedUntil)) {
+
+                        $remainingSeconds = now()->diffInSeconds($blockedUntil);
+
+                        $remainingMinutes = (int) ceil($remainingSeconds / 60);
+
+                        return [
+                            'success' => false,
+                            'status' => 429,
+                            'blocked' => true,
+                            'message' => "Too many incorrect attempts. Try again after {$remainingMinutes} minutes."
+                        ];
+                    }
+
+                    // Block expired. Reset attempts locally.
+                    // No UPDATE query.
+                    $trial->failed_attempts = 0;
+                    $trial->blocked_until = null;
+                }
+
+                // Check OTP expiry.
+                if (
+                    !$trial->otp ||
+                    !$trial->otp_expires_at ||
+                    now()->gt(\Carbon\Carbon::parse($trial->otp_expires_at))
+                ) {
+
+                    return [
+                        'success' => false,
+                        'status' => 422,
+                        'message' => 'OTP expired. Please request a new OTP.'
+                    ];
+                }
+
+                // Calculate previous failed attempts.
+                $failedAttempts = (int) $trial->failed_attempts;
+
+                // Compare OTP hash.
+                $enteredOtpHash = hash('sha256', $request->otp);
+
+                if (!hash_equals($trial->otp, $enteredOtpHash)) {
+
+                    $failedAttempts++;
+
+                    $blockedUntil = null;
+                    $otp = $trial->otp;
+                    $otpExpiry = $trial->otp_expires_at;
+
+                    // Block for 1 minute after 3 incorrect attempts.
+                    if ($failedAttempts >= 3) {
+
+                        $blockedUntil = now()->addMinute();
+
+                        // Clear OTP after blocking.
+                        $otp = null;
+                        $otpExpiry = null;
+                    }
+
+                    // INSERT new record instead of UPDATE.
+                    DB::table('user_login_trial_tbl')->insert([
+                    'mobile' => $mobile,
+                    'dob' => $dob,
+                    'otp' => $otp,
+                    'otp_expires_at' => $otpExpiry,
+                    'failed_attempts' => $failedAttempts,
+                    'blocked_until' => $blockedUntil,
+                    'verified_at' => null,
+                    'ip_address' => $request->ip(),
+                    'user_agent' => $request->userAgent(),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                    if ($failedAttempts >= 3) {
+
+                        return [
+                            'success' => false,
+                            'status' => 429,
+                            'blocked' => true,
+                            'message' => 'You have entered an incorrect OTP 3 times. Login is blocked for 1 minute. Please try again later.'
+                        ];
+                    }
+
+                    $remainingAttempts = 3 - $failedAttempts;
+
+                    return [
+                        'success' => false,
+                        'status' => 422,
+                        'attempts_remaining' => $remainingAttempts,
+                        'message' => "Invalid OTP. You have {$remainingAttempts} attempt(s) remaining."
+                    ];
+                }
+
+                // OTP is correct.
+                // INSERT new verified record instead of UPDATE.
+
+            DB::table('user_login_trial_tbl')->insert([
+                    'mobile' => $mobile,
+                    'dob' => $dob,
+                    'otp' => null,
+                    'otp_expires_at' => null,
+                    'failed_attempts' => 0,
+                    'blocked_until' => null,
+                    'verified_at' => now(),
+                    'ip_address' => $request->ip(),
+                    'user_agent' => $request->userAgent(),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                return [
+                    'success' => true
+                ];
+            });
+
+            // Return OTP verification errors.
+            if (!$result['success']) {
+
+                return response()->json([
+                    'success' => false,
+                    'blocked' => $result['blocked'] ?? false,
+                    'attempts_remaining' => $result['attempts_remaining'] ?? null,
+                    'message' => $result['message']
+                ], $result['status']);
+            }
+
+            // Find user.
+            $user = Register::where('login_id', $loginUser)->first();
+
+            if (!$user) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'User not found.'
+                ], 404);
+            }
+
+            // Login user.
+            Auth::login($user);
+
+            $request->session()->regenerate();
+
+            Session::put('login_id', $user->login_id);
+            Session::put('user_name', $user->name);
+
+            // Clear temporary login details.
+           Session::forget([
+                'login_otp',
+                'login_otp_expiry',
+                'login_user',
+                'login_mobile',
+                'login_dob'
+            ]);
+
+            // Store login log.
+            Login_Logs::create([
+                'login_id' => $user->login_id,
+                'ipaddress' => $request->ip(),
+                'Idate' => now(),
+                'attempt' => 1,
+                'duration' => 0.00,
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Login successful.',
+                'redirect_url' => route('finalize.login'),
+                'user_name' => $user->name,
+            ], 200);
+        } catch (\Throwable $e) {
+
+            Log::error('Login OTP Verification Error', [
+                'message' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+                'exception' => get_class($e),
+                'trace' => $e->getTraceAsString(),
+                'previous_error' => $e->getPrevious()
+                    ? $e->getPrevious()->getMessage()
+                    : null,
+            ]);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Session expired. Please log in again.'
-            ], 401);
+                'message' => config('app.debug')
+                    ? $e->getMessage()
+                    : 'Unable to verify OTP. Please try again.',
+                'error_file' => config('app.debug') ? $e->getFile() : null,
+                'error_line' => config('app.debug') ? $e->getLine() : null,
+            ], 500);
         }
-
-        $user = Register::where('login_id', $loginUser)->first();
-        if (!$user) {
-            return response()->json([
-                'success' => false,
-                'message' => 'User not found'
-            ], 404);
-        }
-
-        // Store session and login
-        Session::put('login_id', $user->login_id);
-        Session::put('user_name', $user->name);
-        Auth::login($user);
-
-        Login_Logs::create([
-            'login_id' => $user->login_id,
-            'ipaddress' => request()->ip(),
-            'Idate' => now(),
-            'attempt' => 1,
-            'duration' => 0.00,
-        ]);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Login successful',
-            'redirect_url' => route('finalize.login'),
-
-            'user_name' => $user->name,
-        ], 200);
     }
 
 
@@ -1248,9 +1555,9 @@ class LoginController extends BaseController
                     $workflow->expires_at = $expiry;
                     $workflow->renewal_application_id = $renewalApplicationId;
                     $workflow->is_under_validity_period = $isValid;
-                    
 
-                    
+
+
 
                     // Resolve licence display name
                     $licenceRow = DB::table('mst_licences')

@@ -2495,7 +2495,9 @@ class LoginController extends Controller
             }
         }
 
-        $staff = Auth::user();
+        
+
+        
         if (!$staff || !$staff->roles_id) {
             return abort(403, 'Unauthorized');
         }
@@ -2683,7 +2685,8 @@ class LoginController extends Controller
             'checkedList_1',
             'maxQcCertNo',
             'maxQcValidityDate',
-            'cl_digitization', 'authoritysignatory'
+            'cl_digitization', 'authoritysignatory',
+            'staff'
 
         );
     }

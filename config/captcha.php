@@ -30,6 +30,7 @@ return [
         'bgColor' => '#f0f0f0',
         'fontColors' => ['#2c3e50'],
         'contrast' => -5,
+        'sensitive' => true,
     ],
 
     'mini' => [

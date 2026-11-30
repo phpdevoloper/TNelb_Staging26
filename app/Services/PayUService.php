@@ -27,6 +27,7 @@ class PayUService
         $udf3 = $data['udf3'] ?? '';
         $udf4 = $data['udf4'] ?? '';
         $udf5 = $data['udf5'] ?? '';
+        $udf6 = $data['udf6'] ?? '';
         $hashString =
             $this->key . '|' .
             $data['txnid'] . '|' .
@@ -38,7 +39,8 @@ class PayUService
             $udf2 . '|' .
             $udf3 . '|' .
             $udf4 . '|' .
-            $udf5 . '||||||' .
+            $udf5 . '|' .
+            $udf6 . '|||||' .
             $this->salt;
 
         return strtolower(hash('sha512', $hashString));

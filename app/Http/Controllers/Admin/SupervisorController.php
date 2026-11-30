@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
 use App\Helpers\RoleHelper;
+use App\Http\Controllers\SMSTemplateController;
 use App\Models\Admin\WorkflowA;
 use App\Models\CC_Forms_cert;
 use App\Models\CC_Forms_Meta;
@@ -31,6 +32,7 @@ use App\Services\Competency\CompetencyMetaService;
 use App\Services\Competency\CompetencyWorkflowService;
 use App\Services\Competency\FormPSchema;
 use App\Services\FormS\FormSProofDocumentService;
+use App\Services\SMSTemplateService;
 use Illuminate\Support\Facades\Schema;
 
 
@@ -1520,22 +1522,6 @@ class SupervisorController extends Controller
 
 
 
-        // DB::table('tnelb_query_applicable')->insert([
-        //     'application_id' => $request->application_id,
-        //     'query_type'     => $queryTypeJson,
-        //     'raised_by'      => $raised_by,
-        //     'query_status'   => $query_status,
-        //     'created_at'     => now(),
-        // ]);
-
-
-        // $formType = DB::table('ccl_forma_meta')
-        //     ->where('application_id', $request->application_id)
-        //     ->select('form_id')
-        //     ->first();
-
-
-
         $status = match ($staff->name) {
             'President'   => 'A',
             // 'Secretary'  => $formType->form_id == 1 ? 'F' : 'A',
@@ -1720,7 +1706,7 @@ class SupervisorController extends Controller
     }
 
 
-    public function approveApplicationForma(Request $request)
+    public function approveApplicationForma(Request $request, SMSTemplateService $smsTemplateService)
     {
 
     // dd($request->all()); exit;
@@ -1970,18 +1956,25 @@ class SupervisorController extends Controller
                 // CALCULATE CONFIGURED EXPIRY DATE
                 // ==============================================
 
-                $configuredExpiry = Carbon::parse($oldExpiry)
-                    ->addMonths((int) $monthsToAdd)
-                    ->subDay();
+                // $configuredExpiry = Carbon::parse($oldExpiry)
+                //     ->addMonths((int) $monthsToAdd)
+                //     ->subDay();
+
+                $configuredExpiry = Carbon::today()
+                 ->addMonths((int) $monthsToAdd)
+                 ->subDay();
 
                 // ==============================================
                 // COLLECT ALL VALIDITY DATES
                 // ==============================================
-
+// dd($configuredExpiry); exit;
                 $expiryDates = collect();
 
                 // Licence configured validity
                 $expiryDates->push($configuredExpiry);
+
+
+                // dd($expiryDates); exit;
 
                 // QC validity
                 if (!empty($request->qc_validity_date)) {
@@ -2318,74 +2311,75 @@ class SupervisorController extends Controller
             // A = ALTERATION
             // ======================================================
 
-            elseif ($appl_type === 'A') {
+           elseif ($appl_type === 'A') {
 
-                $previousLicense = DB::table('cl_forma_lic')
-                    ->where('application_id', $request->oldapplicationId)
-                    ->orderByDesc('id')
-                    ->first();
+                    $previousLicense = DB::table('cl_forma_lic')
+                        ->where('application_id', $request->oldapplicationId)
+                        ->orderByDesc('id')
+                        ->first();
 
-                $oldExpiry = $previousLicense->valid_to ?? null;
+                    $oldExpiry = $previousLicense->valid_to ?? null;
 
-                $validityDates = collect();
+                    $validityDates = collect();
 
-                if (!empty($request->qc_validity_date)) {
-                    $validityDates->push(
-                        Carbon::parse($request->qc_validity_date)->startOfDay()
-                    );
-                }
+                    // QC Validity Date
+                    if (!empty($request->qc_validity_date)) {
+                        $validityDates->push(
+                            Carbon::parse($request->qc_validity_date)->startOfDay()
+                        );
+                    }
 
-                if (!empty($request->bank_validity)) {
-                    $validityDates->push(
-                        Carbon::parse($request->bank_validity)->startOfDay()
-                    );
-                }
+                    // Bank Validity Date
+                    if (!empty($request->bank_validity)) {
+                        $validityDates->push(
+                            Carbon::parse($request->bank_validity)->startOfDay()
+                        );
+                    }
 
-                if ($validityDates->isNotEmpty() && !empty($oldExpiry)) {
+                    if ($validityDates->isNotEmpty() && !empty($oldExpiry)) {
 
-                    $minimumValidityDate = $validityDates->min();
+                        // Minimum of QC and Bank validity dates
+                        $minimumValidityDate = $validityDates->min();
 
-                    $existingExpiry = Carbon::parse($oldExpiry)->startOfDay();
+                        // Existing licence expiry date
+                        $existingExpiry = Carbon::parse($oldExpiry)->startOfDay();
 
-                    // Select the later date.
-                    $newValidTo = $minimumValidityDate->gt($existingExpiry)
-                        ? $minimumValidityDate->toDateString()
-                        : $existingExpiry->toDateString();
+                        // Compare both dates and select the greater date
+                        $newValidTo = $minimumValidityDate->gt($existingExpiry)
+                            ? $minimumValidityDate->toDateString()
+                            : $existingExpiry->toDateString();
 
-                    $alreadyExists = DB::table('cl_forma_lic')
-                        ->where('application_id', $request->application_id)
-                        ->exists();
+                        // dd($newValidTo); exit;
 
-                    if (!$alreadyExists) {
-
-                        DB::table('cl_forma_lic')->insert([
-
-                            'application_id' => $request->application_id,
-                            'license_number' => $application->license_number,
-                            'issued_by'      => Auth::user()->roles_id,
-
-                            'dateof_issue' =>
-                            $previousLicense->dateof_issue ?? $issuedAt,
-
-                            'valid_from' => $now->format('Y-m-d'),
-                            'valid_to'   => $newValidTo,
-                            'cert_status' => 'A',
-                            'cert_pdf'    => '',
-                            'created_at'  => $now,
-                            'updated_at'  => $now,
-                        ]);
-
-                        DB::table('ccl_forma_meta')
+                        $alreadyExists = DB::table('cl_forma_lic')
                             ->where('application_id', $request->application_id)
-                            ->update([
-                                'license_number' => $application->license_number,
+                            ->exists();
 
+                        if (!$alreadyExists) {
+
+                            DB::table('cl_forma_lic')->insert([
+                                'application_id' => $request->application_id,
+                                'license_number' => $application->license_number,
+                                'issued_by'      => Auth::user()->roles_id,
+                                'dateof_issue'   => $previousLicense->dateof_issue ?? $issuedAt,
+                                'valid_from'     => $previousLicense->valid_from,
+                                'valid_to'       => $newValidTo,
+                                'cert_status'    => 'A',
+                                'cert_pdf'       => '',
+                                'created_at'     => $now,
+                                'updated_at'     => $now,
                             ]);
 
-                        $expiresAt = $newValidTo;
+                            DB::table('ccl_forma_meta')
+                                ->where('application_id', $request->application_id)
+                                ->update([
+                                    'license_number' => $application->license_number,
+                                ]);
+
+                            $expiresAt = $newValidTo;
+                        }
                     }
                 }
-            }
 
             // ======================================================
             // WORKFLOW INSERT
@@ -2424,6 +2418,20 @@ class SupervisorController extends Controller
 
             DB::commit();
 
+            if($appl_type =='A'){
+                $type = 'Alteration Application';
+            } elseif($appl_type =='N'){
+                 $type = 'New Application';
+            } elseif($appl_type=='R'){
+                 $type = 'Renewal Application';
+            }else{
+                 $type = 'Digitisation Application';
+            }
+
+              $smsMessage = $smsTemplateService->generateMessage(7, [
+                'var1' => $type,
+                'var2' => $newSerial
+            ]);
                $applicationIdForPdf = $request->application_id;
 
                 $this->storeFormALicencePdfs($applicationIdForPdf);
@@ -2448,6 +2456,7 @@ class SupervisorController extends Controller
                 'issued_at'      => $issuedAt,
                 'expires_at'     => $expiresAt,
                 'digitisation'   => $digitisationMapping,
+                'smsMessage'     => $smsMessage,
 
             ], 200);
         } catch (\Exception $e) {

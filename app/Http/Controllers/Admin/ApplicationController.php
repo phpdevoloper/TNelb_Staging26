@@ -15,7 +15,11 @@ use App\Services\Competency\CompetencyWorkflowService;
 use App\Models\CC_Checklist_applicant;
 use App\Models\Cl_Checklist_applicant;
 use App\Models\EA_Application_model;
+use App\Services\SMSTemplateService;
 use Carbon\Carbon;
+// use Dotenv\Validator;
+use Exception;
+use Illuminate\Support\Facades\Log;
 
 class ApplicationController extends Controller
 {
@@ -993,9 +997,105 @@ class ApplicationController extends Controller
     }
 
 
+
+
+    // -reject reason------------------------
+
+    // Reject application
+    public function rejectApplicationforma(Request $request, SMSTemplateService $smsTemplateService)
+    {
+        $staff = Auth::user();
+        $staffID = Auth::id();
+
+        $request->validate([
+            'application_id' => 'required|string',
+            'processed_by'   => 'required|string',
+            'forwarded_to'   => 'nullable',
+            'role_id'        => 'required',
+            'login_id'       => 'required',
+            'appl_status'    => 'required|in:R',
+            'reject_reason'  => 'required|string|max:2000',
+        ]);
+
+        DB::beginTransaction();
+
+        try {
+
+            $applicationId = $request->application_id;
+
+            // Store rejection reason as JSON
+            $rejectReasonJson = $request->reject_reason;
+
+
+            // dd($rejectReasonJson); exit;
+            // Check application exists
+            $application = DB::table('ccl_forma_meta')
+                ->where('application_id', $applicationId)
+                ->first();
+
+            if (!$application) {
+                throw new \Exception('Application not found.');
+            }
+
+            // Insert rejection workflow record
+            DB::table('tnelb_workflow_a')->insert([
+                'application_id' => $applicationId,
+                'appl_status'    => 'R',
+                'processed_by'   => $request->processed_by,
+                'forwarded_to'   => $request->forwarded_to,
+                'role_id'        => $staffID,
+                'login_id'       => $staffID,
+                'reject_reason'  => $rejectReasonJson,
+                'created_at'     => now(),
+                'updated_at'     => now(),
+            ]);
+
+            // Update ccl_forma_meta
+            DB::table('ccl_forma_meta')
+                ->where('application_id', $applicationId)
+                ->update([
+                    'application_status' => 'R',
+                    'reject_reason'      => $rejectReasonJson,
+                    'processed_by'       => $request->processed_by,
+                    'updated_at'         => now(),
+                ]);
+
+            DB::commit();
+
+               $smsMessage = $smsTemplateService->generateMessage(6, [
+                        'var' => $request->application_id
+                    ]);
+
+            return response()->json([
+                'status'  => 'success',
+                'message' => 'Application Rejected successfully!',
+                'smsMessage' => $smsMessage,
+            ], 200);
+        } catch (\Throwable $e) {
+
+            DB::rollBack();
+
+            Log::error('Application rejection failed', [
+                'application_id' => $request->application_id,
+                'error'          => $e->getMessage(),
+                'file'           => $e->getFile(),
+                'line'           => $e->getLine(),
+                'trace'          => $e->getTraceAsString(),
+            ]);
+
+            return response()->json([
+                'status'  => 'error',
+                'message' => $e->getMessage(),
+                'file'    => $e->getFile(),
+                'line'    => $e->getLine(),
+            ], 500);
+        }
+    }
+
+
     // returnforma application-------------------------
 
-    public function returntoapplicantForma(Request $request)
+    public function returntoapplicantForma(Request $request, SMSTemplateService $smsTemplateService)
     {
 
         // dd($request->all());exit;
@@ -1095,8 +1195,8 @@ class ApplicationController extends Controller
                 continue;
             }
 
-            
-            
+
+
             DB::table('cl_staff_detail_adminstore')->updateOrInsert(
                 [
                     'application_id' => $request->application_id,
@@ -1158,7 +1258,12 @@ class ApplicationController extends Controller
             ]);
         }
 
+        // Generate SMS message.
+        $smsMessage = $smsTemplateService->generateMessage(5, [
+            'var' => $request->application_id
+        ]);
 
+        //   $smsMessage = str_replace('{#var#}', $otp, $smsMessage);
 
         // Insert data into tnelb_workflow table
         $workflow = WorkflowA::create([ // Ensure this is the correct model
@@ -1207,7 +1312,7 @@ class ApplicationController extends Controller
 
 
 
-       $applicant_status = EA_Application_model::where('application_id', $request->application_id)
+        $applicant_status = EA_Application_model::where('application_id', $request->application_id)
             ->update([
                 'application_status' =>  'RET',
                 'return_flag' => '1',
@@ -1218,7 +1323,7 @@ class ApplicationController extends Controller
                 'updated_at' => DB::raw('NOW()'),
             ]);
 
-            // dd($applicant_status); exit;
+        // dd($applicant_status); exit;
 
 
         //Get Role
@@ -1232,6 +1337,7 @@ class ApplicationController extends Controller
         return response()->json([
             'status' => "success",
             'message' => "Application Returned to Applicant successfully!",
+            'sms_message' => $smsMessage
         ], 201);
     }
 }

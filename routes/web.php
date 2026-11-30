@@ -49,6 +49,8 @@ use App\Http\Controllers\PayUPaymentController;
 use App\Http\Controllers\FormAPayUController;
 use App\Http\Controllers\PaymentMaintenanceController;
 use App\Http\Controllers\PreviewController;
+use App\Http\Controllers\SMSTemplateController;
+use Illuminate\Support\Facades\DB;
 
 # Public Pages
 
@@ -73,9 +75,10 @@ Route::get('/feedback', [IndexController::class, 'feedback'])->name('feedback');
 
 # Auth: Register/Login
 
-Route::post('/check-mobile', [RegisterController::class, 'checkMobile'])->middleware('throttle:30,1')->name('check-mobile');
-Route::post('/generate-otp', [RegisterController::class, 'generateOtp'])->middleware('throttle:5,1')->name('generate-otp');
-Route::post('/verify-otp', [RegisterController::class, 'verifyOtp'])->middleware('throttle:10,1')->name('verify-otp');
+Route::post('/check-mobile', [RegisterController::class, 'checkMobile'])->name('check-mobile');
+Route::post('/generate-otp', [RegisterController::class, 'generateOtp'])->name('generate-otp');
+Route::post('/verify-otp', [RegisterController::class, 'verifyOtp'])
+    ->name('verify-otp');
 
 Route::get('/register', [RegisterController::class, 'register'])->name('register');
 Route::post('/register', [RegisterController::class, 'store'])->name('register.store');
@@ -121,13 +124,31 @@ if (! app()->isProduction()) {
 
 # Protected Routes (Logged-in Users Only)
 
+Route::post('/payment/success-messages', [
+    FormAPayUController::class,
+    'paymentSuccessMessages'
+])->name('payment.success.messages');
+
 Route::middleware(['auth'])->group(function () {
+
+
+    // payment success--------------
+//     Route::post('/payment/success-messages', [
+//     FormAPayUController::class,
+//     'paymentSuccessMessages'
+// ])->name('payment.success.messages');
+
+// ------------sms template info-----------------
+
+    Route::post('/get-sms-template', [SMSTemplateController::class, 'index']);
+
+    Route::post('/generate-sms-template', [SMSTemplateController::class, 'index'])
+    ->name('sms.template.generate');
+
+
     Route::get('/user_login', [RegisterController::class, 'user_login'])->name('user_login');
 
     Route::get('/apply-form-s', [RegisterController::class, 'apply_form_s'])->name('apply-form-s');
-    Route::get('/form-s/board-meeting/verify', [FormController::class, 'verifyBoardMeeting'])
-        ->middleware('throttle:60,1')
-        ->name('form-s.board-meeting.verify');
 
     Route::get('/apply-form-w', [FormWController::class, 'create'])->name('apply-form-w');
     Route::get('/apply-form-wh', [FormWHController::class, 'create'])->name('apply-form-wh');

@@ -27,7 +27,7 @@ $(document).on("submit", "#addequipment", function (e) {
             });
 
             // Close modal
-            $("#addFormModal").modal("hide");
+            $("#addsmsModal").modal("hide");
 
             // Reset form
             $("#addequipment")[0].reset();
@@ -107,6 +107,429 @@ $(document).on("keyup", "#module_name", function () {
 
     $("#module_code").val(code);
 });
+
+
+// -------------------sms--------------------------------
+$(document).on("submit", "#addsmstempl", function (e) {
+
+    e.preventDefault();
+
+    let form = this;
+    let formData = new FormData(form);
+
+    let $btn = $("#saveSmsTemplate");
+
+    // Clear errors
+    $(".error-templ_id, .error-templ_msg")
+        .addClass("d-none")
+        .text("");
+
+    $btn.prop("disabled", true).text("Saving...");
+
+    $.ajax({
+
+        url: BASE_URL + "/admin/addsmstempl/storetempl",
+        type: "POST",
+        data: formData,
+
+        contentType: false,
+        processData: false,
+
+        headers: {
+            "X-CSRF-TOKEN": $('meta[name="csrf-token"]').attr("content")
+        },
+
+        success: function (res) {
+
+            Swal.fire({
+                icon: "success",
+                title: "Success",
+                text: res.message,
+                timer: 1500,
+                showConfirmButton: false
+            });
+
+            // Close modal
+            $("#addsmsModal").modal("hide");
+
+            // Reset form
+            form.reset();
+
+            // Remove empty row
+            $("#style-3 tbody tr.text-muted").remove();
+
+            let rowCount = $("#style-3 tbody tr").length + 1;
+
+            let statusBadge = res.data.status == 1
+                ? `<span class="badge outline-badge-success">Active</span>`
+                : `<span class="badge outline-badge-danger">Inactive</span>`;
+
+            let checked = res.data.status == 1 ? "checked" : "";
+
+            let $row = $("<tr>");
+
+            $("<td>")
+                .addClass("text-center")
+                .text(rowCount)
+                .appendTo($row);
+
+            $("<td>")
+                .text(res.data.title)
+                .appendTo($row);
+
+            $("<td>")
+                .text(res.data.templ_id)
+                .appendTo($row);
+
+            $("<td>")
+                .text(res.data.templ_msg)
+                .appendTo($row);
+
+            $("<td>")
+                .addClass("text-center")
+                .html(statusBadge)
+                .appendTo($row);
+
+            $("<td>")
+                .addClass("text-center")
+                .text(res.data.created_at)
+                .appendTo($row);
+
+            let $action = $("<td>").addClass("text-center");
+
+            let $label = $("<label>").addClass("switch");
+
+            $("<input>")
+                .attr({
+                    type: "checkbox",
+                    "data-id": res.data.id
+                })
+                .addClass("sms-status-toggle")
+                .prop("checked", res.data.status == 1)
+                .appendTo($label);
+
+            $("<span>")
+                .addClass("slider round")
+                .appendTo($label);
+
+            $label.appendTo($action);
+            $action.appendTo($row);
+
+            $("#style-3 tbody").append($row);
+
+        },
+
+        error: function (xhr) {
+
+            if (xhr.status === 422) {
+
+                let errors = xhr.responseJSON.errors;
+
+                if (errors.templ_id) {
+                    $(".error-templ_id")
+                        .removeClass("d-none")
+                        .text(errors.templ_id[0]);
+                }
+
+                if (errors.templ_msg) {
+                    $(".error-templ_msg")
+                        .removeClass("d-none")
+                        .text(errors.templ_msg[0]);
+                }
+
+            } else {
+
+                Swal.fire(
+                    "Error",
+                    xhr.responseJSON?.message || "Something went wrong.",
+                    "error"
+                );
+
+            }
+
+        },
+
+        complete: function () {
+
+            $btn.prop("disabled", false).html(
+                '<i class="fa fa-save"></i> Add'
+            );
+
+        }
+
+    });
+
+});
+
+
+// Insert variable at cursor position
+$(document).on("click", ".sms-variable-chip", function () {
+
+    let variable = $(this).attr("data-variable");
+    let textarea = $("#templ_msg")[0];
+
+    let start = textarea.selectionStart;
+    let end = textarea.selectionEnd;
+
+    let currentText = textarea.value;
+
+    // Insert variable at cursor position
+    textarea.value =
+        currentText.substring(0, start) +
+        variable +
+        currentText.substring(end);
+
+    // Set cursor after inserted variable
+    let newCursorPosition = start + variable.length;
+
+    textarea.focus();
+    textarea.setSelectionRange(newCursorPosition, newCursorPosition);
+
+    // Update character count
+    $("#sms-char-count").text(textarea.value.length);
+});
+
+
+// Character counter
+$("#templ_msg").on("input", function () {
+    $("#sms-char-count").text(this.value.length);
+});
+
+
+// Reset modal when closed
+$("#addsmsModal").on("hidden.bs.modal", function () {
+
+    $("#addsmstempl")[0].reset();
+
+    $("#sms-char-count").text("0");
+
+    $(".error-title_id, .error-templ_msg")
+        .text("")
+        .addClass("d-none");
+
+});
+
+// ------sms title-----------------
+$(document).on("submit", "#smstitle", function (e) {
+
+    e.preventDefault();
+
+    let form = this;
+    let $submitBtn = $("#saveSmsTitle");
+
+    // Clear previous errors
+    $(".error-title_name").addClass("d-none").text("");
+
+    let formData = new FormData(form);
+
+    $submitBtn.prop("disabled", true).text("Saving...");
+
+    $.ajax({
+
+        url: BASE_URL + "/admin/smstitle/storetitle",
+        type: "POST",
+        data: formData,
+        contentType: false,
+        processData: false,
+
+        headers: {
+            "X-CSRF-TOKEN": $('meta[name="csrf-token"]').attr("content")
+        },
+
+        success: function (res) {
+
+            Swal.fire({
+                icon: "success",
+                title: "Success",
+                text: res.message
+            });
+
+            // Close modal
+            $("#smstitlemoduleFormModal").modal("hide");
+
+            // Reset form
+            form.reset();
+
+            // Remove no records row
+            $("#style-3 tbody tr.text-muted").remove();
+
+            let rowCount = $("#style-3 tbody tr").length + 1;
+
+            // Build row safely
+            let $newRow = $("<tr>");
+
+            $("<td>")
+                .addClass("text-center")
+                .text(rowCount)
+                .appendTo($newRow);
+
+            $("<td>")
+                .text(res.data.title_name)
+                .appendTo($newRow);
+
+            $("<td>")
+                .addClass("text-center")
+                .text(res.data.created_at)
+                .appendTo($newRow);
+
+            $("#style-3 tbody").append($newRow);
+
+        },
+
+        error: function (xhr) {
+
+            if (xhr.status === 422) {
+
+                let errors = xhr.responseJSON.errors;
+
+                if (errors.title_name) {
+                    $(".error-title_name")
+                        .removeClass("d-none")
+                        .text(errors.title_name[0]);
+                }
+
+            } else {
+
+                Swal.fire(
+                    "Error",
+                    "Something went wrong. Please try again.",
+                    "error"
+                );
+
+            }
+
+        },
+
+        complete: function () {
+
+            $submitBtn.prop("disabled", false).html(
+                '<i class="fa fa-save"></i> Add'
+            );
+
+        }
+
+    });
+
+});
+// -------------------
+
+
+// --------- Update SMS Template Status ------------------------------
+
+$(document).on("change", ".sms-status-toggle", function () {
+
+    let checkbox = $(this);
+    let smsId = checkbox.data("id");
+    let status = checkbox.is(":checked") ? 1 : 0;
+
+    if (status === 0) {
+
+        Swal.fire({
+            title: "Are you sure?",
+            text: "Do you want to inactivate this SMS Template?",
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonText: "Yes, Inactivate",
+            cancelButtonText: "No",
+        }).then((result) => {
+
+            if (result.isConfirmed) {
+
+                updateStatusSms(smsId, status, checkbox);
+
+            } else {
+
+                checkbox.prop("checked", true);
+
+            }
+
+        });
+
+    } else {
+
+        updateStatusSms(smsId, status, checkbox);
+
+    }
+
+});
+
+
+// --------- AJAX Update SMS Status ------------------------------
+
+function updateStatusSms(smsId, status, checkbox) {
+
+    $.ajax({
+
+        url: BASE_URL + "/admin/sms/updateStatus",
+
+        type: "POST",
+
+        data: {
+
+            _token: $('meta[name="csrf-token"]').attr("content"),
+
+            id: smsId,
+
+            status: status,
+
+        },
+
+        success: function (response) {
+
+            Swal.fire({
+
+                icon: "success",
+
+                title: "Updated",
+
+                text: response.message,
+
+                timer: 1500,
+
+                showConfirmButton: false,
+
+            });
+
+            // Update badge instantly
+            let badge = checkbox.closest("tr").find(".badge");
+
+            if (status === 1) {
+
+                badge
+                    .removeClass("outline-badge-danger")
+                    .addClass("outline-badge-success")
+                    .text("Active");
+
+            } else {
+
+                badge
+                    .removeClass("outline-badge-success")
+                    .addClass("outline-badge-danger")
+                    .text("Inactive");
+
+            }
+
+        },
+
+        error: function (xhr) {
+
+            Swal.fire(
+                "Error",
+                xhr.responseJSON?.message || "Unable to update SMS Template status",
+                "error"
+            );
+
+            // Rollback toggle on error
+            checkbox.prop("checked", !status);
+
+        }
+
+    });
+
+}
+// --------------------------------
+
+
 
 $(document).on("submit", "#addformmodule", function (e) {
     e.preventDefault();
@@ -280,7 +703,7 @@ $(document).on("submit", "#addfilepath", function (e) {
             });
 
             // Close modal correctly
-            $("#addFormModal").modal("hide");
+            $("#addsmsModal").modal("hide");
 
             // Reset form
             $("#addfilepath")[0].reset();

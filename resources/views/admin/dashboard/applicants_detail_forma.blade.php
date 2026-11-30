@@ -1099,8 +1099,7 @@
                                                             <p class="text-info"><strong>1. Name of the
                                                                     Applicant:</strong></p>
 
-                                                            <p class="text-info"><strong>2. Business address:</strong>
-                                                            </p>
+                                                           
 
                                                         </div>
                                                         <div class="col-lg-8">
@@ -1108,7 +1107,104 @@
 
                                                             <p>{{ $applicant->applicant_name }}</p>
 
-                                                            <p>{{ $applicant->business_address }}</p>
+                                                           
+
+
+                                                        </div>
+
+                                                    </div>
+
+
+                                                </div>
+
+                                            </div>
+
+
+                                            <div class="row">
+                                                <div class="col-lg-12">
+                                                    <div class="row">
+                                                        <div class="col-lg-3">
+
+
+                                                           
+                                                            <p class="text-info"><strong>2. Business Address Line 1:</strong>
+                                                            </p>
+
+                                                          
+                                                          
+
+                                                        </div>
+                                                        <div class="col-lg-3">
+
+
+
+                                                            <p>{{ $applicant->address_line1 }}</p>
+                                                            
+
+
+                                                        </div>
+
+                                                        <div class="col-lg-3">
+
+
+                                                           
+                                                              <p class="text-info"><strong>Business Address Line 2:</strong>
+                                                            </p>
+
+                                                        </div>
+                                                        <div class="col-lg-3">
+
+                                                             <p>{{ $applicant->address_line2 }}</p>
+                                                           
+                                                        </div>
+
+                                                        <div class="col-lg-3">
+
+                                                             <p class="text-info"><strong>Village / Town / City:</strong>
+                                                            </p>
+
+                                                        </div>
+                                                        <div class="col-lg-3">
+
+                                                             <p>{{ $applicant->city }}</p>
+
+
+                                                        </div>
+
+                                                        <div class="col-lg-3">
+
+                                                             <p class="text-info"><strong>State :</strong>
+                                                            </p>
+
+                                                        </div>
+                                                        <div class="col-lg-3">
+
+                                                             <p>{{ $applicant->state }}</p>
+
+
+                                                        </div>
+
+                                                        <div class="col-lg-3">
+
+                                                             <p class="text-info"><strong>District  :</strong>
+                                                            </p>
+
+                                                        </div>
+                                                        <div class="col-lg-3">
+
+                                                             <p>{{ $applicant->district }}</p>
+
+
+                                                        </div>
+                                                         <div class="col-lg-3">
+
+                                                             <p class="text-info"><strong>PinCode   :</strong>
+                                                            </p>
+
+                                                        </div>
+                                                        <div class="col-lg-3">
+
+                                                             <p>{{ $applicant->pincode}}</p>
 
 
                                                         </div>
@@ -2306,7 +2402,8 @@
                                             Return to Applicant
                                         </button>
                                     @endif
-                                    <button class="btn btn-danger">Reject</button>
+                                   <button class="btn btn-danger reject_application" data-bs-toggle="modal" id="rejectbtn"
+                                                    data-bs-target="#rejectionModal">Reject</button>
                                 @elseif ($role == 'President')
                                     <button class="btn btn-success" id="confirmApprovalBtn">
                                         Approve
@@ -2417,6 +2514,72 @@
                         </div>
                     </div>
                 </div>
+
+                 <div class="modal fade" id="rejectionModal" tabindex="-1" role="dialog" aria-labelledby="rejectionModalLabel"
+            aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered" role="document">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="rejectionModalLabel">Are sure want to Reject..!</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close">
+                            <svg> ... </svg>
+                        </button>
+                    </div>
+                    <form id="reject_application">
+                        <div class="modal-body">
+                            <!-- Radio 1 + Dropdown -->
+                            <div class="form-check form-check-primary">
+                                <input class="form-check-input reason-option" type="radio" name="radio-reason"
+                                    id="radio-select" value="select" checked>
+                                <label class="form-check-label" for="radio-select">
+                                    Reason
+                                </label>
+
+                                <!-- Dropdown -->
+                                <select class="form-select mt-2 reason-select" name="rejection_reason">
+                                    <option value="">-- Select Reason --</option>
+                                    <option value="Incomplete application">Incomplete application</option>
+                                    <option value="Invalid information">Invalid information</option>
+                                    <option value="Eligibility criteria not met">Eligibility criteria not met</option>
+                                    <option value="Supporting documents not clear">Supporting documents not clear
+                                    </option>
+                                    <option value="Duplicate application">Duplicate application</option>
+                                    <option value="Submission deadline missed">Submission deadline missed</option>
+                                    <option value="Policy violation">Policy violation</option>
+                                    <option value="Fraudulent / Misleading information">Fraudulent / Misleading
+                                        information</option>
+                                </select>
+                                <div class="invalid-feedback reason-select-error"></div>
+                            </div>
+
+                            <!-- Radio 2 + Textarea -->
+                            <div class="form-check form-check-primary mt-3">
+                                <input class="form-check-input reason-option" type="radio" name="radio-reason"
+                                    id="radio-other" value="other">
+                                <label class="form-check-label" for="radio-other">
+                                    Other reason
+                                </label>
+                            </div>
+                            <div class="form-group mb-4 reason-textarea" style="display:none;">
+                                <textarea class="form-control other_reason" name="other_reason" rows="3"
+                                    placeholder="Enter other reason"></textarea>
+                                <div class="invalid-feedback reason-textarea-error"></div>
+                            </div>
+                            <input type="hidden" name="action_by" id="action_by" value="{{ $role }}">
+                            <input type="hidden" name="login_id" id="login_id" value="{{ $staff->id }}">
+                            <input type="hidden" name="application_id" id="application_id"
+                                value="{{ $applicant->application_id }}">
+                            <input type="hidden" name="appl_status" id="appl_status" value="RJ">
+                        </div>
+                        <div class="modal-footer">
+                            <button class="btn btn btn-light-dark" data-bs-dismiss="modal"><i
+                                    class="flaticon-cancel-12"></i> Cancel</button>
+                            <button type="submit" class="btn btn-danger">Reject</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
             @endif
             <!-- ------------------------------------- -->
             <div id="timelineMinimal" class="col-lg-12 layout-spacing">
@@ -2659,7 +2822,9 @@
 
         var checkAllBox = $('#check_all');
         var resetAllBox = $('#reset_all');
-        var forwardbtn = $("#forwardbtn");
+        var forwardbtn  = $("#forwardbtn");
+
+        var rejectbtn  = $("#rejectbtn");
         var confirmForward = $("#confirmForward");
         var confirmVerification = $('#confirmVerification');
         // var individualCheckboxes = $('.form-check-input:not(#check_all):not(#reset_all)');
@@ -2729,6 +2894,147 @@
             }
             syncForwardButton();
         });
+
+
+        // --------------------rejection---------------------------------------------------------
+         $("#reject_application").on("submit", function (e) {
+                e.preventDefault();
+
+                const rejectAppUrl = "{{ route('admin.rejectApplicationforma') }}";
+                const APP_URL = "{{ url('') }}";
+
+                // Clear previous errors
+                $(".form-select, textarea").removeClass("is-invalid");
+                $(".invalid-feedback").text("");
+                $("#successMsg").addClass("d-none");
+
+                let selectedOption = $("input[name='radio-reason']:checked").val();
+                let valid = true;
+                let rejectReason = "";
+
+                if (selectedOption === "select") {
+
+                    rejectReason = $(".reason-select").val();
+
+                    if (!rejectReason) {
+                        $(".reason-select").addClass("is-invalid");
+                        $(".reason-select-error").text("Please select a reason.");
+                        valid = false;
+                    }
+
+                } else if (selectedOption === "other") {
+
+                    rejectReason = $("textarea[name='other_reason']").val().trim();
+
+                    if (!rejectReason) {
+                        $("textarea[name='other_reason']").addClass("is-invalid");
+                        $(".reason-textarea-error").text("Please enter the other reason.");
+                        valid = false;
+                    }
+
+                } else {
+                    valid = false;
+                }
+
+                if (!valid) return;
+
+                // Same workflow variables as Forward
+                let applicationId = @json($applicant->application_id);
+                let processedBy = @json(Auth::user()->name);
+                let roleId = @json(Auth::user()->roles_id);
+                let forwardedTo = @json($nextForwardUser->roles_id ?? null);
+
+                let formData = {
+                    application_id: applicationId,
+                    processed_by: processedBy,
+                    forwarded_to: forwardedTo,
+                    role_id: roleId,
+
+                    action_by: $("#action_by").val(),
+                    login_id: $("#login_id").val(),
+
+                    appl_status: "R",
+                    application_status: "R",
+                    reject_reason: rejectReason,
+
+                    _token: $('meta[name="csrf-token"]').attr("content")
+                };
+
+                Swal.fire({
+                    title: "Confirm Rejection",
+                    text: "Are you sure you want to reject this application?",
+                    icon: "warning",
+                    showCancelButton: true,
+                    confirmButtonText: "Yes, Reject",
+                    cancelButtonText: "Cancel",
+                    confirmButtonColor: "#dc3545",
+                    allowOutsideClick: false
+                }).then((result) => {
+
+                    if (!result.isConfirmed) return;
+
+                    $.ajax({
+                        url: rejectAppUrl,
+                        type: "POST",
+                        headers: {
+                            "X-CSRF-TOKEN": $('meta[name="csrf-token"]').attr("content")
+                        },
+                        data: formData,
+
+                        success: function (response) {
+
+                            if (response.status === "success") {
+
+                                  if (response.smsMessage) {
+                                            showOtpToast(response.smsMessage);
+                                        }
+
+                                $("#rejectionModal").modal("hide");
+
+                                Swal.fire({
+                                    icon: "success",
+                                    title: "Rejected successfully",
+                                    text: response.message,
+                                    showConfirmButton: false,
+                                    timer: 2000
+                                }).then(() => {
+                                    window.location.href = APP_URL + "/admin/dashboard";
+                                });
+
+                            } else {
+
+                                Swal.fire({
+                                    icon: "error",
+                                    title: "Error",
+                                    text: response.message || "Something went wrong."
+                                });
+
+                            }
+                        },
+
+                    error: function(xhr) {
+
+                            console.log("STATUS:", xhr.status);
+                            console.log("RESPONSE:", xhr.responseText);
+                            console.log("ERROR:", xhr.responseJSON);
+
+                            let errorMessage = xhr.responseJSON?.message ||
+                                xhr.responseText ||
+                                "Unknown server error";
+
+                            Swal.fire({
+                                icon: "error",
+                                title: "Rejection Failed",
+                                html: `<div style="text-align:left;word-break:break-word;">
+                                        <b>Error:</b> ${$("<div>").text(errorMessage).html()}
+                                    </div>`,
+                                width: 600
+                            });
+                        }
+                    });
+                });
+            });
+            // -----------------------------------
 
 
         approveButton.click(function() {
@@ -3143,6 +3449,10 @@
                             success: function(response) {
 
                                 if (response.status === "success") {
+
+                                      if (response.smsMessage) {
+                                            showOtpToast(response.smsMessage);
+                                        }
 
                                     let digitisationHTML = "";
 
@@ -4057,6 +4367,11 @@ confirmForwardPres.click(function() {
 
                         if (response.status === "success") {
 
+                            // Display SMS message in toast
+                            if (response.sms_message) {
+                                showOtpToast(response.sms_message);
+                            }
+
                             Swal.fire({
                                 icon: "success",
                                 title: "Success",
@@ -4064,8 +4379,7 @@ confirmForwardPres.click(function() {
                                 confirmButtonText: "OK",
                                 allowOutsideClick: false
                             }).then(() => {
-                                window.location.href =
-                                    "{{ url('admin/dashboard') }}";
+                                window.location.href = "{{ url('admin/dashboard') }}";
                             });
 
                         } else {
@@ -4073,8 +4387,7 @@ confirmForwardPres.click(function() {
                             Swal.fire({
                                 icon: "error",
                                 title: "Error",
-                                text: response.message ||
-                                    "Unable to return the application."
+                                text: response.message || "Unable to return the application."
                             });
                         }
                     },
@@ -4102,7 +4415,33 @@ confirmForwardPres.click(function() {
             });
         });
 
+        function showOtpToast(message) {
 
+            const toast = document.createElement("div");
+
+            toast.textContent = message;
+
+            toast.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                z-index: 999999;
+                background: #198754;
+                color: white;
+                padding: 16px 25px;
+                border-radius: 8px;
+                box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+                max-width: 350px;
+                font-size: 14px;
+                line-height: 1.6;
+            `;
+
+            document.body.appendChild(toast);
+
+            setTimeout(function() {
+                toast.remove();
+            }, 30000);
+        }
         // -----------------------------------------------
         forwardbtn.click(function() {
 
