@@ -65,6 +65,7 @@
     );
 
     $firstApp = $allApplications->first() ?? $newApplications->first() ?? $renewalApplications->first();
+
 @endphp
 
 <style>
@@ -324,20 +325,26 @@
             <div class="row">
                 <div class="col-xl-12 col-lg-12 col-sm-12 layout-top-spacing">
                     @php
-                        // Display-only: Form S shows "Form C: Supervisor Competency certificate (C)"; other forms unchanged.
-                        $listFormShort = \App\Support\FormDisplayName::adminTitle($firstApp->form_name ?? null, $firstApp->form_name ?? 'N/A');
-                        $listFormFull = \App\Support\FormDisplayName::adminTitle(
-                            $firstApp->form_name ?? null,
-                            ($firstApp->form_name ?? 'N/A') . ' (' . ($firstApp->license_name ?? 'N/A') . ')'
-                        );
+                
+                        // $firstApp is null when the list is empty (e.g. no renewal applications).
+                        $hasListApp = !empty($firstApp);
+                        $listFormShort = $hasListApp
+                            ? ($firstApp->licence_name ?? '') . ' (Form ' . ($firstApp->form_name ?? '') . ')'
+                            : '';
+                        $listFormFull = $listFormShort;
+
+
                         // Form P digitisation lists read "... For D" (ELB: Certificate D); stored codes unchanged.
                         $listIsFormP = \App\Support\FormDisplayName::isFormP($firstApp->form_name ?? null);
                         if ($listIsFormP && $isDigitizationOnly) {
                             $listFormFull = \App\Support\FormDisplayName::FORM_P_CERTIFICATE_LETTER;
                         }
+
                     @endphp
                     <div class="app-view-title">
-                        @if($isCompletedList)
+                        @if(!$hasListApp)
+                            No Applications
+                        @elseif($isCompletedList)
                             @if($isRenewalOnly)
                                 Completed Renewal Applications For {{ $listFormShort }}
                             @elseif($isNewOnly)

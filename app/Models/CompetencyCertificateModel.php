@@ -27,4 +27,24 @@ abstract class CompetencyCertificateModel extends Model
         'qc',
         'qsc',
     ];
+
+    /**
+     * Date of issue of the latest earlier certificate carrying this certificate number
+     * (any other application_id), or null when there is none.
+     */
+    public static function previousDateOfIssue(string $certificateNo, string $applicationId): ?string
+    {
+        $certificateNo = trim($certificateNo);
+        if ($certificateNo === '') {
+            return null;
+        }
+
+        $date = static::query()
+            ->where('certificate_no', $certificateNo)
+            ->where('application_id', '!=', $applicationId)
+            ->orderByDesc('valid_to')
+            ->value('dateof_issue');
+
+        return $date ? (string) $date : null;
+    }
 }

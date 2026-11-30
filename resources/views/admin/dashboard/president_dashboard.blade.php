@@ -187,7 +187,7 @@
                                                     </div>
                                                     <div class="flex-grow-1">
                                                         <div class="fw-semibold">{{ $summary['licence_name'] ?? 'Unknown Licence' }}</div>
-                                                        <small class="text-muted d-block mb-1">{{ \App\Support\FormDisplayName::adminTitle($summary['form_name'] ?? null, $summary['form_name'] ?? '-') }}</small>
+                                                        <small class="text-muted d-block mb-1">{{ $summary['form_name']}}</small>
                                                         <div class="d-flex flex-wrap align-items-center gap-3 mt-1">
                                                             <a href="{{ $newHref }}"
                                                                class="badge outline-badge-info fw-semibold text-decoration-none">

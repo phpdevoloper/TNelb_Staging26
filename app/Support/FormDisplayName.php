@@ -21,18 +21,14 @@ class FormDisplayName
     /**
      * Admin-facing title for an application.
      *
-     * Form S (certificate code C) and Form P (Certificate D) get the ELB wording; every other
-     * form returns $default unchanged.
+     * Form P (Certificate D) gets the ELB wording. Form S is no longer renamed (point 24 reverted),
+     * so every other form returns $default unchanged.
      *
      * @param  string|null  $formName  Stored form code, e.g. 'S', 'W', 'WH', 'P', 'A'.
      * @param  string|null  $default  Title the view showed before (returned as-is for other forms).
      */
     public static function adminTitle(?string $formName, ?string $default = null): string
     {
-        if (self::isFormS($formName)) {
-            return self::FORM_S_ADMIN_TITLE;
-        }
-
         if (self::isFormP($formName)) {
             return self::FORM_P_ADMIN_TITLE;
         }

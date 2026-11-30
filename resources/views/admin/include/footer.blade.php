@@ -53,6 +53,22 @@
 
 <script src="{{ asset('assets/admin/select2/dist/js/select2.min.js') }}"></script>
 <script src="{{ asset('assets/admin/src/plugins/src/sweetalerts2/sweetalerts2.min.js') }}"></script>
+<script>
+    // Dashboard count badges (e.g. "RENEWAL 0") that link to the applications list:
+    // when the count is 0, show "No Applications" here instead of opening an empty page.
+    document.addEventListener('click', function (e) {
+        var link = e.target.closest ? e.target.closest('a[href*="view_applications"]') : null;
+        if (!link) return;
+        var m = (link.textContent || '').replace(/\s+/g, ' ').trim().match(/(\d+)$/);
+        if (!m || parseInt(m[1], 10) !== 0) return;
+        e.preventDefault();
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({ icon: 'info', title: 'No Applications available.', confirmButtonText: 'OK' });
+        } else {
+            alert('No Applications available.');
+        }
+    });
+</script>
 <script src="{{ asset('assets/admin/src/plugins/src/flatpickr/flatpickr.js') }}"></script>
 {{-- <script src="{{ asset('assets/admin/src/plugins/src/flatpickr/custom-flatpickr.js') }}"></script> --}}
 

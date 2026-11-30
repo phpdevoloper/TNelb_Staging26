@@ -105,7 +105,6 @@ class SupervisorController extends Controller
 
         $staff = Auth::user();
 
-        // dd($staff->roles_id);exit;
         if (!$staff) {
             return abort(403, 'Unauthorized');
         }
@@ -3709,6 +3708,7 @@ class SupervisorController extends Controller
         mixed $validTo
     ): void {
 
+    
         $this->competencyCertificateService()->issueOrUpdate(
             (string) ($application->form_name ?? ''),
             [
@@ -3771,6 +3771,43 @@ class SupervisorController extends Controller
             ->value('valid_to');
     }
 
+    /**
+     * Date of issue of the certificate being renewed (Y-m-d).
+     * Parent application first, then the latest earlier certificate with the same number (via the
+     * per-form model); when neither exists, the day after the previous expiry is used.
+     */
+    private function getPreviousDateOfIssue(object $application, string $applicationId): string
+    {
+        $certService = $this->competencyCertificateService();
+        $formName = $application->form_name ?? null;
+        $previous = null;
+
+        $parentId = trim((string) ($application->old_application ?? ''));
+        if ($parentId !== '') {
+            $previous = $certService->asLicenseDetails($parentId, $formName)->issued_at ?? null;
+        }
+
+        if (! $previous) {
+            $modelClass = $certService->modelClassForForm($formName);
+            if ($modelClass) {
+                $previous = $modelClass::previousDateOfIssue(
+                    (string) ($application->license_number ?? ''),
+                    $applicationId
+                );
+            }
+        }
+
+        if ($previous) {
+            return Carbon::parse($previous)->format('Y-m-d');
+        }
+
+        $expiry = $this->resolvePreviousCertExpiryForRenewal($application, $applicationId);
+
+        return ($expiry ? Carbon::parse($expiry) : Carbon::parse(db_now()))
+            ->addDay()
+            ->format('Y-m-d');
+    }
+
     public function approveApplication(Request $request)
     {
         // Server-side role check: only Secretary / President logins approve (S/W/WH competency approval).
@@ -3813,7 +3850,7 @@ class SupervisorController extends Controller
                 ], 422);
             }
         }
-
+        
         $login_id = $application->login_id;
 
 
@@ -4061,6 +4098,7 @@ class SupervisorController extends Controller
         // Renewal flow — one cc_*_cert row per application_id
         if ($applType === 'R') {
             $licenseDetails = $certService->asLicenseDetails($applicationId, $formName);
+            $issuedAt = $this->getPreviousDateOfIssue($application, $applicationId);
             $previousCertExpiry = $this->resolvePreviousCertExpiryForRenewal($application, $applicationId);
             $previousExpiryCarbon = $previousCertExpiry
                 ? Carbon::parse($previousCertExpiry)
@@ -4068,9 +4106,10 @@ class SupervisorController extends Controller
             $now = Carbon::parse(db_now());
 
             if (!$licenseDetails || $now->greaterThan(Carbon::parse($licenseDetails->expires_at))) {
-                $issuedAt = $previousExpiryCarbon->copy()->addDay()->format('Y-m-d');
                 $effectiveApplType = $applType;
-
+                // valid_from = day after the previous expiry (copy(): Carbon::addDay() mutates).
+                $validFromCarbon = $previousExpiryCarbon->copy()->addDay();
+                $validFrom = $validFromCarbon->format('Y-m-d');
                 if ($now->greaterThan($previousExpiryCarbon)) {
                     $effectiveApplType = 'N';
                 }
@@ -4078,7 +4117,7 @@ class SupervisorController extends Controller
                 $licensePeriod = $this->resolveLicenseValidity($licenceId, $effectiveApplType);
                 $monthsToAdd = (int) ($licensePeriod->validity ?? 0);
 
-                $expiresAt = $previousExpiryCarbon->copy()
+                $expiresAt = $validFromCarbon->copy()
                     ->addMonths($monthsToAdd)
                     ->subDay()
                     ->format('Y-m-d');
@@ -4089,12 +4128,10 @@ class SupervisorController extends Controller
                     $application,
                     $applicationId,
                     $licenseNumber,
-                    $now,
-                    $issuedAt,
+                    $issuedAt,   // dateof_issue = previous date of issue
+                    $validFrom,  // valid_from   = day after previous expiry
                     $expiresAt
                 );
-
-
 
                 return [$licenseNumber, $issuedAt, $expiresAt];
             }
