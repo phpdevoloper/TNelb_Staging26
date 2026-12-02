@@ -7,6 +7,7 @@ use App\Models\CC_Experience;
 use App\Models\CC_Proof_doc;
 use App\Models\Competency\CC_CompetencyMeta;
 use App\Services\Competency\CompetencyMetaService;
+use App\Services\Competency\OldRowChecker;
 
 /**
  * Copy parent cc_edu / cc_exp / cc_proof_doc onto a renewal or alteration
@@ -41,11 +42,14 @@ class FormSChildDocumentSnapshotService
      * Insert parent education rows onto the child. Caller may delete child rows first.
      *
      * @param  array<int, true>  $skipParentEduIds
+     * @param  bool  $keepParentCreatedDate  Renewal snapshot only: the copy keeps the parent row's created_at
+     *                                       (see OldRowChecker), so it is recognised as an old row later.
      */
     public function copyParentEducationToChild(
         CC_CompetencyMeta $child,
         string $loginId,
-        array $skipParentEduIds = []
+        array $skipParentEduIds = [],
+        bool $keepParentCreatedDate = false
     ): void {
         if (! $this->isChildSnapshotTarget($child)) {
             return;
@@ -67,7 +71,7 @@ class FormSChildDocumentSnapshotService
                 continue;
             }
 
-            CC_Education::create([
+            $payload = [
                 'login_id' => $loginId !== '' ? $loginId : $parentEdu->login_id,
                 'application_id' => $childId,
                 'educational_level' => $parentEdu->educational_level,
@@ -77,7 +81,18 @@ class FormSChildDocumentSnapshotService
                 'certificate_no' => $parentEdu->certificate_no,
                 'upload_document' => $parentEdu->upload_document,
                 'status' => $parentEdu->status,
-            ]);
+            ];
+            if ($keepParentCreatedDate) {
+                $createdAt = OldRowChecker::keepParentCreatedDate(
+                    $parentEdu->getRawOriginal('created_at'),
+                    $child->getRawOriginal('created_at')
+                );
+                if ($createdAt !== null) {
+                    $payload['created_at'] = $createdAt;
+                }
+            }
+
+            CC_Education::create($payload);
         }
     }
 

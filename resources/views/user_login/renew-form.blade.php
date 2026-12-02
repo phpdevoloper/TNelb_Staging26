@@ -1597,7 +1597,7 @@
                                                data-type="license" data-cert-digits="5" data-error="#licenseError" data-msg="#license_messagdfde"
                                                placeholder="Certificate Number" {{ $hasPrevScc ? 'readonly' : '' }}
                                                value="{{ $prevSccNo }}" maxlength="5">
-                                        <input type="hidden" id="l_verify" name="l_verify" value="{{ $application_details->license_verify ?? ($hasPrevScc ? 1 : 0) }}">
+                                    
                                         <span id="licenseError" class="text-danger"></span>
                                         <span id="verify_result"></span>
                                         <span id="license_messagdfde" class="mt-1"></span>

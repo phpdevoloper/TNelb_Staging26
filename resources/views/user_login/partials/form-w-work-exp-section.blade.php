@@ -20,6 +20,8 @@
     $hideUploadWhenDocExists = !empty($hideUploadWhenDocExists);
     $isAlterationMode = !empty($isAlterationMode);
     $lockExistingRows = !empty($lockExistingRows) || $isAlterationMode;
+    // Opt-in (default off): lock only rows flagged ->is_old_row (copied from the previous certificate).
+    $lockOldRowsOnly = !empty($lockOldRowsOnly);
     $contractorDetails = $contractorDetails ?? null;
 @endphp
 <div class="work-exp-wrap" data-work-part="{{ $workPart }}">
@@ -95,6 +97,18 @@
         data-max-rows="{{ $workMaxRows }}">
         @if ($exp_details->isNotEmpty())
             @foreach ($exp_details as $index => $expRow)
+                @php
+                    $rowIsOld = $lockOldRowsOnly && !empty(data_get($expRow, 'is_old_row'));
+                    // An old row that has a blank required value cannot be fixed if locked, so it stays fully editable.
+                    if ($rowIsOld) {
+                        $blankOrg = trim((string) (data_get($expRow, 'org_name') ?: data_get($expRow, 'company_name') ?: data_get($expRow, 'emp_cate'))) === '';
+                        $rowIsOld = ! ($blankOrg
+                            || trim((string) data_get($expRow, 'org_address')) === ''
+                            || trim((string) data_get($expRow, 'designation')) === ''
+                            || trim((string) data_get($expRow, 'from_date')) === '');
+                    }
+                    $rowLocked = $lockExistingRows || $rowIsOld;
+                @endphp
                 @include('user_login.partials.form-w-work-exp-row', [
                     'expRow' => $expRow,
                     'rowIndex' => $index,
@@ -109,8 +123,9 @@
                     'useBootstrapGrid' => $useBootstrapGrid,
                     'hideUploadWhenDocExists' => $hideUploadWhenDocExists,
                     'isAlterationMode' => $isAlterationMode,
-                    'lockExistingRows' => $lockExistingRows,
-                    'alterationExistingRow' => $lockExistingRows && $expRow,
+                    'lockExistingRows' => $rowLocked,
+                    'alterationExistingRow' => $rowLocked && $expRow,
+                    'disableMirrors' => $rowIsOld,
                     'contractorDetails' => $contractorDetails,
                 ])
             @endforeach

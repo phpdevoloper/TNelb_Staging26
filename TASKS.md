@@ -18,8 +18,21 @@ Read this before starting work. Update it when you start or finish an item.
 - [ ] Blade preview page (blade-ui)
 - [ ] Format with Pint/Prettier (formatter)
 - [ ] Unit tests (tester)
+- [ ] Fix: education lock bypass via blank/fake edu_id; duplicate old rows by repeating an id; blank parent fields locked but server-required; wrong saved row picked (no orderBy) (laravel-backend)
 - [ ] Review (reviewer)
 -->
+
+### Renewal returned application: lock old (carried-over) education/experience rows, keep new rows editable
+Full-stack. Pages: edit_returned_application (S/W/WH). Reference: renew-form (fs-renew-existing-edu, lockExistingRows), FormController persistChildEducationSnapshot/persistChildExperienceSnapshot/overlayLockedTillDateExperienceFromParent, existing `renewal_draft_lock` carried-over logic. No migrations (cc_exp/cc_edu already have created_at).
+Plan approved by user: scope S, W, WH and P. Renewal start = meta `created_at` (first draft save); `submitted_date` is NOT the boundary (rows added during the draft come before it). Fallback parent-match for already-submitted renewals accepted.
+Contract: editReturnedApplication sets `->is_carried` (bool) on every edu_details/exp_details row, only when appl_type is R (false otherwise).
+- [x] Snapshots keep the parent row's created_at when copying carried-over rows; add created_at to CC_Experience fillable (laravel-backend)
+- [x] editReturnedApplication (appl_type R only): flag each edu/exp row `is_carried` = created_at before renewal meta created_at, fallback parent-match for already-submitted renewals; submit path re-applies parent values to carried rows (laravel-backend)
+- [x] edit_returned_application: view-only styling for carried rows, lockExistingRows for work partials, new rows editable (blade-ui)
+- [x] Format check (formatter)
+- [x] Unit tests for the old-row rule: 38 tests pass; manual browser checklist given (tester)
+- [ ] Fix: education lock bypass via blank/fake edu_id; duplicate old rows by repeating an id; blank parent fields locked but server-required; wrong saved row picked (no orderBy) (laravel-backend)
+- [ ] Review (reviewer)
 
 ### Form P digitization: file upload errors inline instead of window.alert
 UI-only. File: resources/views/user_login/digitization/apply-form-p_d.blade.php (showFilePreviewP ~line 733). Reference: apply-form-p.blade.php showFileErrorP/clearFileErrorP.
@@ -31,6 +44,7 @@ UI-only. File: resources/views/user_login/digitization/apply-form-p_d.blade.php 
 UI-only. File: resources/views/user_login/partials/form-p-preview-modal.blade.php (#prvFpSubtitle ~line 667 -> just under the header). JS in form-p-preview-modal-script.blade.php finds it by id, keep id.
 - [x] Move the note block under "Application Preview" header and adjust CSS spacing for the new position (blade-ui)
 - [ ] Browser checklist: apply, digitization, renewal, alteration previews; print view (tester)
+- [ ] Fix: education lock bypass via blank/fake edu_id; duplicate old rows by repeating an id; blank parent fields locked but server-required; wrong saved row picked (no orderBy) (laravel-backend)
 - [ ] Review (reviewer)
 
 ### Form P application PDF (/generate-pdf-p): digitisation-only data, modelled on Form S PDF
@@ -40,12 +54,14 @@ Backend-only. PDFController::generateFormPPDF (+ generateFormPPDFTA). New/Renewa
 - [-] Tamil PDF generateFormPPDFTA: out of scope per user ("leave it"); Backlog
 - [ ] php -l / Pint --test (formatter)
 - [ ] Unit test for the digitisation-row selection helper + manual PDF checklist (tester)
+- [ ] Fix: education lock bypass via blank/fake edu_id; duplicate old rows by repeating an id; blank parent fields locked but server-required; wrong saved row picked (no orderBy) (laravel-backend)
 - [ ] Review (reviewer)
 
 ### Form P digitisation success popup: "Type of Application" is blank
 UI-only. Popup field #ps_applicationType_competency (header.blade.php ~2310) is only filled by competency_form_ws.js; the footer.blade.php showPaymentSuccessPopup (~2495) used on Form P pages never sets it.
 - [x] Set #ps_applicationType_competency from form_type in footer.blade.php showPaymentSuccessPopup, guarded for missing form_type (blade-ui)
 - [ ] Browser checklist: Form P digitisation shows "Digitisation"; Form S/W/WH popups unchanged; paid flow does not show "undefined" (tester)
+- [ ] Fix: education lock bypass via blank/fake edu_id; duplicate old rows by repeating an id; blank parent fields locked but server-required; wrong saved row picked (no orderBy) (laravel-backend)
 - [ ] Review (reviewer)
 
 ### Admin Form P detail: show digitisation (old certificate) details
@@ -55,6 +71,7 @@ Contract between agents: controller passes `$cc_digitization` (object|null; non-
 - [x] User follow-up: show the Details of Competency Certificate block directly under the header bar (Applicant Id | Name | D.O.B | Applied For), above the "Edit / View Applicant's Details" card, in both views (blade-ui)
 - [x] User follow-up 2: drop the bordered table; show the certificate details as plain label/value rows in the page's default style (like Applicant Id / Applicant Name rows), card stays under the header (blade-ui)
 - [ ] Format check, tests/manual checklist (formatter, tester)
+- [ ] Fix: education lock bypass via blank/fake edu_id; duplicate old rows by repeating an id; blank parent fields locked but server-required; wrong saved row picked (no orderBy) (laravel-backend)
 - [ ] Review (reviewer)
 
 ### Form P renewal + alteration: structured applicant address
@@ -65,22 +82,26 @@ Full-stack, small. No migration (address part columns already exist on cc_form_p
 - [x] alteration/form_p.blade.php: locked partial in alteration mode (~1432) and editable partial in edit mode (~1527), load applicant_address.js, keep the Edit-badge toggle working (blade-ui)
 - [ ] Format check: php -l, node --check, Blade compile (formatter)
 - [ ] Unit test for Form P address-parts payload in alteration/renewal + manual browser checklist (tester)
+- [ ] Fix: education lock bypass via blank/fake edu_id; duplicate old rows by repeating an id; blank parent fields locked but server-required; wrong saved row picked (no orderBy) (laravel-backend)
 - [ ] Review (reviewer)
 
 ### Form P alteration page: P&G New.docx points 12 and 9 (text only)
 UI-only. File: resources/views/user_login/alteration/form_p.blade.php (work section ~line 1892). Mirror the wording already used on apply-form-p.blade.php.
 - [x] Point 12: section title "Power Station to which the application is attached at present" + Tamil "விண்ணப்பதாரர் தற்போது பணிபுரியும் மின் உற்பத்தி நிலையத்தின் பெயர் & பணிக்காலம்" (blade-ui)
 - [x] Point 9: add the "valid experience certificate issued by the Head of the Power Generating Station (not below the rank of Chief Engineer)" requirement note to the experience upload (blade-ui)
+- [ ] Fix: education lock bypass via blank/fake edu_id; duplicate old rows by repeating an id; blank parent fields locked but server-required; wrong saved row picked (no orderBy) (laravel-backend)
 - [ ] Review (reviewer)
 
 ### Form P alteration declaration: P&G New.docx point 13
 UI-only. User reversed the earlier "keep as is": the Form P alteration declaration must match the other Form P pages (single sentence, English + Tamil; second "I request that the selected alteration(s)..." line removed). File: resources/views/user_login/alteration/form_p.blade.php (~line 2738).
 - [x] Replace the P alteration declaration branch with the same text as apply-form-p.blade.php (blade-ui)
+- [ ] Fix: education lock bypass via blank/fake edu_id; duplicate old rows by repeating an id; blank parent fields locked but server-required; wrong saved row picked (no orderBy) (laravel-backend)
 - [ ] Review (reviewer)
 
 ### Form P point 12 wording on all pages: "application is attached at present"
 UI-only text. User chose the document wording ("application") for every Form P page (alteration already done). Files: apply-form-p, digitization/apply-form-p_d, edit_application_p, renew-form-p, partials/form-p-preview-modal, admin/dashboard/formp/applicants_detail, admin/completedappls/competency/completed_appl_view.
 - [x] Replace "Power Station to which the applicant is attached at present" with "...the application is attached at present" in those views (blade-ui)
+- [ ] Fix: education lock bypass via blank/fake edu_id; duplicate old rows by repeating an id; blank parent fields locked but server-required; wrong saved row picked (no orderBy) (laravel-backend)
 - [ ] Review (reviewer)
 
 ### Form S digitisation: show Instructions & Declaration popup after the certificate popup
@@ -99,6 +120,7 @@ UI-only. Dropdowns currently stop at 1980 (S/W/WH/renew/alteration/edit) or 1953
 - [~] Change lower bound to 1900 in all live education-year dropdowns: partials/form-s-education-row, document-version/partials/education-row, document-version/sample/index, without-tmp education-row, apply-form-p/w/wh, digitization/apply-form-p_d/w_d/wh_d, edit_application(_p), edit_returned_application, renew-form(-p), alteration/form_p/w/wh (blade-ui)
 - [ ] node --check / Blade compile on changed files (formatter)
 - [ ] Manual browser checklist: dropdown lists current year down to 1900 on each form; add-row rows too; saved old values preselect (tester)
+- [ ] Fix: education lock bypass via blank/fake edu_id; duplicate old rows by repeating an id; blank parent fields locked but server-required; wrong saved row picked (no orderBy) (laravel-backend)
 - [ ] Review (reviewer)
 
 ### Form S Q8 (Supervisor) and Q9 (Wireman) certificate dates: basic date validation
@@ -107,6 +129,7 @@ Fields: Date of First Issue, From date, To date (sections #previously_details an
 - [~] Server-side rules for the same fields on the Form S save paths (laravel-backend)
 - [ ] node --check / Blade compile / php -l (formatter)
 - [ ] Unit test for the server rules + manual browser checklist (tester)
+- [ ] Fix: education lock bypass via blank/fake edu_id; duplicate old rows by repeating an id; blank parent fields locked but server-required; wrong saved row picked (no orderBy) (laravel-backend)
 - [ ] Review (reviewer)
 
 ## Backlog

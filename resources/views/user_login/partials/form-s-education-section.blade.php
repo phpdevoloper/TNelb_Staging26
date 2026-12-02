@@ -41,7 +41,8 @@
     $eduLockSaved = (bool) ($eduLockSaved ?? $eduIsRenewal);      // saved rows read-only, no remove
     $eduDocRemovable = (bool) ($eduDocRemovable ?? false);        // "Remove" button next to a saved document
     $eduShowAdd = (bool) ($eduShowAdd ?? true);                   // hide header "+" (returned application, locked section)
-    $eduRowsLocked = (bool) ($eduRowsLocked ?? false);            // whole section read-only: no row/document remove buttons
+    $eduLockOldOnly = (bool) ($eduLockOldOnly ?? false);  // lock only saved rows flagged ->is_old_row (renewal returned page)
+    $eduRowsLocked = (bool) ($eduRowsLocked ?? false);           // whole section read-only: no row/document remove buttons
     $eduSectionClass = (string) ($eduSectionClass ?? '');         // extra class on the section wrapper
     $eduReturnSection = $eduReturnSection ?? null;                // data-return-section value
 
@@ -75,6 +76,9 @@
         </div>
     </div>
     <div class="fs-section-body">
+        @if (! empty($eduNote))
+            <div class="alert alert-info py-2 px-3 mb-2" role="status" style="font-size:.9rem;"><i class="fa fa-info-circle"></i> {{ $eduNote }}</div>
+        @endif
         <div class="{{ $eduTracksIds ? 'table-responsive' : 'fs-table-wrap' }}">
             <table class="table table-bordered {{ $eduIsRenewal ? 'table-striped' : '' }}" id="education-table">
                 <thead>

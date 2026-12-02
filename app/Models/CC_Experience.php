@@ -65,6 +65,9 @@ class CC_Experience extends Model
         'board_meeting_date',
         'work_to_till_date',
         'member_name',
+        // Renewal snapshot writes the parent row's created_at onto copied (old) rows.
+        'created_at',
+        'updated_at',
     ];
 
     protected $casts = [

@@ -2786,6 +2786,8 @@
                 if (isReturnedApplication) {
                     allWorkFields().each(function () {
                         var $row = $(this);
+                        /* Old (locked) rows keep relieving locked unless Till date was switched off. */
+                        if ($row.hasClass('fs-alt-existing-work') && !$row.hasClass('fs-till-relieve-open')) return;
                         if (!$row.find('.work-date-till').is(':checked')) {
                             unlockRelievingUpload($row);
                         }
@@ -2933,6 +2935,7 @@
                 var $wrap = $(this);
                 var $tr = $workRow($wrap);
                 if ($tr.find('.work-date-till').is(':checked')) return;
+                if ($tr.hasClass('fs-alt-existing-work') && !$tr.hasClass('fs-till-relieve-open')) return;
                 unlockRelievingUpload($tr);
                 var $inp = $tr.find('.work-relieve-input').first();
                 if (!$inp.length) return;

@@ -596,6 +596,7 @@ public function verifyOtp(Request $request)
         $formName = (string) ($application->form_name ?? 'S');
 
         $application_details = (object) $application->toArray();
+        
         $application_details->license_name = $application_details->license_name
             ?? $application_details->certificate_name
             ?? null;
@@ -735,22 +736,6 @@ public function verifyOtp(Request $request)
                 if (trim((string) ($license_details->certificate_no ?? '')) === '') {
                     $license_details->certificate_no = $issuedForRenew;
                 }
-            }
-            // Prefill Q8 (SCC being renewed) when meta has no previous_scc_no yet.
-            if (trim((string) ($application_details->previously_number ?? '')) === '') {
-                $application_details->previously_number = $issuedForRenew;
-                $application_details->previous_scc_no = $issuedForRenew;
-                $application_details->license_verify = 1;
-            }
-            if (empty($application_details->previously_issue_date) && ! empty($license_details->valid_from ?? $license_details->valid_from ?? null)) {
-                $application_details->previously_issue_date = $license_details->valid_from ?? $license_details->valid_from;
-            }
-            if (empty($application_details->previously_valid_from) && ! empty($license_details->valid_from)) {
-                $application_details->previously_valid_from = $license_details->valid_from;
-            }
-            if (empty($application_details->previously_valid_to) && ! empty($license_details->valid_to ?? $license_details->valid_to ?? null)) {
-                $application_details->previously_valid_to = $license_details->valid_to ?? $license_details->valid_to;
-                $application_details->previously_date = $application_details->previously_valid_to;
             }
         }
 

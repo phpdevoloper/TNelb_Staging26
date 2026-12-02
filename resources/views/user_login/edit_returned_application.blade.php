@@ -923,22 +923,22 @@
     }
     /* Returned + Till date off: relieving upload must stay visible and clickable. */
     #competency_form_ws.fs-returned-form .fs-section[data-return-section="experience"]:not(.fs-return-section-locked)
-        .work-fields:not(:has(.work-date-till:checked)) [data-field="relieve"] {
+        .work-fields:not(.fs-alt-existing-work):not(:has(.work-date-till:checked)) [data-field="relieve"] {
         pointer-events: auto !important;
     }
     #competency_form_ws.fs-returned-form .fs-section[data-return-section="experience"]:not(.fs-return-section-locked)
-        .work-fields:not(:has(.work-date-till:checked)) [data-field="relieve"].d-none {
+        .work-fields:not(.fs-alt-existing-work):not(:has(.work-date-till:checked)) [data-field="relieve"].d-none {
         display: block !important;
     }
     #competency_form_ws.fs-returned-form .fs-section[data-return-section="experience"]:not(.fs-return-section-locked)
-        .work-fields:not(:has(.work-date-till:checked)) [data-field="relieve"] .form-s-file-upload-wrap {
+        .work-fields:not(.fs-alt-existing-work):not(:has(.work-date-till:checked)) [data-field="relieve"] .form-s-file-upload-wrap {
         display: flex !important;
         pointer-events: auto !important;
         visibility: visible !important;
         opacity: 1 !important;
     }
     #competency_form_ws.fs-returned-form .fs-section[data-return-section="experience"]:not(.fs-return-section-locked)
-        .work-fields:not(:has(.work-date-till:checked)) [data-field="relieve"] input[type="file"] {
+        .work-fields:not(.fs-alt-existing-work):not(:has(.work-date-till:checked)) [data-field="relieve"] input[type="file"] {
         display: block !important;
         pointer-events: auto !important;
         visibility: visible !important;
@@ -956,6 +956,44 @@
     }
     .fs-return-section-locked a[href] {
         pointer-events: auto;
+    }
+    /* Renewal returned page: rows copied from the previous certificate are view-only (same look as renew-form);
+       rows added during this renewal stay editable. Add stays enabled. */
+    #education-table .fs-renew-existing-edu input:not([type="hidden"]):not(.edu-blank-field),
+    #education-table .fs-renew-existing-edu select:not(.edu-blank-field) {
+        pointer-events: none !important;
+        background-color: #f4f6fb !important;
+        color: #6b7a99 !important;
+        box-shadow: none !important;
+    }
+    #education-table .fs-renew-existing-edu select:not(.edu-blank-field) {
+        appearance: none;
+        -webkit-appearance: none;
+    }
+    #education-table .fs-renew-existing-edu .remove-education,
+    #education-table .fs-renew-existing-edu .remove-doc_edu_confirm,
+    #education-table .fs-renew-existing-edu .edu-doc-input,
+    #education-table .fs-renew-existing-edu input[type="file"]:not(.edu-blank-field) {
+        display: none !important;
+    }
+    #education-table thead .add-more-education {
+        pointer-events: auto !important;
+        cursor: pointer !important;
+        opacity: 1 !important;
+    }
+    /* Work: the shared 7ab styles skip .fs-returned-form for this lock, so repeat it here (till-date partial-edit
+       rules in that partial have higher specificity and still re-enable Till / To date / Relieving). */
+    #competency_form_ws.fs-returned-form:not(.fs-alt-form) .fs-alt-existing-work input,
+    #competency_form_ws.fs-returned-form:not(.fs-alt-form) .fs-alt-existing-work select,
+    #competency_form_ws.fs-returned-form:not(.fs-alt-form) .fs-alt-existing-work textarea,
+    #competency_form_ws.fs-returned-form:not(.fs-alt-form) .fs-alt-existing-work button,
+    #competency_form_ws.fs-returned-form:not(.fs-alt-form) .fs-alt-existing-work .form-s-file-upload-wrap {
+        pointer-events: none !important;
+    }
+    #competency_form_ws.fs-returned-form .fs-alt-existing-work .work-row-remove,
+    #competency_form_ws.fs-returned-form .fs-alt-existing-work .remove-work-doc-confirm,
+    #competency_form_ws.fs-returned-form .fs-alt-existing-work .remove-work-relieve-confirm {
+        display: none !important;
     }
     .fs-docs-table #pancard {
         border: 1px solid #c5d0e6;
@@ -1035,6 +1073,12 @@
 
         return $retCanEdit($section) ? 'edit' : 'view';
     };
+
+    // Renewal (appl_type R): rows copied from the previous certificate (->is_old_row; set by the controller) are view-only.
+    // Missing/false => old behaviour. Computed here because the education loop below reuses the name $edu_details.
+    $returnedIsRenewal = strtoupper((string) ($application_details->appl_type ?? '')) === 'R';
+    $returnedHasOldEdu = $returnedIsRenewal && collect($edu_details ?? [])->contains(fn ($r) => ! empty(data_get($r, 'is_old_row')));
+    $returnedHasOldExp = $returnedIsRenewal && collect($exp_details ?? [])->contains(fn ($r) => ! empty(data_get($r, 'is_old_row')));
 
     $editFormName = $application_details->form_name ?? '';
     $editLicenseName = $application_details->license_name ?? '';
@@ -1392,6 +1436,8 @@
                             'eduDocRemovable' => true,
                             'eduShowAdd' => ! (($returnedIsPartial ?? false) && ! $retCanEdit('education')),
         'eduRowsLocked' => (($returnedIsPartial ?? false) && ! $retCanEdit('education')),
+                            'eduLockOldOnly' => $returnedIsRenewal,
+                            'eduNote' => $returnedHasOldEdu ? 'Rows from your previous certificate are locked. You can add new rows.' : null,
                             'eduSectionClass' => trim($retLockClass('education')),
                             'eduReturnSection' => 'education',
                         ])
@@ -1411,6 +1457,9 @@
                             </div>
                         </div>
                         <div class="fs-section-body">
+                            @if ($returnedHasOldEdu)
+                                <div class="alert alert-info py-2 px-3 mb-2" role="status" style="font-size:.9rem;"><i class="fa fa-info-circle"></i> Rows from your previous certificate are locked. You can add new rows.</div>
+                            @endif
                             <div class="table-responsive">
                                                 <table class="table table-bordered {{ (isset($application_details->form_name) && $application_details->form_name == 'S') ? '' : 'table-striped' }}"
                                                     id="education-table">
@@ -1443,11 +1492,14 @@
                                                     <tbody id="education-container">
                                                         @if ($edu_details->isNotEmpty())
                                                         @foreach ($edu_details as $edu_details)
-                                                        <tr class="education-fields text-center" data-edu-index="{{ $loop->index }}">
+                                                        @php $isOldEdu = $returnedIsRenewal && ! empty($edu_details->is_old_row ?? false) && ! empty($edu_details->id); 
+                                                        $oldBlank = fn ($v) => ($isOldEdu && in_array(trim((string) $v), ["", "0", "00"], true)) ? " edu-blank-field" : "";
+                                                        $oldBlankCert = $isOldEdu && trim((string) ($edu_details->certificate_no ?? $edu_details->percentage ?? "")) === ""; @endphp
+                                                        <tr class="education-fields text-center{{ $isOldEdu ? ' fs-renew-existing-edu' : '' }}" data-edu-index="{{ $loop->index }}"@if($isOldEdu) data-renew-locked="1"@endif>
                                                             <td class="edu-serial text-center">{{ $loop->iteration }}</td>
                                                             <td>
                                                                 @php $formName = $application_details->form_name ?? ''; @endphp
-                                                                <select class="form-control" name="educational_level[]">
+                                                                <select class="form-control{{ $oldBlank($edu_details->educational_level ?? "") }}" name="educational_level[]">
                                                                     <option disabled {{ empty($edu_details->educational_level) ? 'selected' : '' }}>Select Education</option>
                                                                     @if ($formName === 'S')
                                                                         <option value="DEE" {{ $edu_details->educational_level == 'DEE' ? 'selected' : '' }}>Diploma(Electrical Engineering)</option>
@@ -1487,9 +1539,9 @@
                                                                     ? $edu_details->institute_name
                                                                     : ($isDraft && $isWH && $isWhHelperExam ? 'Dept of Employment & Training' : '');
                                                             @endphp
-                                                            <td><input type="text" class="form-control" name="institute_name[]" value="{!! e($instituteDisplayValue) !!}"></td>
+                                                            <td><input type="text" class="form-control{{ $oldBlank($instituteDisplayValue ?? "") }}" name="institute_name[]" value="{!! e($instituteDisplayValue) !!}"></td>
                                                             <td>
-                                                                <select name="month_of_passing[]" class="form-control">
+                                                                <select name="month_of_passing[]" class="form-control{{ $oldBlank($edu_details->month_passing ?? "") }}">
                                                                     <option value="">Select Month</option>
                                                                     <option value="01" {{ ($edu_details->month_passing ?? '') == '01' ? 'selected' : '' }}>Jan</option>
                                                                     <option value="02" {{ ($edu_details->month_passing ?? '') == '02' ? 'selected' : '' }}>Feb</option>
@@ -1506,7 +1558,7 @@
                                                                 </select>
                                                             </td>
                                                             <td>
-                                                                <select name="year_of_passing[]" class="form-control">
+                                                                <select name="year_of_passing[]" class="form-control{{ $oldBlank($edu_details->year_of_passing ?? "") }}">
                                                                     <option value="0" disabled {{ empty($edu_details->year_of_passing) ? 'selected' : '' }}>Select Year</option>
                                                                     @php
                                                                         $currentYear = date('Y');
@@ -1520,10 +1572,10 @@
                                                             </td>
                                                             <td>
                                                                 <input type="text"
-                                                                    class="form-control certificate-input"
+                                                                    class="form-control certificate-input{{ $oldBlankCert ? " edu-blank-field" : "" }}"
                                                                     name="certificate_no[]"
                                                                     maxlength="20"
-                                                                    required
+                                                                    @if (! $isOldEdu || $oldBlankCert) required @endif
                                                                     value="{{ $edu_details->certificate_no ?? $edu_details->percentage ?? '' }}">
                                                                 <span class="error text-danger certificate-error"></span>
                                                             </td>
@@ -1543,7 +1595,7 @@
                                                                         </div>
                                                                     @else
                                                                         <div class="form-s-file-upload-wrap form-s-file-upload-wrap--combined" data-upload-kind="education">
-                                                                            <input type="file" class="form-control" name="education_document[{{ $loop->index }}]" accept="{{ (isset($application_details->form_name) && $application_details->form_name == 'S') ? '.pdf,application/pdf' : '.pdf,application/pdf,image/jpeg,image/png' }}">
+                                                                            <input type="file" class="form-control{{ $isOldEdu ? ' edu-blank-field' : '' }}" name="education_document[{{ $loop->index }}]" accept="{{ (isset($application_details->form_name) && $application_details->form_name == 'S') ? '.pdf,application/pdf' : '.pdf,application/pdf,image/jpeg,image/png' }}">
                                                                         </div>
                                                                     @endif
                                                                 </div>
@@ -1693,6 +1745,9 @@
                             </div>
                         </div>
                         <div class="fs-section-body">
+                            @if ($returnedHasOldExp)
+                                <div class="alert alert-info py-2 px-3 mb-2" role="status" style="font-size:.9rem;"><i class="fa fa-info-circle"></i> Rows from your previous certificate are locked. You can add new rows or update only the till-date fields.</div>
+                            @endif
                             @if ($editFormName === 'S')
                             @include('user_login.partials.form-s-work-exp-7ab-body', [
                                 'exp_details' => $exp_details,
@@ -1700,6 +1755,7 @@
                                 'showContractorNotice' => true,
                                 'contractorDetails' => $get_contractor_details ?? null,
                                 'lock7bBoardMemberOnReturn' => true,
+                                'lockOldRowsOnly' => $returnedIsRenewal,
                             ])
                             @elseif (in_array($editFormName, ['W', 'WH'], true))
                             @include('user_login.partials.form-w-work-exp-7ab-body', [
@@ -1708,6 +1764,7 @@
                                 'contractorDetails' => $get_contractor_details ?? null,
                                 'hideUploadWhenDocExists' => true,
                                 'showAddRow' => $retCanEdit('experience'),
+                                'lockOldRowsOnly' => $returnedIsRenewal,
                             ])
                             @else
                             <div class="fs-table-wrap">
@@ -2637,6 +2694,8 @@
             //     // alert("You must have at least one education entry.");
             //     return;
             // }
+            // Rows carried over from the previous certificate (renewal) cannot be removed.
+            if (e.target.closest("tr").getAttribute('data-renew-locked') === '1') return;
             e.target.closest("tr").remove();
             refreshEducationSerials();
         }
@@ -3151,6 +3210,8 @@
     'enableBoardMemberRenewalFeeExempt' => $editShowBoardMember,
     'hideUploadWhenDocExists' => true,
     'isReturnedApplication' => true,
+    // JS flag only: lets old till-date rows stay partially editable. Row locking itself is per-row (lockOldRowsOnly).
+    'lockExistingRows' => $returnedHasOldExp,
     'hideVoltageFields' => in_array($editFormName, ['W', 'WH'], true),
 ])
 <script>

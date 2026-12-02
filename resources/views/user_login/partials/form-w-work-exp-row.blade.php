@@ -91,6 +91,8 @@
     $tillPostedValue = $isTill ? '1' : '0';
     $removeClasses = 'work-row-remove remove-work' . ($workId !== '' ? ' remove_exp' : '');
     $alterationExistingRow = !empty($alterationExistingRow);
+    // Opt-in (returned renewal): on an old locked row, also keep these 3 mirrors out of the POST so all row arrays stay in step.
+    $disableMirrors = !empty($disableMirrors) && $alterationExistingRow;
     $isAlterationMode = !empty($isAlterationMode);
     $storedRowClass = $workId !== ''
         ? ($showSummaryPanel ? ' is-complete work-row--compact work-row--in-summary' : ' is-complete work-row--expanded')
@@ -111,8 +113,8 @@
 <div class="work-entry-block">
 <div class="work-fields work-row{{ $storedRowClass }}" data-row-index="{{ $rowIndex }}">
     @unless ($isBoardMemberRow)
-        <input type="hidden" class="work-board-meeting-placeholder" name="work_board_meeting_details[]" value="">
-        <input type="hidden" class="work-board-meeting-placeholder" name="work_board_meeting_date[]" value="">
+        <input type="hidden" class="work-board-meeting-placeholder" name="work_board_meeting_details[]" value="" @if($disableMirrors) disabled @endif>
+        <input type="hidden" class="work-board-meeting-placeholder" name="work_board_meeting_date[]" value="" @if($disableMirrors) disabled @endif>
     @endunless
     <div class="work-row-head" role="group">
         <span class="work-row-spacer"></span>
@@ -182,7 +184,7 @@
                 <input type="checkbox" class="work-date-till" {{ $isTill ? 'checked' : '' }}>
                 <span>Till date (currently working)</span>
             </label>
-            <input type="hidden" class="work-date-till-hidden" name="work_to_till_date[]" value="{{ $tillPostedValue }}">
+            <input type="hidden" class="work-date-till-hidden" name="work_to_till_date[]" value="{{ $tillPostedValue }}" @if($disableMirrors) disabled @endif>
         </div>
         @else
         <input type="hidden" class="work-date-from" name="work_date_from[]" value="" @if($alterationExistingRow) disabled @endif>
