@@ -8,6 +8,7 @@ use App\Models\CC_Education;
 use App\Models\CC_Experience;
 use App\Models\CC_Forms_Meta;
 use App\Models\Competency\CC_Form_S_Meta;
+use App\Models\Competency\CC_Form_WH_Meta;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -38,6 +39,9 @@ class FormSSubmissionGuard
     /** Previous rule, kept for Form S renewal / alteration (R, A) until the Board extends the 20-year rule. */
     public const LEGACY_MIN_EXPERIENCE_AGE = 18;
 
+    /** Year of passing earlier than the year of birth + 15. */
+    public const PASSING_BEFORE_DOB_MESSAGE = 'Year of passing is not possible for the Date of Birth entered.';
+
     /** 18 for renewal / alteration (R, A), 20 for everything else (New N, Digitisation D, unknown). */
     public static function minExperienceStartAge(mixed $applType): int
     {
@@ -57,16 +61,20 @@ class FormSSubmissionGuard
      *
      * @param  bool  $sameApplication  true: what is saved under $applicationId (returned applications);
      *                                 false: rows of the user's OTHER finalised Form S applications.
+     * @param  string  $formName  'S' (default, cc_form_s_meta) or 'WH' (cc_form_wh_meta). The same chronology
+     *                            guard is reused for Form WH; its carried-over rows come from Form WH applications.
      * @return array{edu: array<string, true>, work: array<string, true>, board: array<string, true>, dobs: array<string, true>}
      */
-    public static function carriedOverRows(string $loginId, ?string $applicationId, bool $sameApplication): array
+    public static function carriedOverRows(string $loginId, ?string $applicationId, bool $sameApplication, string $formName = 'S'): array
     {
         $carried = ['edu' => [], 'work' => [], 'board' => [], 'dobs' => []];
         if ($loginId === '') {
             return $carried;
         }
 
-        $formsQuery = CC_Forms_Meta::query()->where('login_id', $loginId)->where('form_name', 'S');
+        $formsQuery = strtoupper(trim($formName)) === 'WH'
+            ? CC_Form_WH_Meta::query()->where('login_id', $loginId)
+            : CC_Forms_Meta::query()->where('login_id', $loginId)->where('form_name', 'S');
         if ($sameApplication) {
             if ($applicationId === null || $applicationId === '') {
                 return $carried;
@@ -183,7 +191,7 @@ class FormSSubmissionGuard
             }
 
             if ($dob !== null && $year < $dob->year + 15) {
-                $errors['year_of_passing.'.$row['key']] = 'Year of passing is not possible for the Date of Birth entered.';
+                $errors['year_of_passing.'.$row['key']] = self::PASSING_BEFORE_DOB_MESSAGE;
             } elseif ($year > $today->year || ($year === $today->year && $month > $today->month)) {
                 $errors['year_of_passing.'.$row['key']] = 'Year of passing cannot be in the future.';
             }
@@ -259,6 +267,19 @@ class FormSSubmissionGuard
         ?array $carried,
         ?int $minExperienceAge = null
     ): array {
+        ['edu' => $edu, 'work' => $work] = self::chronologyRowsFromRequest($request);
+
+        return self::chronologyErrors($dobYmd, $edu, $work, $carried, $minExperienceAge);
+    }
+
+    /**
+     * The education / work rows POSTED in a request, in the shape chronologyErrors() takes. Also used by
+     * the Form WH rule set (FormWHApplicantRules::chronologyErrors).
+     *
+     * @return array{edu: list<array{key: int|string, year: int, month: int}>, work: list<array{key: int|string, from: ?string, to: ?string, till: bool}>}
+     */
+    public static function chronologyRowsFromRequest(Request $request): array
+    {
         $edu = [];
         $years = $request->input('year_of_passing', []);
         $months = $request->input('month_of_passing', $request->input('month_passing', []));
@@ -289,7 +310,7 @@ class FormSSubmissionGuard
             ];
         }
 
-        return self::chronologyErrors($dobYmd, $edu, $work, $carried, $minExperienceAge);
+        return ['edu' => $edu, 'work' => $work];
     }
 
     /**

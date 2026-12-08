@@ -20,9 +20,17 @@
     $hideUploadWhenDocExists = !empty($hideUploadWhenDocExists);
     $isAlterationMode = !empty($isAlterationMode);
     $lockExistingRows = !empty($lockExistingRows) || $isAlterationMode;
+    // Opt-in (default off): lock only rows flagged ->is_old_row (copied from the previous certificate).
+    $lockOldRowsOnly = !empty($lockOldRowsOnly);
     $contractorDetails = $contractorDetails ?? null;
 @endphp
 <div class="work-exp-wrap" data-work-part="{{ $workPart }}">
+    @if ($showAddRow && !empty($showDigitizationNote))
+    <div class="work-exp-digitization-note" style="margin-bottom:.5rem;">
+        <div style="font-size:.85rem;font-weight:600;color:#1f3b63;">Work experience from past to present order should be added one by one using add rows</div>
+        <div style="font-size:.8rem;color:#5a7299;">கடந்த காலத்திலிருந்து தற்போதைய காலம் வரையிலான பணிஅனுபவத்தை, Add rows வசதியைப் பயன்படுத்தி ஒவ்வொன்றாகச் சேர்க்கவும்</div>
+    </div>
+    @endif
     @if ($showAddRow)
     <div class="work-exp-section-bar" role="region" aria-label="Work experience actions">
         <button type="button"
@@ -95,6 +103,18 @@
         data-max-rows="{{ $workMaxRows }}">
         @if ($exp_details->isNotEmpty())
             @foreach ($exp_details as $index => $expRow)
+                @php
+                    $rowIsOld = $lockOldRowsOnly && !empty(data_get($expRow, 'is_old_row'));
+                    // An old row that has a blank required value cannot be fixed if locked, so it stays fully editable.
+                    if ($rowIsOld) {
+                        $blankOrg = trim((string) (data_get($expRow, 'org_name') ?: data_get($expRow, 'company_name') ?: data_get($expRow, 'emp_cate'))) === '';
+                        $rowIsOld = ! ($blankOrg
+                            || trim((string) data_get($expRow, 'org_address')) === ''
+                            || trim((string) data_get($expRow, 'designation')) === ''
+                            || trim((string) data_get($expRow, 'from_date')) === '');
+                    }
+                    $rowLocked = $lockExistingRows || $rowIsOld;
+                @endphp
                 @include('user_login.partials.form-w-work-exp-row', [
                     'expRow' => $expRow,
                     'rowIndex' => $index,
@@ -109,9 +129,11 @@
                     'useBootstrapGrid' => $useBootstrapGrid,
                     'hideUploadWhenDocExists' => $hideUploadWhenDocExists,
                     'isAlterationMode' => $isAlterationMode,
-                    'lockExistingRows' => $lockExistingRows,
-                    'alterationExistingRow' => $lockExistingRows && $expRow,
+                    'lockExistingRows' => $rowLocked,
+                    'alterationExistingRow' => $rowLocked && $expRow,
+                    'disableMirrors' => $rowIsOld,
                     'contractorDetails' => $contractorDetails,
+                    'workFormName' => $workFormName ?? null,
                 ])
             @endforeach
         @elseif ($workMinRows > 0)
@@ -132,6 +154,7 @@
                     'isAlterationMode' => $isAlterationMode,
                     'alterationExistingRow' => false,
                     'contractorDetails' => $contractorDetails,
+                    'workFormName' => $workFormName ?? null,
                 ])
             @endfor
         @endif

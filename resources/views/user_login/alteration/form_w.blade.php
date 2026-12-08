@@ -1262,15 +1262,14 @@
                     <span class="form-badge">FORM - {{ $editFormName }} / Certificate {{ $editLicenseName }}</span>
                     @if($isAlterationMode)
                         <h5 class="draft-title">Alteration Application</h5>
-                        <span class="form-badge" style="margin-top:4px;background:rgba(255,255,255,.18);">Ref: {{ $parentApplicationId }}</span>
                     @else
                         <h5 class="draft-title">Draft Application</h5>
                     @endif
                 </div>
-                <div class="instructions-link">
+                {{-- <div class="instructions-link">
                     <span class="text-white font-weight-bold" style="font-size:.82rem;">Instructions &nbsp;</span>
                     <a href="{{url($editNotesPdf)}}" target="_blank">{{ $editNotesLang }} <i class="fa fa-file-pdf-o"></i> ({{ $editNotesSize }})</a>
-                </div>
+                </div> --}}
             </div>
 
             {{-- ── Mandatory notice ── --}}
@@ -1580,9 +1579,9 @@
                                                     <thead>
                                                         <tr>
                                                             <th rowspan="2">S.No</th>
-                                                            <th rowspan="2">Education Level</th>
-                                                            <th rowspan="2">Institution/School Name</th>
-                                                            <th colspan="2" class="text-center">Year of Passing</th>
+                                                            <th rowspan="2">Trade / Experience</th>
+                                                            <th rowspan="2">Institution / Organization Name</th>
+                                                            <th colspan="2" class="text-center">{{ in_array($formName ?? '', ['W', 'WH'], true) ? 'Month & Year of Passing' : 'Year of Passing' }}</th>
                                                             <th rowspan="2">Certificate No</th>
                                                             <th class="text-center" rowspan="2">Upload Document
                                                                 <br><span class="file-limit text-success small">File type: PDF(Min 5 KB To Max 200 KB)</span>
@@ -1609,33 +1608,12 @@
                                                             <td>
                                                                 @php $formName = $application_details->form_name ?? ''; @endphp
                                                                 <select class="form-control" name="educational_level[]">
-                                                                    <option disabled {{ empty($edu_details->educational_level) ? 'selected' : '' }}>Select Education</option>
-                                                                    @if ($formName === 'S')
-                                                                        <option value="DEE" {{ $edu_details->educational_level == 'DEE' ? 'selected' : '' }}>Diploma(Electrical Engineering)</option>
-                                                                        <option value="BEE" {{ $edu_details->educational_level == 'BEE' ? 'selected' : '' }}>B.E(Electrical Engineering)</option>
-                                                                        <option value="MEE" {{ $edu_details->educational_level == 'MEE' ? 'selected' : '' }}>M.E(Electrical Engineering)</option>
-                                                                    @elseif ($formName === 'W')
+                                                                    <option disabled {{ empty($edu_details->educational_level) ? 'selected' : '' }}>Select Trade / Experience</option>
+                                                                        @if (($edu_details->educational_level ?? '') === 'Provisional')<option value="Provisional" selected>Provisional</option>@endif
                                                                         <option value="NTC" {{ $edu_details->educational_level == 'NTC' ? 'selected' : '' }}>NTC</option>
-                                                                        <option value="Provisional" {{ $edu_details->educational_level == 'Provisional' ? 'selected' : '' }}>Provisional</option>
                                                                         <option value="Ex-Serviceman" {{ $edu_details->educational_level == 'Ex-Serviceman' ? 'selected' : '' }}>Ex-Serviceman</option>
                                                                         <option value="H to B" {{ $edu_details->educational_level == 'H to B' ? 'selected' : '' }}>H to B</option>
                                                                         <option value="SCVT" {{ $edu_details->educational_level == 'SCVT' ? 'selected' : '' }}>SCVT</option>
-                                                                    @elseif ($formName === 'WH')
-                                                                        <option value="Up to 8th Standard" {{ $edu_details->educational_level == 'Up to 8th Standard' ? 'selected' : '' }}>Up to 8th Standard</option>
-                                                                        <option value="Wireman Helper Examination" {{ $edu_details->educational_level == 'Wireman Helper Examination' ? 'selected' : '' }}>Wireman Helper Examination</option>
-                                                                        <option value="ITI Certificate" {{ $edu_details->educational_level == 'ITI Certificate' ? 'selected' : '' }}>ITI Certificate</option>
-                                                                    @elseif ($formName === 'P')
-                                                                        <option value="BEM" {{ $edu_details->educational_level == 'BEM' ? 'selected' : '' }}>B.E(Mechanical)</option>
-                                                                        <option value="BEE" {{ $edu_details->educational_level == 'BEE' ? 'selected' : '' }}>B.E(Electrical)</option>
-                                                                        <option value="DiplomaM" {{ $edu_details->educational_level == 'DiplomaM' ? 'selected' : '' }}>Diploma(Mechanical)</option>
-                                                                        <option value="DiplomaE" {{ $edu_details->educational_level == 'DiplomaE' ? 'selected' : '' }}>Diploma(Electrical)</option>
-                                                                    @else
-                                                                        <option value="PG" {{ $edu_details->educational_level == 'PG' ? 'selected' : '' }}>PG</option>
-                                                                        <option value="UG" {{ $edu_details->educational_level == 'UG' ? 'selected' : '' }}>UG</option>
-                                                                        <option value="B.E" {{ $edu_details->educational_level == 'B.E' ? 'selected' : '' }}>B.E</option>
-                                                                        <option value="M.E" {{ $edu_details->educational_level == 'M.E' ? 'selected' : '' }}>M.E</option>
-                                                
-                                                                    @endif
                                                                 </select>
                                                             </td>
                                                             @php
@@ -1726,14 +1704,13 @@
                                                             <td>
                                                                 @php $formName = $application_details->form_name ?? ''; @endphp
                                                                 <select class="form-control" name="educational_level[]">
-                                                                    <option selected disabled>Select Education</option>
+                                                                    <option selected disabled>Select Trade / Experience</option>
                                                                     @if ($formName === 'S')
                                                                         <option value="DEE">Diploma(Electrical Engineering)</option>
                                                                         <option value="BEE">B.E(Electrical Engineering)</option>
                                                                         <option value="MEE">M.E(Electrical Engineering)</option>
                                                                     @elseif ($formName === 'W')
                                                                         <option value="NTC">NTC</option>
-                                                                        <option value="Provisional">Provisional</option>
                                                                         <option value="Ex-Serviceman">Ex-Serviceman</option>
                                                                         <option value="H to B">H to B</option>
                                                                         <option value="SCVT">SCVT</option>
@@ -2532,7 +2509,10 @@
                             <input type="checkbox" id="declarationCheckbox" required {{ isset($application) ? 'checked' : '' }}>
                             <span class="checkmark"></span>
                             <div class="decl-text">
-                                @if ($isAlterationMode)
+                                @if ($isAlterationMode && $formName === 'W')
+                                    I hereby declare that all the details mentioned above are correct and true to the best of my knowledge.<span class="req">*</span>
+                                    <span class="tamil">என் அறிவுக்கு எட்டியவரை மேலே குறிப்பிட்டுள்ள விவரங்கள் யாவும் சரியானவை எனவும் உண்மையானவை எனவும் உறுதி கூறுகிறேன்.</span>
+                                @elseif ($isAlterationMode)
                                     I hereby declare that the particulars stated above are correct and true to the best of my knowledge.<br>
                                     I request that the selected alteration(s) to my Supervisor Competency Certificate may be processed.<span class="req">*</span>
                                     <span class="tamil">என் அறிவுக்கு எட்டியவரை மேலே குறிப்பிட்டுள்ள விவரங்கள் யாவும் சரியானவை எனவும் உண்மையானவை எனவும் உறுதி கூறுகிறேன்.<br>எனது மேற்பார்வையாளர் திறன் சான்றிதழில் தேர்ந்தெடுத்த மாற்றம்(கள்) செயல்படுத்தப்பட வேண்டும் என்று கேட்டுக்கொள்கிறேன்.</span>
@@ -2541,9 +2521,8 @@
                                     I request that I may be granted a Supervisor Competency Certificate.<span class="req">*</span>
                                     <span class="tamil">என் அறிவுக்கு எட்டியவரை மேலே குறிப்பிட்டுள்ள விவரங்கள் யாவும் சரியானவை எனவும் உண்மையானவை எனவும் உறுதி கூறுகிறேன். <br> எனக்கு மேற்பார்வையாளர் திறன் சான்றிதழ் வழங்குமாறு கேட்டுக்கொள்கிறேன்.</span>
                                 @elseif ($formName === 'W')
-                                    I hereby declare that all the details mentioned above are correct and true to the best of my knowledge.<br>
-                                    I request that I may be granted a Wireman Competency Certificate.
-                                    <span class="tamil">என் அறிவுக்கு எட்டியவரை மேலே குறிப்பிட்டுள்ள விவரங்கள் யாவும் சரியானவை எனவும் உண்மையானவை எனவும் உறுதி கூறுகிறேன். <br>எனக்கு மின்கம்பியாளர் தகுதி சான்றிதழ் எனக்கு வழங்குமாறு வேண்டுகிறேன்.</span>
+                                    I hereby declare that all the details mentioned above are correct and true to the best of my knowledge.<span class="req">*</span>
+                                    <span class="tamil">என் அறிவுக்கு எட்டியவரை மேலே குறிப்பிட்டுள்ள விவரங்கள் யாவும் சரியானவை எனவும் உண்மையானவை எனவும் உறுதி கூறுகிறேன்.</span>
                                 @elseif ($formName === 'WH')
                                     I hereby declare that all the details mentioned above are correct and true to the best of my knowledge.<br>
                                     I request that I may be granted a Wireman Helper Competency Certificate.
@@ -2976,12 +2955,8 @@
                 <td class="edu-serial text-center">${serialNo}</td>
                 <td> 
                     <select class="form-control" name="educational_level[]" required>
-                        <option value="">Select Education</option>
-                        ${isSForm
-                            ? '<option value="DEE">Diploma(Electrical Engineering)</option><option value="BEE">B.E(Electrical Engineering)</option><option value="MEE">M.E(Electrical Engineering)</option>'
-                            : (isWOrWHForm
-                                ? '<option value="Up to 8th Standard">Up to 8th Standard</option><option value="Wireman Helper(H) Certificate">Wireman Helper(H) Certificate</option><option value="ITI Certificate">ITI Certificate</option>'
-                                : '<option value="PG">PG</option><option value="UG">UG</option><option value="B.E">B.E</option><option value="M.E">M.E</option>' + (isWHForm ? '<option value="8">8</option>' : ''))}
+                        <option value="">Select Trade / Experience</option>
+                        <option value="NTC">NTC</option><option value="Ex-Serviceman">Ex-Serviceman</option><option value="H to B">H to B</option><option value="SCVT">SCVT</option>
                     </select>
                 </td>
                 <td><input type="text" class="form-control" name="institute_name[]" required value="${isWHForm ? 'Dept of Employment & Training' : ''}"></td>
@@ -3338,6 +3313,8 @@
 
         function applyEmploymentType($tr) {
             var t = $tr.find('.work-employment-type').val() || '';
+            /* Self Employed (W/WH): the shared work-experience engine owns this row; do not re-enable its fields. */
+            if (t === 'self_employed') { return; }
             $tr.find('.work-employer-label').text(EMP_LABELS[t] || EMP_LABELS['']);
             $tr.find('.work-employer-req').toggle(!!t);
 

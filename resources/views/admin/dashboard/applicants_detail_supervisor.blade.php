@@ -814,7 +814,7 @@
                                             {{ $applicant->age }} yrs</span>
                                         <strong>Email:</strong>
                                         <span>{{ !empty($applicant->applicant_email) ? e($applicant->applicant_email) : '—' }}</span>
-                                        <strong>Applied For:</strong> <span>{{ \App\Support\FormDisplayName::adminTitle($applicant->form_name, 'FORM ' . ($applicant->form_name ?: '—') . ' : ' . (($applicant->formName ?? '') ?: '—')) }}</span>
+                                        <strong>Applied For:</strong> <span>{{ \App\Support\FormDisplayName::adminTitle($applicant->form_name, $editFormName === 'W' ? 'Form W: Wireman Competency certificate (B)' : ($editFormName === 'WH' ? 'FORM WH Certificate H' : 'FORM ' . ($applicant->form_name ?: '—') . ' : ' . (($applicant->formName ?? '') ?: '—'))) }}</span>
 
                                         @if($applicant->appl_type == 'A' && !empty($applicant->old_application))
                                             <strong>Parent Application:</strong>
@@ -825,7 +825,7 @@
                                 @if($applicant->appl_type == 'D')
                                     @if(!empty($cc_digitization))
                                         <div class="col-xl-6 col-md-6 col-sm-12 col-12">
-                                            <h3 class="digi_title">Digitisation Old Certificate Details </h3>
+                                            <h3 class="digi_title">{{ $editFormName === 'W' ? 'Details of old Wireman Competency Certificate(B)' : 'Digitisation Old Certificate Details' }} </h3>
                                             <div class="table-responsive digi_data">
                                                 <table class="table table-bordered table-sm">
                                                     <tbody>
@@ -866,7 +866,7 @@
                                         @if($cc_digitization->qc_det == '1')
 
                                             <div class="col-xl-6 col-md-6 col-sm-12 col-12">
-                                                <h3 class="digi_title">Supervisory Competency Certificate recognized as a competent person</h3>
+                                                <h3 class="digi_title">{{ in_array($editFormName, ['W', 'WH'], true) ? 'Details of current contractor' : 'Supervisory Competency Certificate recognized as a competent person' }}</h3>
                                                 <div class="table-responsive digi_data">
                                                     <table class="table table-bordered table-sm">
                                                         <tbody>
@@ -1140,6 +1140,9 @@
                                                     @else
                                                         <p class="text-muted">No photo available</p>
                                                     @endif
+                                                    @if (in_array($editFormName, ['W', 'WH'], true))
+                                                        <p class="mb-0 mt-1 small font-weight-bold">Photo</p>
+                                                    @endif
 
                                                     <div class="mt-3">
                                                         @if($signUrl)
@@ -1154,6 +1157,9 @@
                                                         @else
                                                             <p class="text-muted mb-0">No signature available</p>
                                                         @endif
+                                                        @if (in_array($editFormName, ['W', 'WH'], true))
+                                                            <p class="mb-0 mt-1 small font-weight-bold">Signature</p>
+                                                        @endif
                                                     </div>
                                                 </div>
                                             </div>
@@ -1164,11 +1170,16 @@
                                                     class="table table-sm table-bordered applicant-detail-compact-table edu-qual-table">
                                                     <thead>
                                                         <tr>
-                                                            <th rowspan="2">Degree</th>
+                                                            @php
+                                                                $eduIsWorWH = in_array($editFormName, ['W', 'WH'], true);
+                                                                $eduIsDigi = strtoupper((string) ($applicant->appl_type ?? '')) === 'D';
+                                                                $eduIsNew = strtoupper((string) ($applicant->appl_type ?? '')) === 'N';
+                                                            @endphp
+                                                            <th rowspan="2">{{ $eduIsWorWH && $eduIsDigi ? 'Education level' : ($eduIsWorWH && $eduIsNew ? 'Trade/Certificate' : 'Degree') }}</th>
                                                             <th rowspan="2">Institution</th>
                                                             <th colspan="2">Month &amp; Year of Passing</th>
                                                             <th rowspan="2">Certificate No</th>
-                                                            <th rowspan="2">Document Upload</th>
+                                                            <th rowspan="2">{{ $eduIsWorWH && $eduIsDigi ? 'Attachment' : 'Document Upload' }}</th>
                                                         </tr>
                                                         <tr>
                                                             <th>Month</th>
@@ -1541,6 +1552,7 @@
                                             </div> --}}
                                             <div id="specific-class" class="col-lg-12">
 
+                                                <div id="checklist_guard_error" class="alert alert-danger d-none" role="alert"></div>
                                                 <div class="table-responsive">
                                                     <table class="table table-bordered  table-striped align-middle">
                                                         <thead class="table-light">
@@ -1628,7 +1640,8 @@
                                                         </tbody>
                                                     </table>
                                                 </div>
-
+                                                <p class="text-danger small mb-2">Note :</p>
+                                                <p class="text-muted small mb-2">All checklist items are mandatory.<span class="text-danger">(*)</span></p>                                                
                                             </div>
                                         </div>
                                     </div>
@@ -2207,6 +2220,54 @@
         @include('admin.include.footer')
 
         <script>
+            // Form W / WH only: every checklist item must be ticked before forwarding/approving.
+            var CHECKLIST_GUARD_FORM = @json(strtoupper((string) ($applicant->form_name ?? '')));
+            var CHECKLIST_GUARD_MSG = "Please verify and tick all mandatory checklist items before forwarding.";
+
+            function showChecklistGuardError(message) {
+                var $box = $("#checklist_guard_error");
+                $box.text(message || CHECKLIST_GUARD_MSG).removeClass("d-none").show();
+                $("#profile-tab").trigger("click");
+                if ($box.length) {
+                    $("html, body").animate({ scrollTop: Math.max($box.offset().top - 120, 0) }, 200);
+                }
+                Swal.fire({ icon: "error", title: "Checklist incomplete", text: message || CHECKLIST_GUARD_MSG });
+            }
+
+            function checklistGuardPasses() {
+                $("#checklist_guard_error").addClass("d-none");
+                $("#specific-class tr.checklist-unticked").removeClass("checklist-unticked table-danger");
+                /* if (CHECKLIST_GUARD_FORM !== "W" && CHECKLIST_GUARD_FORM !== "WH") {
+                    return true;
+                } */
+                var $unticked = $("#specific-class input[name^='checklists']").not(":checked");
+                if ($unticked.length === 0) {
+                    return true;
+                }
+                $unticked.closest("tr").addClass("checklist-unticked table-danger");
+                $("#profile-tab").trigger("click");
+                var $first = $unticked.first();
+                $("html, body").animate({ scrollTop: Math.max($first.offset().top - 160, 0) }, 200);
+                $first.focus();
+                showChecklistGuardError(CHECKLIST_GUARD_MSG);
+                return false;
+            }
+
+            function checklistGuardServerError(xhr) {
+                if ((CHECKLIST_GUARD_FORM === "W" || CHECKLIST_GUARD_FORM === "WH")
+                    && xhr && xhr.status === 422 && xhr.responseJSON && xhr.responseJSON.message) {
+                    showChecklistGuardError(xhr.responseJSON.message);
+                    return true;
+                }
+                return false;
+            }
+
+            $(document).on("change", "#specific-class input[name^='checklists']", function () {
+                if ($(this).is(":checked")) {
+                    $(this).closest("tr").removeClass("checklist-unticked table-danger");
+                }
+            });
+
             /* var switch_status = document.getElementById('Queryswitch');
             var queryDropdown = document.getElementById('queryType'); */
 
@@ -2296,6 +2357,9 @@
                         $("#remarks").focus();
                         return;
                     }
+                    if (!checklistGuardPasses()) {
+                        return;
+                    }
                     var qc = $("#qc_switch").is(":checked") ? 1 : 0;
                     var qsc = $("#qsc_switch").is(":checked") ? 1 : 0;
 
@@ -2379,6 +2443,9 @@
                                     }
                                 },
                                 error: function (xhr) {
+                                    if (checklistGuardServerError(xhr)) {
+                                        return;
+                                    }
                                     let errorMessage = xhr.responseJSON && (xhr.responseJSON.error || xhr.responseJSON.message)
                                         ? (xhr.responseJSON.error || xhr.responseJSON.message)
                                         : "An unexpected error occurred.";
@@ -2414,6 +2481,10 @@
                             $("#remarks").focus();
                             return;
                         }
+
+                    if (!checklistGuardPasses()) {
+                        return;
+                    }
 
                     var queryswitch = $("#Queryswitch").prop("checked");
                     var checkboxStatus = "Yes";
@@ -2512,6 +2583,9 @@
 
                                 },
                                 error: function (xhr) {
+                                    if (checklistGuardServerError(xhr)) {
+                                        return;
+                                    }
                                     let errorMessage = xhr.responseJSON && xhr.responseJSON.error
                                         ? xhr.responseJSON.error
                                         : "An unexpected error occurred.";
@@ -2535,6 +2609,10 @@
                    var buttonText = role == 2
                     ? 'Forward to Secretary'
                     : 'Forward to Assistant Secretary';
+
+                    if (!checklistGuardPasses()) {
+                        return;
+                    }
 
                     Swal.fire({
                         title: "Declaration",
@@ -2666,10 +2744,16 @@
 
                                 console.log(xhr.responseText);
 
+                                if (checklistGuardServerError(xhr)) {
+                                    return;
+                                }
+
                                 Swal.fire({
                                     icon: "error",
                                     title: "Error",
-                                    text: "Something went wrong."
+                                    text: (xhr.responseJSON && (xhr.responseJSON.message || xhr.responseJSON.error))
+                                        ? (xhr.responseJSON.message || xhr.responseJSON.error)
+                                        : "Something went wrong."
                                 });
 
                             }

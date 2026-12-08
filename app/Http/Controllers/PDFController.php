@@ -33,6 +33,8 @@ use Stichoza\GoogleTranslate\GoogleTranslate;
 use App\Services\Competency\CompetencyApplicationService;
 use App\Services\Competency\CompetencyCertificateService;
 use App\Services\Competency\CompetencyMetaService;
+use App\Services\Competency\FormWHSchema;
+use App\Services\Competency\FormWSchema;
 
 use App\Models\Tnelb_CC_Digitization;
 use App\Services\Competency\CompetencyDocumentReviewService;
@@ -491,6 +493,7 @@ class PDFController extends Controller
             'apprentice' => 'Apprentice',
             'electrical_inspector' => 'Government / Quasi Government / Board',
             'retired_employees' => 'Retired Employees',
+            'self_employed' => 'Self Employed',
             default => ucwords(str_replace('_', ' ', $t)),
         };
     }
@@ -1766,6 +1769,28 @@ class PDFController extends Controller
         } else {
             $appltye = 'Alteration Application';
         }
+
+        // Form W / WH acknowledgement: show the application submitted date (Form S slip unchanged).
+        $submittedDateRow = '';
+        $pdfFormName = (string) ($application->form_name ?? $applicant->form_name ?? '');
+        if (FormWSchema::isFormW($pdfFormName) || FormWHSchema::isFormWH($pdfFormName)) {
+            $submittedRaw = $application->submitted_date ?? null;
+            $submittedOn = '-';
+            if (! empty($submittedRaw)) {
+                try {
+                    $submittedOn = \Carbon\Carbon::parse($submittedRaw)->format('d-m-Y');
+                } catch (\Throwable $e) {
+                    $submittedOn = '-';
+                }
+            }
+            $submittedDateRow = '
+                                <tr>
+                                    <td class="lbl"><div class="lbl-bi"><div class="lbl-en">Date of Submission</div><div class="lbl-ta" lang="ta">சமர்ப்பித்த தேதி</div></div></td>
+                                    <td class="colon">:</td>
+                                    <td class="val">' . e($submittedOn) . '</td>
+                                </tr>';
+        }
+
         $html = '
         <div class="card">
 
@@ -1827,7 +1852,7 @@ class PDFController extends Controller
                                     <td class="lbl"><div class="lbl-bi"><div class="lbl-en">Type of Application</div><div class="lbl-ta" lang="ta">விண்ணப்ப வகை</div></div></td>
                                     <td class="colon">:</td>
                                     <td class="val">' . $appltye . '</td>
-                                </tr>
+                                </tr>' . $submittedDateRow . '
                             </table>
 
                         </td>

@@ -18,6 +18,7 @@ use App\Services\Competency\ApplicantAddressParts;
 use App\Services\Competency\CompetencyCertificateService;
 use App\Services\Competency\CompetencyDocumentSupport;
 use App\Services\Competency\FormPSchema;
+use App\Services\Competency\OldRowFlags;
 use App\Services\FileUploadService;
 use App\Services\FormS\FormSDocumentUploadHandler;
 use App\Services\FormS\FormSAlterationService;
@@ -796,6 +797,12 @@ class FormPController extends BaseController
             $isReturnedApplication = true;
             $application_details->app_status = 'QU';
             $viewData['application_details'] = $application_details;
+            // Each edu / exp row gets is_old_row (true = copied from the previous certificate; renewal only).
+            app(OldRowFlags::class)->markOldRows(
+                CC_Forms_Meta::findByApplicationId((string) $appl_id),
+                $viewData['edu_details'] ?? [],
+                $viewData['exp_details'] ?? []
+            );
 
             return view('user_login.edit_returned_application_p', array_merge($viewData, compact(
                 'applicationid',

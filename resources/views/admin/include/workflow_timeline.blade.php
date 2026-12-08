@@ -188,7 +188,7 @@
                         <div class="t-dot t-dot-warning"></div>
                         <div class="t-text">
                             <p>Received from Applicant</p>
-                            <p class="t-meta-time">Form: {{ $user_entry->form_name }}, Certificate: {{ $user_entry->license_name }}</p>
+                            <p class="t-meta-time">@if(in_array(strtoupper((string) $user_entry->form_name), ['W', 'WH'], true))Form {{ $user_entry->form_name }}, Certificate {{ $user_entry->license_name }}@else Form: {{ $user_entry->form_name }}, Certificate: {{ $user_entry->license_name }}@endif</p>
                         </div>
                     </div>
                 </div>

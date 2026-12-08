@@ -39,6 +39,9 @@ use App\Services\Competency\CompetencySchema;
 use App\Services\Competency\FormWExperienceRules;
 use App\Services\Competency\FormWSchema;
 use App\Services\Competency\FormWHSchema;
+use App\Services\Competency\FormWHApplicantRules;
+use App\Services\Competency\SelfEmployedWorkRows;
+use App\Services\Competency\WorkLicenceNumber;
 use App\Services\Competency\FormPSchema;
 use App\Services\Competency\FormPChronology;
 use App\Services\Competency\FormPApplicantRules;
@@ -53,6 +56,8 @@ use App\Services\FormS\SensitiveProofCryptService;
 use App\Services\DocumentVersion\DocumentStorageService;
 use App\Services\Competency\ApplicantAddressParts;
 use App\Services\Competency\CertificateDateRules;
+use App\Services\Competency\OldRowChecker;
+use App\Services\Competency\OldRowFlags;
 use App\Services\Competency\CompetencyApplicationService;
 use App\Services\Competency\CompetencyDocumentReviewService;
 use App\Services\Competency\CompetencyWorkflowService;
@@ -761,7 +766,9 @@ class FormController extends BaseController
         $carried = FormSSubmissionGuard::carriedOverRows(
             $loginId,
             $options['excludeCurrent'] || $options['same'] ? $appId : null,
-            (bool) $options['same']
+            (bool) $options['same'],
+            // Form WH reuses the Form S chronology guard; its carried-over rows come from Form WH applications.
+            FormWHSchema::isFormWH($request->form_name ?? '') ? FormWHSchema::FORM_NAME : 'S'
         );
         $request->attributes->set($cacheKey, $carried);
 
@@ -849,10 +856,19 @@ class FormController extends BaseController
         return is_scalar($type) ? (string) $type : null;
     }
 
-    /** Submit only (drafts may stay incomplete): reject impossible DOB / passing / experience dates. */
+    /**
+     * Submit only (drafts may stay incomplete): reject impossible DOB / passing / experience dates.
+     * Form S: FormSSubmissionGuard::chronologyErrors. Form WH: FormWHApplicantRules::chronologyErrors
+     * (passing >= birth year + 18 with "Up to 8th Standard" exempt; experience from age 18 and not before
+     * the latest year / month of passing). Both share the carried-over-row exemption.
+     */
     private function rejectIfFormSChronologyInvalid(Request $request, $action, array $options = [])
     {
-        if (! is_string($request->form_name ?? null) || strtoupper(trim($request->form_name)) !== 'S') {
+        if (! is_string($request->form_name ?? null)) {
+            return null;
+        }
+        $isFormWH = FormWHSchema::isFormWH($request->form_name);
+        if (! $isFormWH && strtoupper(trim($request->form_name)) !== 'S') {
             return null;
         }
 
@@ -861,11 +877,20 @@ class FormController extends BaseController
             return null;
         }
 
-        $errors = $this->collectFormSChronologyErrors(
-            $request,
-            $this->formSCarriedOverForRequest($request, $options),
-            FormSSubmissionGuard::minExperienceStartAge($this->formSApplTypeForRequest($request, $options))
-        );
+        if ($isFormWH) {
+            $dobRaw = $request->d_o_b ?? $request->dob ?? null;
+            $errors = FormWHApplicantRules::chronologyErrorsForRequest(
+                $request,
+                is_scalar($dobRaw) ? $this->calendarDateYmd($dobRaw) : null,
+                $this->formSCarriedOverForRequest($request, $options)
+            );
+        } else {
+            $errors = $this->collectFormSChronologyErrors(
+                $request,
+                $this->formSCarriedOverForRequest($request, $options),
+                FormSSubmissionGuard::minExperienceStartAge($this->formSApplTypeForRequest($request, $options))
+            );
+        }
         if ($errors === []) {
             return null;
         }
@@ -930,7 +955,8 @@ class FormController extends BaseController
         }
 
         $wantCat = strtoupper(trim((string) $row->cl_type));
-        $wantLic = preg_replace('/\D+/', '', (string) $row->licence_no);
+        // Both sides normalised (letters/digits, upper case) so digit-only legacy values still match.
+        $wantLic = WorkLicenceNumber::normalise($row->licence_no);
         $wantOrg = strtolower(trim(preg_replace('/\s+/', ' ', (string) $row->contractor_name)));
 
         $sections = $request->input('work_exp_section', []);
@@ -956,7 +982,7 @@ class FormController extends BaseController
             $hasContractorRow = true;
 
             $cat = strtoupper(trim((string) ($cats[$key] ?? '')));
-            $lic = preg_replace('/\D+/', '', (string) ($lics[$key] ?? ''));
+            $lic = WorkLicenceNumber::normalise($lics[$key] ?? '');
             $org = strtolower(trim(preg_replace('/\s+/', ' ', (string) ($orgs[$key] ?? ''))));
             $orgOk = $wantOrg === '' || $org === $wantOrg;
             $catOk = $wantCat === '' || $cat === $wantCat;
@@ -1137,7 +1163,7 @@ class FormController extends BaseController
     }
 
     /**
-     * Forms S and P: date of birth cannot be earlier than 1 Jan 1935, and the age computed from it
+     * Forms S, P, W and WH: date of birth cannot be earlier than 1 Jan 1935, and the age computed from it
      * must be 18 or above ("Minimum age should be 18 years and above.").
      * Accepts DD-MM-YYYY, DD/MM/YYYY and YYYY-MM-DD (via CalendarDate::ymd).
      *
@@ -1145,13 +1171,18 @@ class FormController extends BaseController
      */
     private function dobMinYearRule(mixed $formName): array
     {
-        if (! in_array($formName, ['S', 'P'], true)) {
+        // Form WH may be posted as 'WH' or the licence code 'H'.
+        if (is_string($formName) && FormWHSchema::isFormWH($formName)) {
+            $formName = FormWHSchema::FORM_NAME;
+        }
+
+        if (! in_array($formName, ['S', 'P', 'W', 'WH'], true)) {
             return [];
         }
 
-        // Form S and Form P: the age comes from the DOB itself, not the posted (client-computed) `age`.
+        // Form S, Form P, Form W and Form WH: the age comes from the DOB itself, not the posted (client-computed) `age`.
         // Form P uses the same limits and wording (FormPApplicantRules::dobError mirrors this closure).
-        $checkAge = in_array($formName, ['S', 'P'], true);
+        $checkAge = in_array($formName, ['S', 'P', 'W', 'WH'], true);
 
         return [
             function (string $attribute, mixed $value, \Closure $fail) use ($checkAge): void {
@@ -1931,6 +1962,53 @@ class FormController extends BaseController
     }
 
     /**
+     * Returned renewal: an old (copied) finished experience row is fully locked, so every text value,
+     * the To date and the duration come from the parent row. Documents keep their own replace flow.
+     *
+     * @param  array<string, mixed>  $workRow
+     * @return array<string, mixed>
+     */
+    private function useParentExperienceValues(array $workRow, CC_Experience $parentExp): array
+    {
+        $workRow = $this->overlayLockedTillDateExperienceFromParent($workRow, $parentExp);
+        $workRow['to_date'] = $this->calendarDateYmd($parentExp->to_date);
+        $workRow['work_to_till_date'] = (int) ($parentExp->work_to_till_date ?? 0);
+        $workRow['store_work_duration_ymd'] = true;
+        $workRow['total_y'] = $parentExp->total_y;
+        $workRow['total_m'] = $parentExp->total_m;
+        $workRow['total_d'] = $parentExp->total_d;
+        $workRow['store_total_exp'] = true;
+        $workRow['total_exp'] = $parentExp->total_exp;
+
+        return $workRow;
+    }
+
+    /**
+     * A returned (QU) renewal of Form S / W / WH / P is being saved again: old rows copied from the
+     * previous certificate must keep the parent values (see persistChild*Snapshot). Set once per request
+     * by draft_update / update; never set for the first renewal submit or for N / D / A applications.
+     */
+    private function markReturnedRenewalSave(Request $request, $form): void
+    {
+        if (! $form || ! $this->isCompetencyForm(strtoupper(trim((string) ($form->form_name ?? ''))))) {
+            return;
+        }
+        if (strtoupper(trim((string) ($form->appl_type ?? ''))) !== 'R') {
+            return;
+        }
+        if (strtoupper(trim((string) ($form->app_status ?? ''))) !== 'QU') {
+            return;
+        }
+
+        $request->attributes->set('returned_renewal_save', true);
+    }
+
+    private function isReturnedRenewalSave(Request $request): bool
+    {
+        return $request->attributes->get('returned_renewal_save') === true;
+    }
+
+    /**
      * Renewal submit: store a full experience snapshot on the renewal application_id.
      * Copied parent rows keep the parent document path (no re-upload). Newly chosen files
      * are stored under FORM_S/RENEWAL/…. Parent cc_exp is not updated.
@@ -1945,23 +2023,78 @@ class FormController extends BaseController
         $parent = $workflow->masterApplication($child);
         $parentId = $this->childDocumentSnapshotService()->experienceSourceApplicationId($parent);
         $childId = (string) $child->application_id;
+        $renewalCreatedAt = $child->getRawOriginal('created_at');
+        $returnedRenewal = $this->isReturnedRenewalSave($request);
+        // This renewal's own rows before they are replaced: a posted work_id of a row the applicant added
+        // keeps that row's original created_at, so it stays a new row after every re-save.
+        $priorChildExp = CC_Experience::where('application_id', $childId)->orderBy('exp_id')->get()
+            ->keyBy(fn ($row) => (string) $row->exp_id);
 
         CC_Experience::where('application_id', $childId)->delete();
 
         $copiedSourceIds = [];
+        $usedPriorIds = [];
 
         foreach ($this->getWorkRowIndexes($request) as $key) {
             $workRow = $this->mapWorkExperienceRow($request, $key, $formName);
             $workId = trim((string) ($request->work_id[$key] ?? ''));
+            $priorRow = $workId !== '' ? $priorChildExp->get($workId) : null;
+            if ($priorRow) {
+                $usedPriorIds[$workId] = true;
+            }
             $parentExp = null;
             if ($workId !== '') {
                 $found = CC_Experience::find($workId);
+                // Returned renewal: the posted work_id is this renewal's own (just deleted) row, so find
+                // its parent from the saved row, not from the posted (possibly changed) values.
+                if (! $found && $returnedRenewal) {
+                    $found = $priorRow;
+                }
                 $parentExp = $this->childDocumentSnapshotService()
                     ->resolveParentExperienceFromPostedId($found, $parentId);
+                if (! $parentExp && $returnedRenewal && $priorRow) {
+                    $parentExp = $this->matchParentExperienceFromPostedRow($parentId, [
+                        'org_name' => $priorRow->org_name,
+                        'designation' => $priorRow->designation,
+                        'from_date' => $this->calendarDateYmd($priorRow->from_date),
+                        'to_date' => $this->calendarDateYmd($priorRow->to_date),
+                    ], $copiedSourceIds);
+                }
+            }
+            // Returned renewal: the same old row posted twice (e.g. a repeated work_id) is copied once only;
+            // the repeat is handled as a NEW row.
+            if ($returnedRenewal && $parentExp && isset($copiedSourceIds[(int) $parentExp->exp_id])) {
+                $parentExp = null;
             }
             if (! $parentExp) {
                 $parentExp = $this->matchParentExperienceFromPostedRow($parentId, $workRow, $copiedSourceIds);
             }
+
+            // Returned renewal: an old row whose parent has a blank organisation / address / designation /
+            // From date is fully editable on the page, so the posted row is saved as a NEW row. Its parent is
+            // still marked as handled so the bare parent copy is not restored next to it.
+            $parentHasBlank = $returnedRenewal && $parentExp && $this->parentExperienceHasBlank($parentExp, $formName);
+            if ($parentHasBlank) {
+                $copiedSourceIds[(int) $parentExp->exp_id] = true;
+                $parentExp = null;
+            }
+
+            // created_at: an old row keeps the parent row's date, a row added in this renewal keeps its
+            // original date, a brand-new row gets now() (Eloquent default).
+            $keepCreatedAt = null;
+            if ($parentExp) {
+                $keepCreatedAt = OldRowChecker::keepParentCreatedDate(
+                    $parentExp->getRawOriginal('created_at'),
+                    $renewalCreatedAt
+                );
+            } elseif ($priorRow) {
+                $keepCreatedAt = OldRowChecker::toDateText($priorRow->getRawOriginal('created_at'));
+                // A blank-parent row saved earlier with the parent's (old) date now becomes new: now().
+                if ($parentHasBlank && OldRowChecker::isOldRow($keepCreatedAt, $renewalCreatedAt)) {
+                    $keepCreatedAt = null;
+                }
+            }
+            $createdAtPayload = $keepCreatedAt !== null ? ['created_at' => $keepCreatedAt] : [];
 
             $isTillDateRow = $parentExp && (
                 (int) ($parentExp->work_to_till_date ?? 0) === 1
@@ -1969,6 +2102,13 @@ class FormController extends BaseController
             );
             if ($isTillDateRow) {
                 $workRow = $this->overlayLockedTillDateExperienceFromParent($workRow, $parentExp);
+                if ($returnedRenewal) {
+                    // Old till-date row: duration from the final (parent) From date and the posted To date,
+                    // not from the client's work_experience_total[].
+                    $workRow = $this->recountExperienceDuration($workRow);
+                }
+            } elseif ($parentExp && $returnedRenewal) {
+                $workRow = $this->useParentExperienceValues($workRow, $parentExp);
             }
 
             $orgName = trim((string) ($workRow['org_name'] ?? $workRow['company_name'] ?? ''));
@@ -1997,30 +2137,14 @@ class FormController extends BaseController
                     || ! empty($pendingDocs['pending_relieve_upload']);
                 if (! $isTillDateRow && ! $hasPendingUpload) {
                     $copiedSourceIds[(int) $parentExp->exp_id] = true;
-                    CC_Experience::create([
-                        'login_id' => $loginId,
-                        'application_id' => $childId,
-                        'emp_type' => $parentExp->emp_type,
-                        'emp_cate' => $parentExp->emp_cate,
-                        'member_name' => $parentExp->member_name,
-                        'org_name' => $parentExp->org_name,
-                        'org_address' => $parentExp->org_address,
-                        'designation' => $parentExp->designation,
-                        'from_date' => $this->calendarDateYmd($parentExp->from_date),
-                        'to_date' => $this->calendarDateYmd($parentExp->to_date),
-                        'work_to_till_date' => (int) ($parentExp->work_to_till_date ?? 0),
-                        'total_y' => $parentExp->total_y,
-                        'total_m' => $parentExp->total_m,
-                        'total_d' => $parentExp->total_d,
-                        'total_exp' => numeric_total_exp_years($parentExp->total_exp) ?? $parentExp->total_exp,
-                        'nature_work' => $parentExp->nature_work,
-                        'voltage_level' => $parentExp->voltage_level,
-                        'transformer_kva' => $parentExp->transformer_kva,
-                        'board_meeting_details' => $parentExp->board_meeting_details,
-                        'board_meeting_date' => $this->calendarDateYmd($parentExp->board_meeting_date),
-                        'support_document' => $parentExp->support_document,
-                        'relieve_document' => $parentExp->relieve_document ?? $parentExp->releive_document,
-                    ]);
+                    // Returned renewal: keep documents already replaced on this renewal's saved row.
+                    $this->copyOldExperienceRow(
+                        $parentExp,
+                        $returnedRenewal ? $priorRow : null,
+                        $loginId,
+                        $childId,
+                        $createdAtPayload
+                    );
                     continue;
                 }
             }
@@ -2063,7 +2187,8 @@ class FormController extends BaseController
                 [
                     'login_id' => $loginId,
                     'application_id' => $childId,
-                ]
+                ],
+                $createdAtPayload
             ));
 
             if (! empty($documents['pending_support_upload']) || ! empty($documents['pending_relieve_upload'])) {
@@ -2077,6 +2202,42 @@ class FormController extends BaseController
             }
         }
 
+        // Returned renewal: old rows can be absent from the POST (their inputs are disabled on the page).
+        // Keep this renewal's own saved copy of such a row (dates / relieving / replaced documents) instead
+        // of re-copying the bare parent row below.
+        $savedByParent = [];
+        if ($returnedRenewal) {
+            // Old saved rows first, so a removed NEW row that looks like a parent row never wins. A saved row
+            // that is NEW by its date is only used when the dates cannot tell (renewal saved before dates
+            // were kept, see OldRowChecker::needParentMatch).
+            $savedDatesUnclear = OldRowChecker::needParentMatch(
+                $priorChildExp->map(fn ($row) => $row->getRawOriginal('created_at'))->all(),
+                $renewalCreatedAt
+            );
+            foreach ($this->savedRowsOldFirst($priorChildExp, $renewalCreatedAt) as $savedId => $savedRow) {
+                if (isset($usedPriorIds[(string) $savedId])) {
+                    continue;
+                }
+                if (! $savedDatesUnclear
+                    && ! OldRowChecker::isOldRow($savedRow->getRawOriginal('created_at'), $renewalCreatedAt)
+                ) {
+                    continue;
+                }
+                $savedParent = $this->childDocumentSnapshotService()
+                    ->resolveParentExperienceFromPostedId($savedRow, $parentId)
+                    ?? $this->matchParentExperienceFromPostedRow($parentId, [
+                        'org_name' => $savedRow->org_name,
+                        'designation' => $savedRow->designation,
+                        'from_date' => $this->calendarDateYmd($savedRow->from_date),
+                        'to_date' => $this->calendarDateYmd($savedRow->to_date),
+                    ], []);
+                $savedParentId = $savedParent ? (int) $savedParent->exp_id : 0;
+                if ($savedParentId > 0 && ! isset($savedByParent[$savedParentId])) {
+                    $savedByParent[$savedParentId] = $savedRow;
+                }
+            }
+        }
+
         foreach (CC_Experience::where('application_id', $parentId)->orderBy('exp_id')->get() as $parentExp) {
             $parentExpId = (int) ($parentExp->exp_id ?? 0);
             if ($parentExpId <= 0 || isset($copiedSourceIds[$parentExpId])) {
@@ -2086,6 +2247,21 @@ class FormController extends BaseController
             $orgName = trim((string) ($parentExp->org_name ?? ''));
             $designation = trim((string) ($parentExp->designation ?? ''));
             if ($orgName === '' || $designation === '') {
+                continue;
+            }
+
+            $oldRowCreatedAt = OldRowChecker::keepParentCreatedDate(
+                $parentExp->getRawOriginal('created_at'),
+                $renewalCreatedAt
+            );
+            if ($returnedRenewal) {
+                $this->copyOldExperienceRow(
+                    $parentExp,
+                    $savedByParent[$parentExpId] ?? null,
+                    $loginId,
+                    $childId,
+                    $oldRowCreatedAt !== null ? ['created_at' => $oldRowCreatedAt] : []
+                );
                 continue;
             }
 
@@ -2112,8 +2288,154 @@ class FormController extends BaseController
                 'board_meeting_date' => $this->calendarDateYmd($parentExp->board_meeting_date),
                 'support_document' => $parentExp->support_document,
                 'relieve_document' => $parentExp->relieve_document ?? $parentExp->releive_document,
-            ]);
+            ] + ($oldRowCreatedAt !== null ? ['created_at' => $oldRowCreatedAt] : []));
         }
+    }
+
+    /**
+     * Parent education row with a blank level / institute / month / year / certificate no (OldRowChecker).
+     */
+    private function parentEducationHasBlank(CC_Education $parentEdu): bool
+    {
+        return OldRowChecker::hasBlankEducationField([
+            'educational_level' => $parentEdu->educational_level,
+            'institute_name' => $parentEdu->institute_name,
+            'month_passing' => $parentEdu->month_passing,
+            'year_of_passing' => $parentEdu->year_of_passing,
+            'certificate_no' => $parentEdu->certificate_no,
+        ]);
+    }
+
+    /**
+     * Parent experience row with a blank organisation / designation / From date, or (Forms S / W / WH) a
+     * blank organisation address (OldRowChecker). Form P stores no address, so it is not checked there.
+     */
+    private function parentExperienceHasBlank(CC_Experience $parentExp, ?string $formName): bool
+    {
+        return OldRowChecker::hasBlankExperienceField([
+            'org_name' => $parentExp->org_name,
+            'emp_cate' => $parentExp->emp_cate,
+            'org_address' => $parentExp->org_address,
+            'designation' => $parentExp->designation,
+            'from_date' => $this->calendarDateYmd($parentExp->from_date),
+        ], ! FormPSchema::isFormP($formName));
+    }
+
+    /**
+     * This renewal's saved rows (keyed by id, already in id order) with rows older than the renewal start
+     * (old rows, see OldRowChecker) first; id order is kept inside each group.
+     *
+     * @param  \Illuminate\Support\Collection<string, \Illuminate\Database\Eloquent\Model>  $savedRows
+     * @return array<string, \Illuminate\Database\Eloquent\Model>
+     */
+    private function savedRowsOldFirst($savedRows, mixed $renewalCreatedAt): array
+    {
+        $old = [];
+        $other = [];
+        foreach ($savedRows as $id => $row) {
+            if (OldRowChecker::isOldRow($row->getRawOriginal('created_at'), $renewalCreatedAt)) {
+                $old[(string) $id] = $row;
+            } else {
+                $other[(string) $id] = $row;
+            }
+        }
+
+        return $old + $other;
+    }
+
+    /**
+     * Old till-date experience row: recount total_y / total_m / total_d and total_exp on the server from the
+     * final From date and To date (Till date = today), with the same helpers the normal save uses
+     * (workExperienceCalendarYmd, numeric_total_exp_years). Unchanged when the dates cannot be counted.
+     *
+     * @param  array<string, mixed>  $workRow
+     * @return array<string, mixed>
+     */
+    private function recountExperienceDuration(array $workRow): array
+    {
+        $from = $this->calendarDateYmd($workRow['from_date'] ?? null);
+        $to = $this->calendarDateYmd($workRow['to_date'] ?? null);
+        if ($to === null && (int) ($workRow['work_to_till_date'] ?? 0) === 1) {
+            $to = $this->calendarDateYmd($this->today);
+        }
+
+        $ymd = $this->workExperienceCalendarYmd($from, $to);
+        if ($ymd === null) {
+            return $workRow;
+        }
+
+        $workRow['total_y'] = $ymd['y'];
+        $workRow['total_m'] = $ymd['m'];
+        $workRow['total_d'] = $ymd['d'];
+        $total = numeric_total_exp_years($ymd['y'].'.'.$ymd['m'].'.'.$ymd['d']);
+        $workRow['total_exp'] = $total;
+        $workRow['experience'] = $total ?? '';
+
+        return $workRow;
+    }
+
+    /**
+     * Insert an old (copied) experience row on the renewal: text values from the parent row. When this
+     * renewal's own saved copy is given, its documents are kept, and for a till-date parent row also the
+     * editable Till date / To date / duration (the only fields the applicant may change on an old row).
+     *
+     * @param  array<string, string>  $createdAtPayload
+     */
+    private function copyOldExperienceRow(
+        CC_Experience $parentExp,
+        ?CC_Experience $savedRow,
+        string $loginId,
+        string $childId,
+        array $createdAtPayload
+    ): CC_Experience {
+        $payload = [
+            'login_id' => $loginId,
+            'application_id' => $childId,
+            'emp_type' => $parentExp->emp_type,
+            'emp_cate' => $parentExp->emp_cate,
+            'member_name' => $parentExp->member_name,
+            'org_name' => $parentExp->org_name,
+            'org_address' => $parentExp->org_address,
+            'designation' => $parentExp->designation,
+            'from_date' => $this->calendarDateYmd($parentExp->from_date),
+            'to_date' => $this->calendarDateYmd($parentExp->to_date),
+            'work_to_till_date' => (int) ($parentExp->work_to_till_date ?? 0),
+            'total_y' => $parentExp->total_y,
+            'total_m' => $parentExp->total_m,
+            'total_d' => $parentExp->total_d,
+            'total_exp' => numeric_total_exp_years($parentExp->total_exp) ?? $parentExp->total_exp,
+            'nature_work' => $parentExp->nature_work,
+            'voltage_level' => $parentExp->voltage_level,
+            'transformer_kva' => $parentExp->transformer_kva,
+            'board_meeting_details' => $parentExp->board_meeting_details,
+            'board_meeting_date' => $this->calendarDateYmd($parentExp->board_meeting_date),
+            'support_document' => $parentExp->support_document,
+            'relieve_document' => $parentExp->relieve_document ?? $parentExp->releive_document,
+        ];
+
+        if ($savedRow) {
+            $savedSupport = trim((string) ($savedRow->support_document ?? ''));
+            if ($savedSupport !== '') {
+                $payload['support_document'] = $savedRow->support_document;
+            }
+            $savedRelieve = trim((string) ($savedRow->relieve_document ?? ''));
+            if ($savedRelieve !== '') {
+                $payload['relieve_document'] = $savedRow->relieve_document;
+            }
+
+            $parentIsTillDate = (int) ($parentExp->work_to_till_date ?? 0) === 1
+                || (! empty($parentExp->from_date) && empty($parentExp->to_date));
+            if ($parentIsTillDate) {
+                $payload['to_date'] = $this->calendarDateYmd($savedRow->to_date);
+                $payload['work_to_till_date'] = (int) ($savedRow->work_to_till_date ?? 0);
+                $payload['total_y'] = $savedRow->total_y;
+                $payload['total_m'] = $savedRow->total_m;
+                $payload['total_d'] = $savedRow->total_d;
+                $payload['total_exp'] = numeric_total_exp_years($savedRow->total_exp) ?? $savedRow->total_exp;
+            }
+        }
+
+        return CC_Experience::create($payload + $createdAtPayload);
     }
 
     /**
@@ -2185,13 +2507,18 @@ class FormController extends BaseController
         $parent = $workflow->masterApplication($child);
         $parentId = $snapshot->educationSourceApplicationId($parent);
         $childId = (string) $child->application_id;
-        // Renewal draft lock (draft_renewal_submit only, never a returned renewal): remember the draft's own rows
-        // before they are replaced, so a reopened draft's posted edu_id still identifies a carried-over row.
-        $renewalDraftLock = strtoupper(trim((string) $formName)) === 'S'
-            && $request->attributes->get('renewal_draft_lock') === true;
-        $priorChildEdu = $renewalDraftLock
-            ? CC_Education::where('application_id', $childId)->get()->keyBy(fn ($row) => (string) $row->edu_id)
-            : collect();
+        $renewalCreatedAt = $child->getRawOriginal('created_at');
+        // Rows stay locked on two flows: the Form S renewal draft (draft_renewal_submit, renewal_draft_lock) and
+        // a returned (QU) renewal of Form S / W / WH / P (markReturnedRenewalSave). The first renewal submit of
+        // W / WH / P and every N / D / A application are not locked.
+        $returnedRenewal = $this->isReturnedRenewalSave($request);
+        $renewalDraftLock = (strtoupper(trim((string) $formName)) === 'S'
+            && $request->attributes->get('renewal_draft_lock') === true)
+            || $returnedRenewal;
+        // This renewal's own rows before they are replaced: a posted edu_id still identifies an old (copied)
+        // row, and a row the applicant added keeps its original created_at.
+        $priorChildEdu = CC_Education::where('application_id', $childId)->orderBy('edu_id')->get()
+            ->keyBy(fn ($row) => (string) $row->edu_id);
 
         CC_Education::where('application_id', $childId)->delete();
 
@@ -2207,27 +2534,62 @@ class FormController extends BaseController
 
             $eduId = trim((string) ($request->edu_id[$key] ?? ''));
             $postedEdu = $eduId !== '' ? CC_Education::find($eduId) : null;
-            $parentEdu = $snapshot->resolveParentEducationFromPostedId($postedEdu, $parentId, $levelName);
+            $priorRow = $eduId !== '' ? $priorChildEdu->get($eduId) : null;
+            // Returned renewal: the posted edu_id is this renewal's own (just deleted) row, so find its parent
+            // from the saved row (level + institute), not from the posted (possibly changed) level.
+            $parentEdu = $snapshot->resolveParentEducationFromPostedId(
+                $postedEdu ?? ($returnedRenewal ? $priorRow : null),
+                $parentId,
+                $levelName
+            );
             // Form S renewal draft: a carried-over row is read-only on the page, so its recorded text values win
             // over the post (a blank recorded value may still be filled in). Documents keep their own replace flow.
             // Carried over = the posted edu_id is the parent row itself, or a row (e.g. this draft's own, already
             // replaced above) with the parent row's level + institute. A row matched only by the posted
             // educational_level (no / unknown edu_id) is left as posted.
-            $carriedOver = false;
-            if ($renewalDraftLock && $parentEdu && $eduId !== '') {
-                $sourceRow = $postedEdu ?? $priorChildEdu->get($eduId);
-                $carriedOver = $sourceRow
+            // isOldRow (any renewal) decides the created_at kept on the copy; the parent values are only
+            // forced on the locked flows ($renewalDraftLock).
+            $isOldRow = false;
+            if ($parentEdu && $eduId !== '') {
+                $sourceRow = $postedEdu ?? $priorRow;
+                $isOldRow = $sourceRow
                     && ((string) $sourceRow->edu_id === (string) $parentEdu->edu_id
                         || (strcasecmp(trim((string) $sourceRow->educational_level), trim((string) $parentEdu->educational_level)) === 0
                             && strcasecmp(trim((string) $sourceRow->institute_name), trim((string) $parentEdu->institute_name)) === 0));
             }
+            $parentHasBlank = false;
+            if ($returnedRenewal) {
+                // The same old row posted twice is copied once only; the repeat is a NEW row.
+                if ($isOldRow && isset($copiedSourceIds[(int) $parentEdu->edu_id])) {
+                    $isOldRow = false;
+                }
+                // Form P: an old row whose parent has any blank of level / institute / month / year /
+                // certificate no is fully editable on the page, so all posted values are kept (NEW row). Its
+                // parent is still marked as handled so the bare parent copy is not restored next to it.
+                if ($isOldRow && FormPSchema::isFormP($formName) && $this->parentEducationHasBlank($parentEdu)) {
+                    $copiedSourceIds[(int) $parentEdu->edu_id] = true;
+                    $isOldRow = false;
+                    $parentHasBlank = true;
+                }
+                // A row that is not really old (blank / fake edu_id, or matched only by level) is a NEW row:
+                // it must not claim the parent row (so the real old row is restored below) or borrow its values.
+                if (! $isOldRow) {
+                    $parentEdu = null;
+                }
+            }
+            $carriedOver = $renewalDraftLock && $isOldRow;
+            if ($carriedOver && $returnedRenewal && trim((string) ($parentEdu->educational_level ?? '')) !== '') {
+                $levelName = trim((string) $parentEdu->educational_level);
+            }
             if ($carriedOver) {
+                // Only a non-blank parent value wins; a blank parent value (or month outside 1-12, year 0)
+                // takes the posted value, so the applicant can fill it in.
                 $institute = trim((string) ($parentEdu->institute_name ?? '')) !== ''
                     ? trim((string) $parentEdu->institute_name) : $institute;
-                $monthRaw = ($parentEdu->month_passing ?? '') !== '' && $parentEdu->month_passing !== null
-                    ? $parentEdu->month_passing : $monthRaw;
-                $year = trim((string) ($parentEdu->year_of_passing ?? '')) !== ''
-                    ? $parentEdu->year_of_passing : $year;
+                $parentMonth = (int) ltrim(trim((string) ($parentEdu->month_passing ?? '')), '0');
+                $monthRaw = ($parentMonth >= 1 && $parentMonth <= 12) ? $parentEdu->month_passing : $monthRaw;
+                $parentYear = trim((string) ($parentEdu->year_of_passing ?? ''));
+                $year = ($parentYear !== '' && $parentYear !== '0') ? $parentEdu->year_of_passing : $year;
                 $certificateNo = trim((string) ($parentEdu->certificate_no ?? '')) !== ''
                     ? $parentEdu->certificate_no : $certificateNo;
             }
@@ -2271,7 +2633,23 @@ class FormController extends BaseController
                 $uploadToStore = $parentEdu->upload_document;
             }
 
-            $education = CC_Education::create([
+            // created_at: an old row keeps the parent row's date, a row added in this renewal keeps its
+            // original date, a brand-new row gets now() (Eloquent default).
+            $keepCreatedAt = null;
+            if ($isOldRow) {
+                $keepCreatedAt = OldRowChecker::keepParentCreatedDate(
+                    $parentEdu->getRawOriginal('created_at'),
+                    $renewalCreatedAt
+                );
+            } elseif ($priorRow) {
+                $keepCreatedAt = OldRowChecker::toDateText($priorRow->getRawOriginal('created_at'));
+                // A blank-parent row saved earlier with the parent's (old) date now becomes new: now().
+                if ($parentHasBlank && OldRowChecker::isOldRow($keepCreatedAt, $renewalCreatedAt)) {
+                    $keepCreatedAt = null;
+                }
+            }
+
+            $education = CC_Education::create(($keepCreatedAt !== null ? ['created_at' => $keepCreatedAt] : []) + [
                 'login_id' => $loginId,
                 'application_id' => $childId,
                 'educational_level' => $levelName,
@@ -2305,7 +2683,60 @@ class FormController extends BaseController
             }
         }
 
-        $snapshot->copyParentEducationToChild($child, $loginId, $copiedSourceIds);
+        // Returned renewal: an old row missing from the POST keeps this renewal's saved copy (parent text values,
+        // its own replaced document) instead of the bare parent row copied below.
+        if ($returnedRenewal) {
+            $postedEduIds = array_flip(array_map(
+                static fn ($v) => trim((string) $v),
+                array_values((array) ($request->edu_id ?? []))
+            ));
+            // Old saved rows first; a saved row that is NEW by its date is only used when the dates cannot tell.
+            $savedDatesUnclear = OldRowChecker::needParentMatch(
+                $priorChildEdu->map(fn ($row) => $row->getRawOriginal('created_at'))->all(),
+                $renewalCreatedAt
+            );
+            foreach ($this->savedRowsOldFirst($priorChildEdu, $renewalCreatedAt) as $savedId => $savedRow) {
+                if (isset($postedEduIds[(string) $savedId])) {
+                    continue;
+                }
+                if (! $savedDatesUnclear
+                    && ! OldRowChecker::isOldRow($savedRow->getRawOriginal('created_at'), $renewalCreatedAt)
+                ) {
+                    continue;
+                }
+                $savedParent = $snapshot->resolveParentEducationFromPostedId(
+                    $savedRow,
+                    $parentId,
+                    (string) ($savedRow->educational_level ?? '')
+                );
+                if (! $savedParent || isset($copiedSourceIds[(int) $savedParent->edu_id])
+                    || strcasecmp(trim((string) $savedRow->educational_level), trim((string) $savedParent->educational_level)) !== 0
+                    || strcasecmp(trim((string) $savedRow->institute_name), trim((string) $savedParent->institute_name)) !== 0
+                ) {
+                    continue;
+                }
+                $keepCreatedAt = OldRowChecker::keepParentCreatedDate(
+                    $savedParent->getRawOriginal('created_at'),
+                    $renewalCreatedAt
+                );
+                CC_Education::create(($keepCreatedAt !== null ? ['created_at' => $keepCreatedAt] : []) + [
+                    'login_id' => $loginId,
+                    'application_id' => $childId,
+                    'educational_level' => $savedParent->educational_level,
+                    'institute_name' => $savedParent->institute_name,
+                    'month_passing' => $savedParent->month_passing,
+                    'year_of_passing' => $savedParent->year_of_passing,
+                    'certificate_no' => $savedParent->certificate_no,
+                    'upload_document' => trim((string) ($savedRow->upload_document ?? '')) !== ''
+                        ? $savedRow->upload_document
+                        : $savedParent->upload_document,
+                    'status' => $savedParent->status,
+                ]);
+                $copiedSourceIds[(int) $savedParent->edu_id] = true;
+            }
+        }
+
+        $snapshot->copyParentEducationToChild($child, $loginId, $copiedSourceIds, true);
     }
 
     /**
@@ -3175,9 +3606,17 @@ class FormController extends BaseController
         $applicationDetails = $this->normalizeCcMetaRowForEdit((object) $ccMeta->toArray());
         $applicationDetails = $this->enrichCcMetaProofFieldsForEdit($applicationDetails, $proofOwnerId);
 
-        $eduDetails = CC_Education::where('application_id', $eduOwnerId)
+        $eduModels = CC_Education::where('application_id', $eduOwnerId)
             ->orderByDesc('year_of_passing')
-            ->get()
+            ->get();
+        $expModels = CC_Experience::where('application_id', $expOwnerId)
+            ->orderBy('exp_id')
+            ->get();
+        // Every row gets is_old_row (true = copied from the previous certificate; renewal only) before the
+        // rows are turned into plain objects (the flag is copied by toArray()).
+        app(OldRowFlags::class)->markOldRows($ccMeta, $eduModels, $expModels);
+
+        $eduDetails = $eduModels
             ->map(function (CC_Education $edu) {
                 $row = (object) $edu->toArray();
                 $row->id = $edu->edu_id;
@@ -3185,9 +3624,7 @@ class FormController extends BaseController
                 return $row;
             });
 
-        $expDetails = CC_Experience::where('application_id', $expOwnerId)
-            ->orderBy('exp_id')
-            ->get()
+        $expDetails = $expModels
             ->map(function (CC_Experience $exp) {
                 $row = (object) $exp->toArray();
                 $row->id = $exp->exp_id;
@@ -3625,6 +4062,8 @@ class FormController extends BaseController
                 ->where('application_id', $appl_id)
                 ->orderBy('exp_id', 'asc')
                 ->get();
+            // Legacy (non-CC) application: never a CC renewal, so no row is old (is_old_row = false).
+            app(OldRowFlags::class)->markOldRows(null, $edu_details, $exp_details);
         }
 
         $this->decryptPanForDisplay($application_details);
@@ -3750,6 +4189,7 @@ class FormController extends BaseController
         }
 
         $this->pruneHiddenFormSCurrentSectionLegacyRows($request);
+        SelfEmployedWorkRows::normaliseRequest($request);
         $this->fillBoardMemberExperienceYearPlaceholders($request);
         $this->prepareFormPRequest($request);
         $this->prepareFormSApplicantInput($request);
@@ -4316,6 +4756,7 @@ class FormController extends BaseController
         }
 
         $this->pruneHiddenFormSCurrentSectionLegacyRows($request);
+        SelfEmployedWorkRows::normaliseRequest($request);
         $this->fillBoardMemberExperienceYearPlaceholders($request);
         $this->prepareFormPRequest($request);
         $this->prepareFormSApplicantInput($request);
@@ -4330,6 +4771,8 @@ class FormController extends BaseController
         if (!$existingForm) {
             return response()->json(['status' => 'error', 'message' => 'Draft not found!'], 404);
         }
+        // Returned (QU) renewal: old rows copied from the previous certificate stay locked on save.
+        $this->markReturnedRenewalSave($request, $existingForm);
 
         $uploadPhotoRule = (! $existingPhoto || empty($existingPhoto->upload_path))
             ? 'image|mimes:jpg,jpeg,png|max:50'
@@ -4982,6 +5425,7 @@ class FormController extends BaseController
         }
 
         $this->pruneHiddenFormSCurrentSectionLegacyRows($request);
+        SelfEmployedWorkRows::normaliseRequest($request);
         $this->fillBoardMemberExperienceYearPlaceholders($request);
         $this->prepareFormPRequest($request);
         $this->prepareFormSApplicantInput($request);
@@ -5358,6 +5802,7 @@ class FormController extends BaseController
         }
 
         $this->pruneHiddenFormSCurrentSectionLegacyRows($request);
+        SelfEmployedWorkRows::normaliseRequest($request);
         $this->fillBoardMemberExperienceYearPlaceholders($request);
         $this->prepareFormPRequest($request);
         // Form S renewal draft: read-only identity / Q8 / Q9 fields come from the parent application, age from
@@ -5697,6 +6142,7 @@ public function update(Request $request, $id)
         }
 
         $this->pruneHiddenFormSCurrentSectionLegacyRows($request);
+        SelfEmployedWorkRows::normaliseRequest($request);
         $this->fillBoardMemberExperienceYearPlaceholders($request);
         $this->prepareFormPRequest($request);
         $this->prepareFormSApplicantInput($request);
@@ -5712,6 +6158,8 @@ public function update(Request $request, $id)
         if (!$existingForm && $applicationId) {
             return response()->json(['status' => 'error', 'message' => 'Draft not found!'], 404);
         }
+        // Returned (QU) renewal (the Form P returned submit comes through here): old rows stay locked on save.
+        $this->markReturnedRenewalSave($request, $existingForm);
 
         $uploadPhotoRule = (! $existingPhoto || empty($existingPhoto->upload_path))
             ? 'image|mimes:jpg,jpeg,png|max:50'
@@ -6784,7 +7232,57 @@ public function update(Request $request, $id)
             return response()->json(['status' => 'error', 'message' => $contractorErr], 422);
         }
 
+        if (FormWHSchema::isFormWH($request->form_name ?? '')) {
+            $errors = FormWHApplicantRules::firstIssueBeforeHelperExamErrors(
+                $this->digitizationFirstIssueYmd($loginId, $tempAppId, $appId),
+                (array) $request->input('educational_level', []),
+                (array) $request->input('year_of_passing', [])
+            );
+            if ($errors !== []) {
+                return response()->json(['status' => 'error', 'message' => reset($errors), 'errors' => $errors], 422);
+            }
+        }
+
         return null;
+    }
+
+    /**
+     * Date of First Issue (Y-m-d) of the digitisation TEMP row for this application, else null.
+     * Looks up the row linked by application_id first; when none is linked yet (assertCanSave
+     * also accepts an unlinked TEMP row) falls back to the posted cc_digitization_temp_id,
+     * mirroring CcDigitizationLinkService::linkToApplication()'s match.
+     */
+    private function digitizationFirstIssueYmd(?string $loginId, string $tempAppId, string $applicationId): ?string
+    {
+        $loginId = trim((string) $loginId);
+        $tempAppId = trim($tempAppId);
+        $applicationId = trim($applicationId);
+        if ($loginId === '') {
+            return null;
+        }
+
+        $row = null;
+        if ($applicationId !== '') {
+            $row = Tnelb_CC_Digitization::where('login_id', $loginId)
+                ->where('application_id', $applicationId)
+                ->orderByDesc('id')
+                ->first();
+        }
+
+        if (! $row && $tempAppId !== '') {
+            $row = Tnelb_CC_Digitization::where('login_id', $loginId)
+                ->where('temp_app_id', $tempAppId)
+                ->where(function ($q) use ($applicationId) {
+                    $q->whereNull('application_id');
+                    if ($applicationId !== '') {
+                        $q->orWhere('application_id', $applicationId);
+                    }
+                })
+                ->orderByDesc('id')
+                ->first();
+        }
+
+        return $row ? CalendarDate::ymd($row->fissue) : null;
     }
 
     /**
@@ -6929,6 +7427,12 @@ public function update(Request $request, $id)
             return;
         }
 
+        if (is_string($postedFormName)
+            && (FormWSchema::isFormW($postedFormName) || FormWHSchema::isFormWH($postedFormName))) {
+            $this->prepareFormWApplicantInput($request);
+            return;
+        }
+
         if (strtoupper(trim((string) $request->input('form_name', ''))) !== 'S') {
             return;
         }
@@ -6996,6 +7500,24 @@ public function update(Request $request, $id)
                 ];
             }
         }
+
+        if ($merge !== []) {
+            $request->merge($merge);
+        }
+    }
+
+
+    private function prepareFormWApplicantInput(Request $request): void
+    {
+        $dobYmd = $this->calendarDateYmd(is_scalar($request->input('d_o_b')) ? $request->input('d_o_b') : null);
+        $merge = FormPApplicantRules::normalisedInput(
+            [
+                'appl_type' => $request->input('appl_type'),
+            ] + ($request->has('fathers_name') ? ['fathers_name' => $request->input('fathers_name')] : []),
+            $this->formSApplTypeForRequest($request),
+            $dobYmd,
+            now()->toDateString()
+        );
 
         if ($merge !== []) {
             $request->merge($merge);
@@ -7122,7 +7644,8 @@ public function update(Request $request, $id)
     }
 
     /**
-     * Form S Q8 / Q9 certificate numbers and the structured address parts.
+     * Form S Q8 / Q9 certificate numbers, the structured address parts and (Form S / W / WH) the
+     * work-row contractor licence numbers (WorkLicenceNumber).
      * Adds to $validator when given, otherwise throws (422 JSON for AJAX, like $request->validate()).
      */
     private function validateCertificateNumbersAndAddress(
@@ -7143,7 +7666,9 @@ public function update(Request $request, $id)
                         : [])
                     + FormSApplicantRules::futureDateErrors($input, $today)
                 : [])
-            + ApplicantAddressParts::errors($input, $requireComplete);
+            + ApplicantAddressParts::errors($input, $requireComplete)
+            // Form S / W / WH work rows: contractor Licence No letters/digits, max 20 (every save path, renewal too).
+            + WorkLicenceNumber::errors($input);
 
         if ($errors === []) {
             return;

@@ -13,6 +13,7 @@
     $hideUploadWhenDocExists = !empty($hideUploadWhenDocExists);
     $isAlterationMode = !empty($isAlterationMode);
     $lockExistingRows = !empty($lockExistingRows) || $isAlterationMode;
+    $lockOldRowsOnly = !empty($lockOldRowsOnly);
     $showContractorNotice = !empty($showContractorNotice);
     $contractorDetails = $contractorDetails ?? null;
     $hasContractorDetails = $showContractorNotice
@@ -56,6 +57,7 @@
         'hideUploadWhenDocExists' => $hideUploadWhenDocExists,
         'isAlterationMode' => $isAlterationMode,
         'lockExistingRows' => $lockExistingRows,
+        'lockOldRowsOnly' => $lockOldRowsOnly,
     ])
 </div>
 

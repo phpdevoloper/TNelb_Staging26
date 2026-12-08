@@ -206,7 +206,9 @@
         'lines' => [[
             'text' => \App\Support\FormDisplayName::adminTitle(
                 $user_entry->form_name ?? $formName,
-                'Form: '.($user_entry->form_name ?? $formName).', License: '.($user_entry->license_name ?? ($applicant->license_name ?: '—'))
+                in_array(strtoupper((string) ($user_entry->form_name ?? $formName)), ['W', 'WH'], true)
+                    ? 'Form '.strtoupper((string) ($user_entry->form_name ?? $formName)).', Certificate '.($user_entry->license_name ?? ($applicant->license_name ?: '—'))
+                    : 'Form: '.($user_entry->form_name ?? $formName).', License: '.($user_entry->license_name ?? ($applicant->license_name ?: '—'))
             ),
             'kind' => 'plain',
         ]],
@@ -510,6 +512,9 @@
                                 @if($statusTone === 'ok')
                                     <span class="cav-avatar-check"><i class="fa fa-check"></i></span>
                                 @endif
+                                @if(in_array($formName, ['W', 'WH'], true))
+                                    <div style="font-size:11px;text-align:center;">Photo</div>
+                                @endif
                             </div>
                             <div class="cav-identity-main">
                                 <h2>{{ $applicant->applicant_name ?: 'Applicant' }}</h2>
@@ -635,7 +640,7 @@
                             @if(($cc_digitization->qc_det ?? '') == '1')
                                 <div class="cav-facts mt-2">
                                     <div class="cav-fact"><span>Grade</span><b>{{ $cc_digitization->cl_type }}</b></div>
-                                    <div class="cav-fact"><span>Licence number</span><b>{{ $cc_digitization->licence_no }}</b></div>
+                                    <div class="cav-fact"><span>{{ in_array($formName, ['W', 'WH'], true) ? 'Certificate number' : 'Licence number' }}</span><b>{{ $cc_digitization->licence_no }}</b></div>
                                     <div class="cav-fact"><span>Contractor</span><b>{{ $cc_digitization->contractor_name }}</b></div>
                                 </div>
                                 @if(!empty($cc_digitization->qc_doc))

@@ -1136,7 +1136,7 @@
     }
     .work-exp-wrap .work-card-field-hint {
         font-size: .62rem !important;
-        color: var(--wx-muted) !important;
+        color: #28a745 !important;
     }
     .work-exp-wrap .work-card-till-toggle {
         font-size: .66rem !important;

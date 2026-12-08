@@ -8,7 +8,8 @@
 --}}
 @php
     $eduSaved = $eduRow !== null;
-    $eduLocked = $eduLockSaved && $eduSaved && (int) data_get($eduRow, 'id', 0) > 0;
+    $eduLocked = $eduSaved && (int) data_get($eduRow, 'id', 0) > 0
+        && ($eduLockSaved || (! empty($eduLockOldOnly) && ! empty(data_get($eduRow, 'is_old_row'))));
     $eduLevel = data_get($eduRow, 'educational_level');
     $eduLevel = $eduLevel === 'EX' ? 'EXS' : $eduLevel; // legacy code for Ex Serviceman
     $eduDoc = data_get($eduRow, 'upload_document');
@@ -17,13 +18,17 @@
     $eduMonth = $eduMonth !== '' ? str_pad((string) ((int) $eduMonth), 2, '0', STR_PAD_LEFT) : '';
     $eduYear = data_get($eduRow, 'year_of_passing');
     $eduFileName = $eduTracksIds ? 'education_document[' . $eduIdx . ']' : 'education_document[]';
+    // Returned renewal only (eduLockOldOnly): an old row field that is blank in the saved record stays editable and required.
+    $eduOpenBlank = $eduLocked && ! empty($eduLockOldOnly);
+    $eduBlankClass = fn ($value) => ($eduOpenBlank && in_array(trim((string) $value), ['', '0', '00'], true) ? ' edu-blank-field' : '');
+    $eduBlankCert = $eduOpenBlank && trim((string) (data_get($eduRow, "certificate_no") ?? data_get($eduRow, "percentage", ""))) === "";
 @endphp
 <tr class="education-fields {{ $eduTracksIds ? 'text-center' : '' }} {{ $eduLocked ? 'fs-renew-existing-edu' : '' }}"
     @if ($eduTracksIds) data-edu-index="{{ $eduIdx }}" @endif
     @if ($eduLocked) data-renew-locked="1" @endif>
     <td class="edu-serial text-center">{{ $eduSerial }}</td>
     <td>
-        <select class="form-control" name="educational_level[]">
+        <select class="form-control{{ $eduBlankClass($eduLevel) }}" name="educational_level[]">
             {{-- Not disabled: a disabled selected option is dropped from the POST and shifts educational_level[] out of step with the other row arrays. --}}
             <option value="" {{ empty($eduLevel) ? 'selected' : '' }}>Select Education</option>
             @foreach ($eduLevels as $eduValue => $eduLabel)
@@ -32,12 +37,12 @@
         </select>
     </td>
     <td>
-        <input type="text" class="form-control" name="institute_name[]"
+        <input type="text" class="form-control{{ $eduBlankClass(data_get($eduRow, 'institute_name', '')) }}" name="institute_name[]"
             @unless ($eduTracksIds) maxlength="80" @endunless
             value="{{ data_get($eduRow, 'institute_name', '') }}">
     </td>
     <td>
-        <select name="month_of_passing[]" class="form-control">
+        <select name="month_of_passing[]" class="form-control{{ $eduBlankClass($eduMonth) }}">
             <option value="">Select Month</option>
             @for ($m = 1; $m <= 12; $m++)
                 @php $mv = str_pad((string) $m, 2, '0', STR_PAD_LEFT); @endphp
@@ -46,7 +51,7 @@
         </select>
     </td>
     <td>
-        <select name="year_of_passing[]" class="form-control">
+        <select name="year_of_passing[]" class="form-control{{ $eduBlankClass($eduYear) }}">
             {{-- Renewal/alteration use "" (browser "required" can block it, arrays stay aligned); new/digitization keep "0". --}}
             <option value="{{ $eduTracksIds ? '' : '0' }}" {{ empty($eduYear) ? 'selected' : '' }}>Select Year</option>
             @for ($year = $eduYearMax; $year >= 1900; $year--)
@@ -55,8 +60,8 @@
         </select>
     </td>
     <td>
-        <input type="text" class="form-control certificate-input" name="certificate_no[]" maxlength="20"
-            @if (! $eduLocked) required @endif
+        <input type="text" class="form-control certificate-input{{ $eduBlankCert ? ' edu-blank-field' : '' }}" name="certificate_no[]" maxlength="20"
+            @if (! $eduLocked || $eduBlankCert) required @endif
             value="{{ data_get($eduRow, 'certificate_no') ?? data_get($eduRow, 'percentage', '') }}">
         <span class="error text-danger certificate-error" style="font-size:.75rem;"></span>
     </td>
@@ -80,7 +85,7 @@
                     </div>
                 @else
                     <div class="form-s-file-upload-wrap form-s-file-upload-wrap--combined" data-upload-kind="education">
-                        <input type="file" class="form-control education-file" name="{{ $eduFileName }}" accept=".pdf,application/pdf">
+                        <input type="file" class="form-control education-file{{ $eduOpenBlank ? ' edu-blank-field' : '' }}" name="{{ $eduFileName }}" accept=".pdf,application/pdf">
                     </div>
                 @endif
             </div>

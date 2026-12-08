@@ -341,11 +341,23 @@ $(document).on("click", "#digitizationSubmit", function () {
             "To Date must be greater than or equal to From Date",
         );
         isValid = false;
+    } else if (from_date && to_date && !$("#to_date_error").text()) {
+        // Validity To must not exceed Validity From + 4 years.
+        let fromParts = from_date.split("-").map(Number);
+        let maxTo = new Date(fromParts[0] + 4, fromParts[1] - 1, fromParts[2]);
+        let toParts = to_date.split("-").map(Number);
+        let toObj = new Date(toParts[0], toParts[1] - 1, toParts[2]);
+        if (toObj > maxTo) {
+            $("#to_date_error").html(
+                "Validity To date should not exceed 4 years from Validity From date.",
+            );
+            isValid = false;
+        }
     }
 
     if (fissue && from_date && new Date(fissue) > new Date(from_date)) {
         $("#fissue_error").html(
-            "Date of First Issue must be less than or equal to Validity From date",
+            "The 'Valid From' date must be the same as or later than the 'Date of First Issue'.",
         );
         isValid = false;
     }

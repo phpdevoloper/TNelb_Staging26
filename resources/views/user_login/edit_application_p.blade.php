@@ -282,12 +282,40 @@
         .fs-photo-frame--photo { width: 92px; height: 110px; }
         .fs-photo-frame--sign { width: 160px; height: 76px; }
     }
+    /* Renewal: rows copied from the previous certificate are view-only (same look as renew-form); Add stays enabled. */
+    #education-table .fp-old-row input:not([type="hidden"]),
+    #education-table .fp-old-row select,
+    #work-table .fp-old-row input:not([type="hidden"]),
+    #work-table .fp-old-row select {
+        pointer-events: none !important;
+        background-color: #f4f6fb !important;
+        color: #6b7a99 !important;
+        box-shadow: none !important;
+    }
+    #education-table .fp-old-row .remove-education,
+    #education-table .fp-old-row .remove-doc_edu,
+    #education-table .fp-old-row input[type="file"],
+    #work-table .fp-old-row .remove-work,
+    #work-table .fp-old-row .remove-doc_work,
+    #work-table .fp-old-row input[type="file"] {
+        display: none !important;
+    }
 </style>
 
 @php
     use App\Services\ReturnedApplicationEditScope;
 
     $formName       = $application_details->form_name ?? 'P';
+    // Renewal: rows copied from the previous certificate (->is_old_row) are view-only; rows added in this renewal stay editable.
+    $isRenewalType  = strtoupper(trim((string) ($application_details->appl_type ?? ''))) === 'R';
+    // A row with a blank required value stays fully editable (a locked blank cannot be fixed).
+    $blankIn        = fn ($row, array $keys) => collect($keys)->contains(fn ($k) => trim((string) data_get($row, $k)) === "");
+    $oldEduCheck    = fn ($row) => $isRenewalType && ! empty($row->id ?? null) && ! empty($row->is_old_row ?? false)
+        && ! $blankIn($row, ["educational_level", "institute_name", "month_passing", "year_of_passing", "certificate_no"]);
+    $oldWorkCheck   = fn ($row) => $isRenewalType && ! empty($row->id ?? null) && ! empty($row->is_old_row ?? false)
+        && ! $blankIn($row, ["company_name", "from_date", "designation"]);
+    $hasOldEdu      = $isRenewalType && collect($edu_details ?? [])->contains($oldEduCheck);
+    $hasOldWork     = $isRenewalType && collect($exp_details ?? [])->contains($oldWorkCheck);
     $isReturned     = ! empty($isReturnedApplication)
         || request()->routeIs('edit_returned_application_p')
         || strtoupper(trim((string) ($application_details->app_status ?? ''))) === 'QU'
@@ -555,6 +583,9 @@
                             {{-- (i) Education table --}}
                             <div class="fp-return-block{{ $retLockClass('education') }}" data-return-section="education">
                             <div class="fs-field-label mb-2">(i) Education Details <span class="req">*</span></div>
+                            @if ($hasOldEdu)
+                                <div class="alert alert-info py-2 px-3 mb-2" role="status" style="font-size:.9rem;"><i class="fa fa-info-circle"></i> Rows from your previous certificate are locked. You can add new rows.</div>
+                            @endif
                             <div class="fs-table-wrap mb-4">
                                 <table class="table table-bordered" id="education-table">
                                     <thead>
@@ -575,7 +606,8 @@
                                     <tbody id="education-container">
                                         @if ($edu_details->isNotEmpty())
                                             @foreach ($edu_details as $edu)
-                                                <tr class="education-fields text-center">
+                                                @php $isOldEdu = $oldEduCheck($edu); @endphp
+                                                <tr class="education-fields text-center{{ $isOldEdu ? ' fp-old-row' : '' }}"@if($isOldEdu) data-old-row="1"@endif>
                                                     <td>{{ $loop->iteration }}</td>
                                                     <td>
                                                         <select class="form-control" name="educational_level[]">
@@ -791,6 +823,9 @@
                                 Requirement: You must upload a valid experience certificate issued by the Head of the Power Generating Station (not below the rank of Chief Engineer).
                                 <br><span class="tamil-note" lang="ta">தேவை: மின் உற்பத்தி நிலையத் தலைவரால் (தலைமைப் பொறியாளர் நிலைக்குக் குறையாத அதிகாரி) வழங்கப்பட்ட செல்லுபடியாகும் அனுபவச் சான்றிதழைப் பதிவேற்ற வேண்டும்.</span>
                             </div>
+                            @if ($hasOldWork)
+                                <div class="alert alert-info py-2 px-3 mb-2" role="status" style="font-size:.9rem;"><i class="fa fa-info-circle"></i> Rows from your previous certificate are locked. You can add new rows.</div>
+                            @endif
                             <div class="fs-table-wrap mb-4">
                                 <table class="table table-bordered" id="work-table">
                                     <thead>
@@ -817,7 +852,8 @@
                                                     $expToDate = !empty($exp->to_date) ? \Carbon\Carbon::parse($exp->to_date)->format('Y-m-d') : '';
                                                     $expTotal = $exp->total_exp ?? $exp->experience ?? '';
                                                 @endphp
-                                                <tr class="work-fields text-center">
+                                                @php $isOldWork = $oldWorkCheck($exp); @endphp
+                                                <tr class="work-fields text-center{{ $isOldWork ? ' fp-old-row' : '' }}"@if($isOldWork) data-old-row="1"@endif>
                                                     <td>{{ $loop->iteration }}</td>
                                                     <td>
                                                         <input autocomplete="off" class="form-control" name="work_level[]" type="text" value="{{ $exp->company_name ?? $exp->emp_cate ?? '' }}">
@@ -1390,6 +1426,7 @@
 
         if (e.target.closest(".remove-education")) {
             const row = e.target.closest("tr");
+            if (row.getAttribute('data-old-row') === '1') return;
             confirmWithSwal('Are you sure you want to remove this education row?', function () {
                 row.remove();
             });
@@ -1453,6 +1490,7 @@
 
         if (e.target.closest(".remove-work")) {
             const row = e.target.closest("tr");
+            if (row.getAttribute('data-old-row') === '1') return;
             confirmWithSwal('Are you sure you want to remove this work row?', function () {
                 row.remove();
             });
@@ -1520,6 +1558,7 @@
     // Remove existing education document (switch to file upload + mark removed)
     $(document).on('click', '.remove-doc_edu', function () {
         const $row = $(this).closest('tr');
+        if ($row.attr('data-old-row') === '1') return;
         const uploadCell = $(this).closest('td');
         confirmWithSwal('Are you sure you want to remove this education document?', function () {
             $row.find('.removed-document-edu').val('1');
@@ -1531,6 +1570,7 @@
     // Remove existing institute document (switch to file upload + mark removed)
     $(document).on('click', '.remove-inst', function () {
         const $row = $(this).closest('tr');
+        if ($row.attr('data-old-row') === '1') return;
         const uploadCell = $(this).closest('td');
         confirmWithSwal('Are you sure you want to remove this institute document?', function () {
             $row.find('.removed-document-inst').val('1');

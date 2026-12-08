@@ -10,6 +10,13 @@
         return;
     }
 
+    /* Work-experience contractor Licence No: letters + digits only, upper-case, max 20. */
+    if (typeof window.normaliseWorkLicence !== 'function') {
+        window.normaliseWorkLicence = function (v) {
+            return String(v == null ? '' : v).replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 20);
+        };
+    }
+
     var cfg = window.COMPETENCY_FORM_CONFIG || {};
 
     function competencyDraftApplicationId() {
@@ -1720,12 +1727,12 @@
                     const $catSync = $row.find('.work-contractor-category-sync').first();
                     const $licSync = $row.find('.work-licence-number-sync').first();
                     cat = ($catSync.length ? $catSync.val() : $row.find('.work-contractor-cat').val() || '').toString().trim();
-                    lic = String($licSync.length ? $licSync.val() : $row.find('.work-licence-number').val() || '').replace(/\D+/g, '');
+                    lic = window.normaliseWorkLicence($licSync.length ? $licSync.val() : $row.find('.work-licence-number').val());
                     if (!cat) {
                         cat = ($row.find('.work-contractor-cat').val() || '').toString().trim();
                     }
                     if (!lic) {
-                        lic = String($row.find('.work-licence-number').val() || '').replace(/\D+/g, '');
+                        lic = window.normaliseWorkLicence($row.find('.work-licence-number').val());
                     }
                 }
                 formData.append('work_contractor_category[]', cat);
@@ -2509,8 +2516,8 @@
                                             <thead>
                                                 <tr>
                                                     <th>#</th>
-                                                    <th>Education Level</th>
-                                                    <th>University / Institute</th>
+                                                    <th id="prvSwEduThLevel">Education Level</th>
+                                                    <th id="prvSwEduThInst">University / Institute</th>
                                                     <th>Month</th>
                                                     <th>Year</th>
                                                     <th>Certificate No.</th>
@@ -2958,6 +2965,7 @@
             const applType = (v('appl_type') || valByName('appl_type') || 'N').toUpperCase();
             const showWork = (formCode === 'S' || formCode === 'W' || formCode === 'WH');
             const showWiremanCert = (formCode === 'S');
+            const showPrevCert = (formCode === 'S');
 
             // Section visibility + numbering — matches each form's native section numbers.
             // S:  1 (1-5) · 6 Edu · 7 Work (7a/7b) · 8 Prev S · 9 Wireman · 10 Docs
@@ -2965,6 +2973,7 @@
             // WH: 1 (1-5) · 6 Edu · 7 Work · 8 Prev H · ──        · 9  Docs
             setSecVisible('prvSwSecWork', showWork);
             setSecVisible('prvSwSecWiremanCert', showWiremanCert);
+            setSecVisible('prvSwSecPrev', showPrevCert);
             setNum('personal', '1');
             setNum('edu', '6');
             if (formCode === 'S') {
@@ -2977,13 +2986,8 @@
                 setNum('prev', '8');
                 setNum('wireman', '9');
                 setNum('docs', '10');
-            } else if (formCode === 'W' || formCode === 'WH') {
-                setNum('wireman', '9');
-                setNum('prev', '8');
-                setNum('docs', '9');
-            } else {
-                setNum('wireman', '8');
-                setNum('prev', '7');
+            } else if (formCode === 'WH' || formCode === 'W') {
+                // W / WH: the previous-certificate section is hidden, so Documents is 8.
                 setNum('docs', '8');
             }
 
@@ -3040,6 +3044,21 @@
                     ? "Applicant's Educational / Technical Qualification"
                     : 'Educational / Technical Qualification';
             }
+            // W / WH headers (other forms keep the default Education Level / University / Institute).
+            const eduThLevelEl = document.getElementById('prvSwEduThLevel');
+            const eduThInstEl = document.getElementById('prvSwEduThInst');
+            if (eduThLevelEl && eduThInstEl) {
+                if (formCode === 'W') {
+                    eduThLevelEl.textContent = 'Trade / Experience';
+                    eduThInstEl.textContent = 'Institution / Organization Name';
+                } else if (formCode === 'WH') {
+                    eduThLevelEl.textContent = (applType === 'D') ? 'Trade or Experience' : 'Trade / Experience';
+                    eduThInstEl.textContent = 'Institution / Organization Name';
+                } else {
+                    eduThLevelEl.textContent = 'Education Level';
+                    eduThInstEl.textContent = 'University / Institute';
+                }
+            }
             const eduBody = document.getElementById('prvSwEduBody');
             if (eduBody) {
                 const eduRows = document.querySelectorAll('#education-container .education-fields, #education-container tr');
@@ -3077,6 +3096,7 @@
                 retired_employee: 'Retired Employee',
                 govt_organisation: 'Govt organisation',
                 apprenticeship: 'Apprenticeship',
+                self_employed: 'Self Employed',
                 board_member_tnelb: 'Board Member / Ex. Board Member of TNELB'
             };
             const WORK_NATURE_SW = {
@@ -3550,15 +3570,18 @@
                 prevFrom = firstFilled('previously_valid_from');
                 prevExpiry = firstFilled('previously_valid_to');
                 prevYesValue = radioChecked('previous_license_yes') || !!prevNo;
-            } else if (formCode === 'W') {
-                prevTitle = 'Have you applied for and obtained a Certificate of Qualification for Wireman / Wireman Helper? If yes, please state its number and validity.';
-                prevTamil = 'இதற்கு முன்னாள் விண்ணப்பம் செய்து மின்கம்பியாளர் தகுதி சான்றிதழ் / மின் கம்பி உதவியாளர் தகுதி சான்றிதழ் பெறப்பட்டுள்ளதா? ஆம் என்றால் அதன் எண் மற்றும் செல்லத்தக்க காலம் குறிப்பிடுக';
-                prevNo = firstFilled('previously_number', 'certificate_no');
-                prevIssue = firstFilled('previously_issue_date', 'certificate_issue_date');
-                prevFrom = firstFilled('certificate_valid_from', 'previously_valid_from');
-                prevExpiry = firstFilled('previously_date', 'certificate_valid_to', 'certificate_date');
-                prevYesValue = radioChecked('wireman_license_yes') || radioChecked('yesOption') || !!prevNo;
-            } else {
+            } 
+            // else if (formCode === 'W') {
+            //     prevTitle = 'Have you applied for and obtained a Certificate of Qualification for Wireman / Wireman Helper? If yes, please state its number and validity.';
+            //     prevTamil = 'இதற்கு முன்னாள் விண்ணப்பம் செய்து மின்கம்பியாளர் தகுதி சான்றிதழ் / மின் கம்பி உதவியாளர் தகுதி சான்றிதழ் பெறப்பட்டுள்ளதா? ஆம் என்றால் அதன் எண் மற்றும் செல்லத்தக்க காலம் குறிப்பிடுக';
+            //     prevNo = firstFilled('previously_number', 'certificate_no');
+            //     prevIssue = firstFilled('previously_issue_date', 'certificate_issue_date');
+            //     prevFrom = firstFilled('certificate_valid_from', 'previously_valid_from');
+            //     prevExpiry = firstFilled('previously_date', 'certificate_valid_to', 'certificate_date');
+            //     prevYesValue = radioChecked('wireman_license_yes') || radioChecked('yesOption') || !!prevNo;
+            // }
+            
+            else if (formCode === 'WH') {
                 prevTitle = 'Have you applied for and obtained a Certificate of Qualification for Wireman Helper? If yes, please state its number and validity.';
                 prevTamil = 'இதற்கு முன்னாள் விண்ணப்பம் செய்து மின் கம்பி உதவியாளர் தகுதி சான்றிதழ் பெறப்பட்டுள்ளதா? ஆம் என்றால் அதன் எண் மற்றும் செல்லத்தக்க காலம் குறிப்பிடுக';
                 prevNo = firstFilled('previously_number_h', 'certificate_no');
@@ -3822,7 +3845,7 @@
         function getContractorDetailsFromPage() {
             var fromWindow = window.contractorDetails || {};
             var cl = String(fromWindow.cl_type || $('#contractor-cl-type').text() || '').trim();
-            var no = String(fromWindow.licence_no || $('#contractor-licence-no').text() || '').replace(/\D/g, '');
+            var no = window.normaliseWorkLicence(fromWindow.licence_no || $('#contractor-licence-no').text() || '');
             var name = String(fromWindow.contractor_name || $('#contractor-name').text() || '').trim();
             if (!cl && !no && !name) {
                 return null;
@@ -3854,13 +3877,13 @@
 
         function workRowContractorCatLic($row) {
             var cat = ($row.find('.work-contractor-category-sync').val() || $row.find('.work-contractor-cat').val() || '').trim().toUpperCase();
-            var lic = String($row.find('.work-licence-number-sync').val() || $row.find('.work-licence-number').val() || '').replace(/\D/g, '');
+            var lic = window.normaliseWorkLicence($row.find('.work-licence-number-sync').val() || $row.find('.work-licence-number').val() || '');
             return { cat: cat, lic: lic };
         }
 
         function hasMatchingContractorExperience(details, requireTillDate) {
             var wantCat = String(details.cl_type || '').trim().toUpperCase();
-            var wantLic = String(details.licence_no || '').replace(/\D/g, '');
+            var wantLic = window.normaliseWorkLicence(details.licence_no || '');
             var matched = false;
             previousWorkExperienceRows().each(function () {
                 var $row = $(this);
@@ -3894,7 +3917,7 @@
                 return false;
             }
             var wantCat = String(details.cl_type || '').trim().toUpperCase();
-            var wantLic = String(details.licence_no || '').replace(/\D/g, '');
+            var wantLic = window.normaliseWorkLicence(details.licence_no || '');
             var pair = workRowContractorCatLic($row);
             var catOk = !wantCat || pair.cat === wantCat;
             var licOk = !wantLic || pair.lic === wantLic;
@@ -4105,7 +4128,8 @@
 
             /* Form S: chronology between Date of Birth, year of passing and experience dates.
                (Mirrors FormController::collectFormSChronologyErrors; the server re-checks on submit.) */
-            if (dobEl.length && (($('#form_name').val() || '').toString().toUpperCase() === 'S')) {
+            const chronoFormName = ($('#form_name').val() || '').toString().toUpperCase();
+            if (dobEl.length && (chronoFormName === 'S' || chronoFormName === 'WH')) {
                 const dobParts = String(dobEl.val() || '').trim().match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})$/)
                     || String(dobEl.val() || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
                 let dobDate = null;
@@ -4133,11 +4157,33 @@
                     };
 
                     /* Education: year of passing >= DOB year + 15, and not in the future. */
+                    const isChronoWH = chronoFormName === 'WH';
+                    let whLatestPassIdx = null; // latest (year*12 + month-1) among WH education rows
                     $('#education-container .education-fields').each(function () {
                         const $year = $(this).find('select[name="year_of_passing[]"]');
                         const year = parseInt($year.val(), 10);
                         if (!$year.length || !year) return;
                         const month = parseInt($(this).find('select[name="month_of_passing[]"]').val(), 10) || 0;
+                        if (isChronoWH) {
+                            /* Form WH: year of passing >= birth year + 18 ('Up to 8th Standard' exempt).
+                               Locked / carried-over rows are not re-checked, but still count for the latest passing. */
+                            const passIdx = year * 12 + (month ? month - 1 : 0);
+                            if (whLatestPassIdx === null || passIdx > whLatestPassIdx) whLatestPassIdx = passIdx;
+                            const $eduRow = $(this);
+                            if ($eduRow.attr('data-renew-locked') === '1' || $eduRow.closest('.fs-return-section-locked').length
+                                || $year.prop('disabled') || $year.prop('readonly')) return;
+                            const level = String($eduRow.find('select[name="educational_level[]"]').val() || '').trim().toLowerCase();
+                            if (level !== 'up to 8th standard' && year < dobDate.getFullYear() + 18) {
+                                chronoFail($year, 'Enter the correct year of passing.');
+                                return;
+                            }
+                        }
+                        if (isChronoWH) {
+                            if (year > chronoToday.getFullYear() || (year === chronoToday.getFullYear() && month > chronoToday.getMonth() + 1)) {
+                                chronoFail($year, 'Year of passing cannot be in the future.');
+                            }
+                            return;
+                        }
                         if (year < dobDate.getFullYear() + 15) {
                             chronoFail($year, 'Year of passing is not possible for the Date of Birth entered.');
                         } else if (year > chronoToday.getFullYear() || (year === chronoToday.getFullYear() && month > chronoToday.getMonth() + 1)) {
@@ -4172,13 +4218,28 @@
                         const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
                         return m ? new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10)) : null;
                     };
-                    $('.js-work-container .work-fields, #work-container .work-fields').each(function () {
+                    $('.js-work-container .work-fields, #work-container .work-fields, #work-container-previous .work-fields, #work-container-current .work-fields').each(function () {
                         const $r = $(this);
                         if (isFormS7bCurrentWorkRow($r) && !isFormS7bBoardGateYes()) return;
                         const $from = $r.find('.work-date-from').first();
                         const $to = $r.find('.work-date-to').first();
                         if (isCarriedOverWorkRow($r, $from)) return;
                         const from = $from.length ? isoToDate(readWorkDateIsoGeneric($from)) : null;
+                        if (isChronoWH) {
+                            /* Form WH: From >= 18th birthday and >= latest education passing month/year. */
+                            if (from) {
+                                const wh18 = new Date(dobDate.getFullYear() + 18, dobDate.getMonth(), dobDate.getDate());
+                                const fromIdx = from.getFullYear() * 12 + from.getMonth();
+                                if (from < wh18) {
+                                    chronoFail($from, 'Experience cannot start before age 18 (Date of Birth: ' + fmtDmy(dobDate) + ').');
+                                } else if (whLatestPassIdx !== null && fromIdx < whLatestPassIdx) {
+                                    chronoFail($from, 'Experience cannot start before the year of passing.');
+                                } else if (from > chronoToday) {
+                                    chronoFail($from, 'Experience From date cannot be in the future.');
+                                }
+                            }
+                            return;
+                        }
                         if (from) {
                             if (from < earliestStart) {
                                 chronoFail($from, experienceAgeMessage);
@@ -4459,6 +4520,8 @@
                     const selectedEmploymentType = (employmentType.val() || '').trim().toLowerCase();
                     const isContractor = (selectedEmploymentType === 'electrical_contractor');
                     const isBoardMember = (selectedEmploymentType === 'board_member_tnelb');
+                    /* Self Employed (W/WH): org, address, designation, grade, licence no and both documents are not collected. */
+                    const isSelfEmployed = (selectedEmploymentType === 'self_employed');
 
                     /* Columns 3 & 4 — Contractor only */
                     if (isContractor) {
@@ -4471,29 +4534,29 @@
                             licenceNumber.after('<span class="error-message text-danger d-block mt-1">Licence number is required.</span>');
                             if (!firstErrorField) firstErrorField = licenceNumber;
                             isValid = false;
-                        } else if (licenceNumber.length && !/^\d+$/.test((licenceNumber.val() || '').trim())) {
-                            licenceNumber.after('<span class="error-message text-danger d-block mt-1">Licence number must contain numbers only.</span>');
+                        } else if (licenceNumber.length && !/^[A-Za-z0-9]{1,20}$/.test((licenceNumber.val() || '').trim())) {
+                            licenceNumber.after('<span class="error-message text-danger d-block mt-1">Licence Number may contain letters and numbers only (max 20 characters).</span>');
                             if (!firstErrorField) firstErrorField = licenceNumber;
                             isValid = false;
                         }
                     }
 
                     /* Column 5 — Name of Contractor / organisation / Board */
-                    if (employerInput.length && employerInput.val().trim() === '') {
+                    if (!isSelfEmployed && employerInput.length && employerInput.val().trim() === '') {
                         employerInput.after('<span class="error-message text-danger d-block mt-1">Please enter Name of Contractor / organization / Board.</span>');
                         if (!firstErrorField) firstErrorField = employerInput;
                         isValid = false;
                     }
 
                     /* Column 6 — Organisation Address */
-                    if (orgAddress.length && (orgAddress.val() || '').trim() === '') {
+                    if (!isSelfEmployed && orgAddress.length && (orgAddress.val() || '').trim() === '') {
                         orgAddress.after('<span class="error-message text-danger d-block mt-1">Organisation address is required.</span>');
                         if (!firstErrorField) firstErrorField = orgAddress;
                         isValid = false;
                     }
 
                     /* Column 7 — Designation */
-                    if (designation.length && designation.val().trim() === '') {
+                    if (!isSelfEmployed && designation.length && designation.val().trim() === '') {
                         designation.after('<span class="error-message text-danger d-block mt-1">Designation is required.</span>');
                         if (!firstErrorField) firstErrorField = designation;
                         isValid = false;
@@ -4586,7 +4649,9 @@
                     /* 2-year minimum is enforced as a combined total across all rows (after this .each() loop). */
 
                     /* Column 12 — Supporting documents (required for 7a; optional for 7b) */
-                    if (!isFormS7bCurrentWorkRow($row)) {
+                    if (isSelfEmployed) {
+                        /* Self Employed: no supporting document. */
+                    } else if (!isFormS7bCurrentWorkRow($row)) {
                         if (!hasSupportingDoc) {
                             $workErrorTarget.after('<span class="error-message text-danger d-block mt-1">Supporting document is required.</span>');
                             if (!firstErrorField) firstErrorField = workDocument.length ? workDocument : designation;
@@ -4627,7 +4692,7 @@
                     }
 
                     /* Column 13 — Relieving Letter (required unless Till date or Board Member) */
-                    if (!isFormS7bCurrentWorkRow($row) && !isTillDate && !isBoardMember && relieveInput.length) {
+                    if (!isFormS7bCurrentWorkRow($row) && !isTillDate && !isBoardMember && !isSelfEmployed && relieveInput.length) {
                         if (!hasRelieveFile) {
                             $relieveErrorTarget.after('<span class="error-message text-danger d-block mt-1">Relieving letter is required.</span>');
                             if (!firstErrorField) firstErrorField = relieveInput;
@@ -5110,7 +5175,6 @@
             e.preventDefault();
             e.stopPropagation();
 
-           
             if ($('#competency_form_ws.fs-alt-form').length) {
                 return;
             }

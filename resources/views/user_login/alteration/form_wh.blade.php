@@ -3339,6 +3339,8 @@
 
         function applyEmploymentType($tr) {
             var t = $tr.find('.work-employment-type').val() || '';
+            /* Self Employed (W/WH): the shared work-experience engine owns this row; do not re-enable its fields. */
+            if (t === 'self_employed') { return; }
             $tr.find('.work-employer-label').text(EMP_LABELS[t] || EMP_LABELS['']);
             $tr.find('.work-employer-req').toggle(!!t);
 
