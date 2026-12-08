@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Admin\BankSolvency;
 use App\Models\Admin\Mst_equipment_tbl;
 use App\Models\Admin\WorkflowA;
 use App\Models\EA_Application_model;
@@ -96,6 +97,7 @@ class ReturnapplicantController extends BaseController
 
         if ($application_id) {
             $application = DB::table('ccl_forma_meta')->where('application_id', $application_id)->first();
+            
             $proprietors = DB::table('cl_ownership_table')
                 ->where('application_id', $application_id)
                 ->where('proprietor_flag', '1')
@@ -188,14 +190,14 @@ class ReturnapplicantController extends BaseController
                 ->get();
 
 
-
+            $banksolvency_cms = BankSolvency::where('status', '1')->first();
             // var_dump()
             // dd($application->appl_type); exit;
         }
 
         // return view('user_login.apply-form-a', compact('application', 'proprietors', 'draftCount', 'staffs', 'document', 'banksolvency' , 'equipmentlist', 'equiplist', 'form_code', 'attachment_doc', 'Address_proof', 'equipmentDetails','Qcstaffs'));
 
-        return view('user_login.return.forma', compact('application', 'proprietors', 'draftCount', 'staffs', 'document', 'banksolvency', 'equipmentlist', 'equiplist', 'form_code', 'attachment_doc', 'Address_proof', 'equipmentDetails', 'QCstaffs', 'draftCounts', 'ownershipType', 'returnsection', 'staff_store_tbl_0', 'staff_store_tbl_1', 'authoritysignatory'));
+        return view('user_login.return.forma', compact('application', 'proprietors', 'draftCount', 'staffs', 'document', 'banksolvency', 'equipmentlist', 'equiplist', 'form_code', 'attachment_doc', 'Address_proof', 'equipmentDetails', 'QCstaffs', 'draftCounts', 'ownershipType', 'returnsection', 'staff_store_tbl_0', 'staff_store_tbl_1', 'authoritysignatory', 'banksolvency_cms', 'banksolvency'));
     }
 
 

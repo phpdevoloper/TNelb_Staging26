@@ -25,6 +25,7 @@ use Illuminate\Http\Request;
 
 // CMS
 use App\Http\Controllers\Admin\AddFormController;
+use App\Http\Controllers\Admin\BankSolvencyController;
 use App\Http\Controllers\Admin\ChecklistController;
 use App\Http\Controllers\Admin\EquipmentController;
 use App\Http\Controllers\Admin\FormBprocessController;
@@ -548,6 +549,13 @@ Route::prefix('admin')->name('admin.')->middleware('web')->group(function () {
         Route::post('/media/updatemedia', [AdminMediaController::class, 'updatemedia'])->name('media.updatemedia');
 
         Route::post('/verifylicense', [LicenseController::class, 'verifylicense'])->name('verifylicense');
+
+
+        //  ----------------------------banksolvency---------------------------
+        Route::get('/banksolvency', [BankSolvencyController::class, 'index'])->name('banksolvency');
+
+        Route::post('/banksolvency_store', [BankSolvencyController::class, 'banksolvency_store'])->name('banksolvency_store');
+       
 
        
 

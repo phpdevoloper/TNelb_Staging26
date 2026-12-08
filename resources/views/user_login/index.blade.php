@@ -99,6 +99,25 @@
         white-space: nowrap;
     }
 
+        .extension-ribbon {
+        display: block;
+        width: 76px;
+        padding: 3px 0;
+        margin: 0 auto;
+        background: #bf42c1;
+        color: #fff;
+        font-size: 6.5px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        line-height: 1.15;
+        text-align: center;
+        transform: rotate(-32deg);
+        transform-origin: center center;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+
     .return-sno-num {
         position: relative;
         z-index: 1;
@@ -1073,22 +1092,24 @@
                                             @if (isset($workflows_cl) && $workflows_cl->isNotEmpty())
 
                                                 @foreach ($workflows_cl as $index => $workflow)
-                                          
+    
                                                     <tr>
 
                                                         {{-- S.NO --}}
-                                                        <td @if(in_array($workflow->application_status, ['RET', 'RETD'])) class="return-cell" @endif>
+                                                        <td @if(in_array($workflow->application_status, ['RET', 'RETD']) || $workflow->extension == '1') class="return-cell" @endif>
 
-                                                            @if(in_array($workflow->application_status, ['RET', 'RETD']))
+                                                            @if(in_array($workflow->application_status, ['RET', 'RETD']) || $workflow->extension == '1')
 
                                                                 <div class="return-ribbon-wrapper">
-                                                                    <span class="return-ribbon">RETURNED</span>
+                                                                    <span class="extension-ribbon">Extension</span>
                                                                 </div>
 
                                                                 <span class="return-sno-num">{{ $index + 1 }}</span>
 
                                                             @else
+
                                                                 {{ $index + 1 }}
+
                                                             @endif
 
                                                         </td>
@@ -1326,6 +1347,12 @@
                                                                             Rejected
                                                                         </span>
 
+                                                                    @elseif($workflow->application_status == 'RET')
+
+                                                                        <span class="btn btn-sm bg-return">
+                                                                            Returned
+                                                                        </span>
+
                                                                     @else
 
                                                                         <span class="btn btn-sm btn-success">
@@ -1443,6 +1470,30 @@
 
                                                                 @endif
 
+                                                                {{-- EXISTING ALTERATION APPLICATION --}}
+
+                                                                @if (!empty($workflow->alter_application_id))
+
+                                                                    <strong class="text-info">Alteration Application</strong>
+
+                                                                    <br>
+
+                                                                    ID :
+
+                                                                    <a href="{{ route('contractor.application.preview', [
+                                                                        'application_id' => $workflow->alter_application_id
+                                                                    ]) }}"
+                                                                    target="_blank"
+                                                                    class="text-info">
+
+                                                                        {{ $workflow->alter_application_id }}
+
+                                                                    </a>
+
+                                                                    <br>
+
+                                                                @endif
+
                                                                 {{-- EXISTING RENEWAL APPLICATION --}}
                                                                                                                             
                                                             @if (!empty($workflow->renewal_application_id))
@@ -1466,26 +1517,41 @@
                                                             @else
 
                                                                 {{-- APPLY RENEWAL ONLY FOR LATEST VALID_TO APPLICATION --}}
-                                                                @if (
-                                                                    $workflow->is_under_validity_period
-                                                                    && $workflow->is_latest_validity_application
-                                                                )
+                                                            @if ($workflow->is_latest_validity_application)
 
-                                                                    @if($workflow->form_name == 'SA')
+                                                                 @if(
+                                                                        empty($workflow->alter_application_id)
+                                                                        && $workflow->is_under_validityextensionperiod
+                                                                    )
+
+                                                                        <a href="{{ route('forma_alter', [
+                                                                            'old_applicationid' => $workflow->application_id,
+                                                                            'license_number' => $workflow->license_number,
+                                                                            'extension' => '1'
+                                                                        ]) }}" class="text text-success">
+                                                                            (Apply for Extension)
+                                                                        </a>
+
+                                                                    @elseif (
+                                                                        empty($workflow->renewal_application_id)
+                                                                        && $workflow->is_under_validity_period
+                                                                    )
+
+                                                                    @if ($workflow->form_name == 'SA')
 
                                                                         <a href="{{ route('renew-form_esa', ['application_id' => $workflow->application_id]) }}"
                                                                         class="text-primary">
                                                                             (Apply for renewal)
                                                                         </a>
 
-                                                                    @elseif($workflow->form_name == 'SB')
+                                                                    @elseif ($workflow->form_name == 'SB')
 
                                                                         <a href="{{ route('renew-form_esb', ['application_id' => $workflow->application_id]) }}"
                                                                         class="text-primary">
                                                                             (Apply for renewal)
                                                                         </a>
 
-                                                                    @elseif($workflow->form_name == 'B')
+                                                                    @elseif ($workflow->form_name == 'B')
 
                                                                         <a href="{{ route('renew-form_eb', ['application_id' => $workflow->application_id]) }}"
                                                                         class="text-primary">
@@ -1502,6 +1568,8 @@
                                                                     @endif
 
                                                                 @endif
+
+                                                            @endif
 
                                                             @endif
 

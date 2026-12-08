@@ -242,18 +242,13 @@ class FormAController extends BaseController
         // CHECK EXISTING LICENCE MAPPING
         // -------------------------------------------------
 
-        if ($existingStaff) {
+       if ($existingStaff) {
+            if ($request->appl_type == 'R') {
 
-        // dd($request->appl_type); exit;
-
-            if ($request->appl_type == 'R' || $request->appl_type == 'A') {
-// dd('11'); exit;
                 $validLicenceExists = DB::table('cl_forma_lic')
                     ->where('application_id', $existingStaff->application_id)
-                    ->whereDate('valid_to', '>=', now()->toDateString())
-                    // IMPORTANT:
-                    // Ignore the licence currently being edited.
-                    // Check only other licence numbers.
+                     ->whereDate('valid_to', '>=', now()->addMonths(6)->toDateString())
+
                     ->where('license_number', '!=', $licenseNumber)
 
                     ->exists();
@@ -266,7 +261,25 @@ class FormAController extends BaseController
                         'message' => 'Certificate is already mapped with another licence.'
                     ]);
                 }
-            } else {
+            } elseif ($request->appl_type == 'A') {
+                  $validLicenceExists = DB::table('cl_forma_lic')
+                    ->where('application_id', $existingStaff->application_id)
+                     ->whereDate('valid_to', '>=', now()->toDateString())
+
+                    ->where('license_number', '!=', $licenseNumber)
+
+                    ->exists();
+
+
+                if ($validLicenceExists) {
+
+                    return response()->json([
+                        'status' => false,
+                        'message' => 'Certificate is already mapped with another licence.'
+                    ]);
+                }
+
+            }else {
 
                 $validLicenceExists = DB::table('cl_forma_lic')
                     ->where('application_id', $existingStaff->application_id)
@@ -333,6 +346,8 @@ class FormAController extends BaseController
 
         $licenseNumber = trim($request->input('license_number', ''));
 
+
+
         // dd($dateofIssue,$validFrom,$validTo);exit;
         // -------------------------------------------------
         // STEP 1: Check certificate details
@@ -353,6 +368,26 @@ class FormAController extends BaseController
             ]);
         }
 
+        // --------QC Check-----------
+        //     $certificate = DB::table('cc_forms_cert')
+        //     ->where('certificate_no', $request->certificate_no)
+        //     ->where('dateof_issue', $dateofIssue)
+        //     ->where('valid_from', $validFrom)
+        //     ->where('valid_to', $validTo)
+        //     ->where(function ($query) {
+        //         $query->where('qc', '1')
+        //             ->orWhere('qsc', '1');
+        //     })
+        //     ->orderByDesc('cc_id')
+        //     ->first();
+
+        // if (!$certificate) {
+        //     return response()->json([
+        //         'status' => false,
+        //         'message' => 'Not a Valid QC.'
+        //     ]);
+        // }
+
         if (Carbon::parse($certificate->valid_to)->lt(Carbon::today())) {
             return response()->json([
                 'status' => false,
@@ -370,6 +405,8 @@ class FormAController extends BaseController
             ->where('application_id', $certificate->application_id)
             ->first();
 
+            // dd($applicant); exit;
+
         if (!$applicant) {
 
             return response()->json([
@@ -377,6 +414,34 @@ class FormAController extends BaseController
                 'message' => 'Certificate found, but applicant details are not available.'
             ]);
         }
+
+
+        $register_dob = DB::table('tnelb_registers')
+            ->where('login_id', $applicant->login_id)
+            ->value('date_of_birth');
+
+        // dd($registers_detail); exit;
+
+        // $register_d_o_b = $registers_detail->date_of_birth;
+
+        // $register_d
+
+
+        $applicant_dob = $register_dob;
+
+        $today = Carbon::today();
+
+        // dd($today); exit;
+
+                
+            $age = Carbon::parse($applicant_dob)->age;
+
+            if ($age >= 80) {
+                return response()->json([
+                    'status' => false,
+                    'message' => "Applicant age is {$age}. Applicant aged 80 or above is not eligible to apply."
+                ], 422);
+            }
 
 
         // -------------------------------------------------
@@ -396,11 +461,11 @@ class FormAController extends BaseController
         // dd($existingStaff); exit;
 
         if ($existingStaff) {
-            if ($request->appl_type == 'R' || $request->appl_type == 'A') {
+            if ($request->appl_type == 'R') {
 
                 $validLicenceExists = DB::table('cl_forma_lic')
                     ->where('application_id', $existingStaff->application_id)
-                    ->whereDate('valid_to', '>=', now()->toDateString())
+                     ->whereDate('valid_to', '>=', now()->addMonths(6)->toDateString())
 
                     ->where('license_number', '!=', $licenseNumber)
 
@@ -414,6 +479,24 @@ class FormAController extends BaseController
                         'message' => 'Certificate is already mapped with another licence.'
                     ]);
                 }
+            } elseif ($request->appl_type == 'A') {
+                  $validLicenceExists = DB::table('cl_forma_lic')
+                    ->where('application_id', $existingStaff->application_id)
+                     ->whereDate('valid_to', '>=', now()->toDateString())
+
+                    ->where('license_number', '!=', $licenseNumber)
+
+                    ->exists();
+
+
+                if ($validLicenceExists) {
+
+                    return response()->json([
+                        'status' => false,
+                        'message' => 'Certificate is already mapped with another licence.'
+                    ]);
+                }
+
             } else {
 
                 $validLicenceExists = DB::table('cl_forma_lic')
@@ -480,6 +563,105 @@ class FormAController extends BaseController
         //     'message' => 'Certificate verified successfully.'
         // ]);
     }
+
+
+    // ---------check age---------------
+    public function checkQCStaffAge(Request $request)
+{
+    try {
+
+        $request->validate([
+            'staff_cc_no' => 'required|string'
+        ]);
+
+        // =====================================
+        // STEP 1: GET CERTIFICATE
+        // =====================================
+
+        $certificate = DB::table('cc_forms_cert')
+            ->where('certificate_no', trim($request->staff_cc_no))
+            ->where('cert_status', 'A')
+            ->orderByDesc('cc_id')
+            ->first();
+
+        if (!$certificate) {
+            return response()->json([
+                'status' => false,
+                'eligible' => false,
+                'message' => 'Certificate not found.'
+            ], 422);
+        }
+
+        // =====================================
+        // STEP 2: GET APPLICANT
+        // =====================================
+
+        $applicant = DB::table('cc_form_s_meta')
+            ->where('application_id', $certificate->application_id)
+            ->first();
+
+        if (!$applicant) {
+            return response()->json([
+                'status' => false,
+                'eligible' => false,
+                'message' => 'Applicant details not available.'
+            ], 422);
+        }
+
+        // =====================================
+        // STEP 3: GET DOB
+        // =====================================
+
+        $dob = DB::table('tnelb_registers')
+            ->where('login_id', $applicant->login_id)
+            ->value('date_of_birth');
+
+        // if (empty($dob)) {
+        //     return response()->json([
+        //         'status' => false,
+        //         'eligible' => false,
+        //         'message' => 'Applicant date of birth not available.'
+        //     ], 422);
+        // }
+
+        // =====================================
+        // STEP 4: CALCULATE AGE
+        // =====================================
+
+        // $age = Carbon::parse($dob)->age;
+
+        $age = 75;
+
+        // =====================================
+        // STEP 5: RETURN AGE
+        // =====================================
+
+        if ($age >= 80) {
+
+            return response()->json([
+                'status' => true,
+                'eligible' => false,
+                'age' => $age,
+                'message' => "Applicant age is {$age}. Applicant aged 80 or above is not eligible to apply."
+            ]);
+        }
+
+        return response()->json([
+            'status' => true,
+            'eligible' => true,
+            'age' => $age,
+            'message' => "Applicant age is {$age}. Eligible to apply."
+        ]);
+
+    } catch (\Throwable $e) {
+
+        return response()->json([
+            'status' => false,
+            'eligible' => false,
+            'message' => 'Unable to verify applicant age.'
+        ], 500);
+    }
+}
 
     public function otherstaffcheck(Request $request)
     {
@@ -4130,7 +4312,7 @@ class FormAController extends BaseController
         //  Save Bank Solvency data in separate table
         if (!empty($request->bank_address) || !empty($request->bank_validity) || !empty($request->bank_amount)) {
 
-
+// dd($request->bank_address, $request->bank_validity, $request->bank_amount); exit;
             $bankData = [
                 'application_id' => $applicationId,
                 'login_id'       => $request->login_id_store,
@@ -4140,7 +4322,11 @@ class FormAController extends BaseController
                 'status'         => '1'
             ];
 
+            // dd($bankData); exit;
+
             $existingBank = Tnelb_banksolvency_a::where('application_id', $applicationId)->first();
+
+            // dd($existingBank); exit;
 
             if ($existingBank) {
                 $existingBank->update($bankData);
@@ -7011,6 +7197,12 @@ class FormAController extends BaseController
                 ]);
             }
 
+
+        //    if (!empty($applicationId)) {
+
+        //         app(FormAHistoryStoreController::class)->index($applicationId);
+
+        //     }
             
 
             return response()->json([

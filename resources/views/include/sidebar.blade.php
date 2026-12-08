@@ -15,6 +15,9 @@
     $activeFormB = request()->routeIs(['apply-form-b', 'apply-form-b_draft']);
     $activeExpiry = request()->routeIs('expiry_date_change');
     $activePrevLicence = request()->routeIs('previous_licence_date_change');
+
+    $dob_change = request()->routeIs('dob_change');
+
     $activeFormWhDigitization = request()->routeIs('apply-form-wh_d');
     $activeFormWDigitization = request()->routeIs('apply-form-w_d');
     $activeFormPDigitization = request()->routeIs('apply_form_p_d');
@@ -786,6 +789,15 @@
                 href="{{ route('previous_licence_date_change') }}">
                 <i class="fa fa-exchange" aria-hidden="true"></i>
                 <span>C &amp; W Licence Change</span>
+            </a>
+        </li>
+
+
+         <li class="sb-nav__group">
+            <a class="sb-nav__link {{ $dob_change ? 'is-active' : '' }}"
+                href="{{ route('dob_change') }}">
+                <i class="fa fa-exchange" aria-hidden="true"></i>
+                <span> Date of Birth Change</span>
             </a>
         </li>
     </ul>

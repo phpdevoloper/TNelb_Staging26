@@ -20,7 +20,6 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
-use App\Services\Competency\FormPPaymentStatusRules;
 
 use App\Models\CC_checklist_applicant;
 use App\Models\CC_Forms_cert;
@@ -960,80 +959,31 @@ class LoginController extends BaseController
         });
     }
 
-    /**
-     * Open gateway attempts (INITIATED / PENDING / PENDING_VERIFICATION), newest first, per application.
-     *
-     * @return Collection<string, Collection<int, PaymentTransactionModel>>
-     */
-    private function loadOpenGatewayAttempts(Collection $applicationIds): Collection
+    /** @return array<string, string> application_id => gateway status */
+    private function loadPayuCheckableApplications(Collection $applicationIds): array
     {
-        $ids = $applicationIds->filter()->map(fn ($id) => trim((string) $id))->unique()->values()->all();
+        $ids = $applicationIds->filter()->unique()->values()->all();
         if ($ids === []) {
-            return collect();
+            return [];
         }
 
         return PaymentTransactionModel::query()
             ->whereIn('application_id', $ids)
-            ->whereIn('status', FormPPaymentStatusRules::OPEN_ATTEMPT_STATUSES)
+            ->whereIn('status', ['INITIATED', 'PENDING', 'PENDING_VERIFICATION'])
             ->orderByDesc('id')
-            ->get(['id', 'application_id', 'status', 'created_at'])
-            ->groupBy(fn ($row) => (string) $row->application_id);
-    }
-
-    /** @return array<string, string> application_id => gateway status */
-    private function loadPayuCheckableApplications(Collection $applicationIds, ?Collection $openAttempts = null): array
-    {
-        $openAttempts = $openAttempts ?? $this->loadOpenGatewayAttempts($applicationIds);
-
-        return $openAttempts
-            ->map(fn (Collection $attempts) => strtoupper((string) $attempts->first()->status))
+            ->get()
+            ->unique('application_id')
+            ->mapWithKeys(fn($row) => [
+                (string) $row->application_id => strtoupper((string) $row->status),
+            ])
             ->all();
-    }
-
-    /**
-     * An unpaid Form P draft (D/N) whose only open attempts are INITIATED ones older than
-     * FormPPaymentStatusRules::ABANDON_AFTER_MINUTES (payment window closed before / at PayU) is shown
-     * as a Draft again, not "Submitted / Status". PayUPaymentController::initiate re-checks those
-     * attempts at PayU before a new payment starts.
-     *
-     * @param  array<string, string>  $checkable
-     * @param  Collection<string, Collection<int, PaymentTransactionModel>>  $openAttempts
-     * @return array<string, string>
-     */
-    private function withoutAbandonedFormPDraftAttempts(array $checkable, Collection $rows, Collection $openAttempts): array
-    {
-        if ($checkable === []) {
-            return $checkable;
-        }
-
-        $now = now();
-        foreach ($rows as $row) {
-            $appId = trim((string) data_get($row, 'application_id', ''));
-            if ($appId === '' || ! isset($checkable[$appId])) {
-                continue;
-            }
-            if (FormPPaymentStatusRules::isPaid((string) data_get($row, 'payment_status', ''))) {
-                continue;
-            }
-
-            $status = data_get($row, 'status') ?? data_get($row, 'application_status') ?? data_get($row, 'app_status');
-            if (FormPPaymentStatusRules::dashboardTreatsAsAbandonedDraft(
-                (string) data_get($row, 'form_name', ''),
-                (string) $status,
-                $openAttempts->get($appId, collect()),
-                $now
-            )) {
-                unset($checkable[$appId]);
-            }
-        }
-
-        return $checkable;
     }
 
     public function login()
     {
         return view('login');
     }
+
     public function check(Request $request, SMSTemplateService $smsTemplateService)
     {
         $validator = Validator::make($request->all(), [
@@ -1060,23 +1010,20 @@ class LoginController extends BaseController
             'captcha.captcha' => 'Invalid CAPTCHA. Please try again.',
         ]);
 
-       if ($validator->fails()) {
+        if ($validator->fails()) {
+            $errors = $validator->errors();
 
-                $errors = $validator->errors();
-
-                return response()->json([
-                    'success' => false,
-                    'message' => $errors->first(),
-                    'errors' => $errors
-                ], 422);
-            }
+            return response()->json([
+                'success' => false,
+                'message' => $errors->first(),
+                'errors' => $errors
+            ], 422);
+        }
 
         try {
 
-            // Check whether mobile number and DOB belong to a registered user.
-            $user = Register::where('mobile', $request->phone)
-                ->where('date_of_birth', $request->dob)
-                ->first();
+            // Check whether mobile number belongs to a registered user.
+            $user = Register::where('mobile', $request->phone)->first();
 
             if (!$user) {
                 return response()->json([
@@ -1085,21 +1032,38 @@ class LoginController extends BaseController
                 ], 422);
             }
 
-            // Find existing login trial record.
-           $trial = DB::table('user_login_trial_tbl')
-            ->where('mobile', $request->phone)
-            ->orderByDesc('id')
-            ->first();
+            // Validate DOB.
+            try {
+                $databaseDob = \Carbon\Carbon::parse($user->date_of_birth)->format('Y-m-d');
+                $requestDob = \Carbon\Carbon::parse($request->dob)->format('Y-m-d');
+            } catch (\Throwable $e) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Enter a valid Date of Birth.'
+                ], 422);
+            }
+
+            if ($databaseDob !== $requestDob) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Date of Birth mismatching. Please enter the correct Date of Birth.'
+                ], 422);
+            }
+
+            // Get the latest login trial record.
+            $trial = DB::table('user_login_trial_tbl')
+                ->where('mobile', $request->phone)
+                ->orderByDesc('id')
+                ->first();
 
             // Check whether user is blocked.
             if ($trial && $trial->blocked_until) {
 
-                if (now()->lt(\Carbon\Carbon::parse($trial->blocked_until))) {
+                $blockedUntil = \Carbon\Carbon::parse($trial->blocked_until);
 
-                    $remainingSeconds = now()->diffInSeconds(
-                        \Carbon\Carbon::parse($trial->blocked_until)
-                    );
+                if (now()->lt($blockedUntil)) {
 
+                    $remainingSeconds = now()->diffInSeconds($blockedUntil);
                     $remainingMinutes = (int) ceil($remainingSeconds / 60);
 
                     return response()->json([
@@ -1116,29 +1080,45 @@ class LoginController extends BaseController
 
             $otpExpiry = now()->addMinutes(5);
 
-            // Generate SMS message.
+            // Generate SMS message using template ID 14.
             $smsMessage = $smsTemplateService->generateMessage(14, [
                 'var1' => $otp
             ]);
 
             $smsMessage = str_replace('{#var#}', $otp, $smsMessage);
 
-            // Store OTP in database.
-            // Reset attempts only if the previous 30-minute block has expired.
+            // Preserve failed attempts unless:
+            // 1. There is no previous record.
+            // 2. Previous OTP was verified.
+            // 3. Previous block has expired.
             $failedAttempts = 0;
 
-            if ($trial && !$trial->blocked_until) {
-                $failedAttempts = $trial->failed_attempts;
+            if ($trial) {
+
+                if (
+                    !$trial->verified_at &&
+                    (
+                        !$trial->blocked_until ||
+                        \Carbon\Carbon::parse($trial->blocked_until)->isPast()
+                    )
+                ) {
+                    $failedAttempts = (int) $trial->failed_attempts;
+                }
             }
 
+            // IMPORTANT:
+            // Insert a new row for every OTP request.
+            // Do not use updateOrInsert here.
             DB::table('user_login_trial_tbl')->insert([
                 'mobile' => $request->phone,
-                'dob' => $request->dob,
+                'dob' => $requestDob,
                 'otp' => hash('sha256', $otp),
                 'otp_expires_at' => $otpExpiry,
                 'failed_attempts' => $failedAttempts,
                 'blocked_until' => null,
                 'verified_at' => null,
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
                 'created_at' => now(),
                 'updated_at' => now()
             ]);
@@ -1146,10 +1126,11 @@ class LoginController extends BaseController
             // Store temporary login details in session.
             Session::put('login_user', $user->login_id);
             Session::put('login_mobile', $request->phone);
-            Session::put('login_dob', $request->dob);
+            Session::put('login_dob', $requestDob);
 
             /*
-         * Send SMS through your SMS gateway here.
+         * Keep your existing SMS gateway integration here.
+         * $smsMessage contains the generated message.
          */
 
             return response()->json([
@@ -1195,7 +1176,7 @@ class LoginController extends BaseController
             $loginUser = Session::get('login_user');
             $dob = Session::get('login_dob');
 
-           if (!$mobile || !$loginUser || !$dob) {
+            if (!$mobile || !$loginUser || !$dob) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Session expired. Please login again.'
@@ -1205,16 +1186,13 @@ class LoginController extends BaseController
             // Lock and verify the latest OTP record.
             $result = DB::transaction(function () use ($mobile, $dob, $request) {
 
-               $trial = DB::table('user_login_trial_tbl')
+                // Always select the latest row.
+                // Do not filter by OTP or verified_at here.
+                $trial = DB::table('user_login_trial_tbl')
                     ->where('mobile', $mobile)
-                    ->whereNotNull('otp')
-                    ->whereNotNull('otp_expires_at')
                     ->orderByDesc('id')
                     ->lockForUpdate()
                     ->first();
-
-
-                    // dd($trial); exit;
 
                 if (!$trial) {
                     return [
@@ -1232,29 +1210,40 @@ class LoginController extends BaseController
                     if (now()->lt($blockedUntil)) {
 
                         $remainingSeconds = now()->diffInSeconds($blockedUntil);
-
                         $remainingMinutes = (int) ceil($remainingSeconds / 60);
 
                         return [
                             'success' => false,
                             'status' => 429,
                             'blocked' => true,
-                            'message' => "Too many incorrect attempts. Try again after {$remainingMinutes} minutes."
+                            'message' => "Too many incorrect attempts. Try again after {$remainingMinutes} minutes.",
+                            'blocked_until' => $trial->blocked_until
                         ];
                     }
+                }
 
-                    // Block expired. Reset attempts locally.
-                    // No UPDATE query.
-                    $trial->failed_attempts = 0;
-                    $trial->blocked_until = null;
+                // Check whether OTP was already verified.
+                if ($trial->verified_at) {
+                    return [
+                        'success' => false,
+                        'status' => 422,
+                        'message' => 'OTP already verified. Please request a new OTP.'
+                    ];
+                }
+
+                // Check OTP availability.
+                if (!$trial->otp || !$trial->otp_expires_at) {
+                    return [
+                        'success' => false,
+                        'status' => 422,
+                        'message' => 'OTP expired. Please request a new OTP.'
+                    ];
                 }
 
                 // Check OTP expiry.
-                if (
-                    !$trial->otp ||
-                    !$trial->otp_expires_at ||
-                    now()->gt(\Carbon\Carbon::parse($trial->otp_expires_at))
-                ) {
+                $otpExpiry = \Carbon\Carbon::parse($trial->otp_expires_at);
+
+                if (now()->greaterThan($otpExpiry)) {
 
                     return [
                         'success' => false,
@@ -1267,7 +1256,7 @@ class LoginController extends BaseController
                 $failedAttempts = (int) $trial->failed_attempts;
 
                 // Compare OTP hash.
-                $enteredOtpHash = hash('sha256', $request->otp);
+                $enteredOtpHash = hash('sha256', (string) $request->otp);
 
                 if (!hash_equals($trial->otp, $enteredOtpHash)) {
 
@@ -1275,7 +1264,7 @@ class LoginController extends BaseController
 
                     $blockedUntil = null;
                     $otp = $trial->otp;
-                    $otpExpiry = $trial->otp_expires_at;
+                    $expiry = $trial->otp_expires_at;
 
                     // Block for 1 minute after 3 incorrect attempts.
                     if ($failedAttempts >= 3) {
@@ -1284,23 +1273,23 @@ class LoginController extends BaseController
 
                         // Clear OTP after blocking.
                         $otp = null;
-                        $otpExpiry = null;
+                        $expiry = null;
                     }
 
-                    // INSERT new record instead of UPDATE.
+                    // Insert new failed-attempt record.
                     DB::table('user_login_trial_tbl')->insert([
-                    'mobile' => $mobile,
-                    'dob' => $dob,
-                    'otp' => $otp,
-                    'otp_expires_at' => $otpExpiry,
-                    'failed_attempts' => $failedAttempts,
-                    'blocked_until' => $blockedUntil,
-                    'verified_at' => null,
-                    'ip_address' => $request->ip(),
-                    'user_agent' => $request->userAgent(),
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
+                        'mobile' => $mobile,
+                        'dob' => $dob,
+                        'otp' => $otp,
+                        'otp_expires_at' => $expiry,
+                        'failed_attempts' => $failedAttempts,
+                        'blocked_until' => $blockedUntil,
+                        'verified_at' => null,
+                        'ip_address' => $request->ip(),
+                        'user_agent' => $request->userAgent(),
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
 
                     if ($failedAttempts >= 3) {
 
@@ -1308,6 +1297,8 @@ class LoginController extends BaseController
                             'success' => false,
                             'status' => 429,
                             'blocked' => true,
+                            'attempts_remaining' => 0,
+                            'blocked_until' => $blockedUntil,
                             'message' => 'You have entered an incorrect OTP 3 times. Login is blocked for 1 minute. Please try again later.'
                         ];
                     }
@@ -1317,15 +1308,15 @@ class LoginController extends BaseController
                     return [
                         'success' => false,
                         'status' => 422,
+                        'blocked' => false,
                         'attempts_remaining' => $remainingAttempts,
                         'message' => "Invalid OTP. You have {$remainingAttempts} attempt(s) remaining."
                     ];
                 }
 
                 // OTP is correct.
-                // INSERT new verified record instead of UPDATE.
-
-            DB::table('user_login_trial_tbl')->insert([
+                // Insert a new verified record instead of updating old records.
+                DB::table('user_login_trial_tbl')->insert([
                     'mobile' => $mobile,
                     'dob' => $dob,
                     'otp' => null,
@@ -1351,7 +1342,8 @@ class LoginController extends BaseController
                     'success' => false,
                     'blocked' => $result['blocked'] ?? false,
                     'attempts_remaining' => $result['attempts_remaining'] ?? null,
-                    'message' => $result['message']
+                    'message' => $result['message'],
+                    'blocked_until' => $result['blocked_until'] ?? null
                 ], $result['status']);
             }
 
@@ -1368,13 +1360,14 @@ class LoginController extends BaseController
             // Login user.
             Auth::login($user);
 
+            // Regenerate session.
             $request->session()->regenerate();
 
             Session::put('login_id', $user->login_id);
             Session::put('user_name', $user->name);
 
             // Clear temporary login details.
-           Session::forget([
+            Session::forget([
                 'login_otp',
                 'login_otp_expiry',
                 'login_user',
@@ -1420,6 +1413,7 @@ class LoginController extends BaseController
             ], 500);
         }
     }
+
 
 
 
@@ -1471,64 +1465,102 @@ class LoginController extends BaseController
                 ->map(function ($workflow) use ($formCode, $applicationTables) {
 
                     $licenseNumber = null;
+                    $validfrom = null; // ADD THIS LINE
                     $expiry = null;
+                    $actual_validityto = null;
+                    $alterApplicationId = null;
                     $renewalApplicationId = null;
                     $isValid = false;
 
-                    // Get licence master ID
+                    $isValidextension = false;
+
                     $licenceID = MstLicence::where(
                         'cert_licence_code',
                         $workflow->license_name
                     )->value('id');
 
-                    $appl_type = str_replace(' ', '', $workflow->appl_type);
-                    $form_name = str_replace(' ', '', $workflow->form_name);
-
-                    // ==========================================
                     // GET LICENCE DETAILS
-                    // ==========================================
-
                     $license = DB::table('cl_forma_lic')
                         ->where('application_id', $workflow->application_id)
-                        ->select('license_number', 'valid_to')
+                        ->select('license_number', 'valid_from', 'actual_validityto', 'valid_to')
                         ->first();
+
+                    // $license = DB::table('cl_forma_lic')
+                    //     ->where('application_id', 'AEA26000004')
+                    //     ->select('license_number', 'valid_from', 'actual_validityto', 'valid_to')
+                    //     ->first();
+
+                        // dd($license); exit;
 
                     if ($license) {
                         $licenseNumber = $license->license_number;
+                        $validfrom = $license->valid_from;
                         $expiry = $license->valid_to;
+                        $actual_validityto = $license->actual_validityto;
                     }
 
+                    // dd($actual_validityto); exit;
+
                     // ==========================================
-                    // VALIDITY CHECK
+                    // EA VALIDITY CHECK - OPEN 6 MONTHS BEFORE EXPIRY
                     // ==========================================
 
-                    if ($expiry) {
+                    if ($formCode === 'EA' && $licenceID) {
 
-                        $validityMonths = $licenceID
-                            ? FeesValidity::where('licence_id', $licenceID)
-                            ->where('form_type', 'L')
-                            ->where('validity_start_date', '<=', $this->today)
+                        $validity = DB::table('mst_fees_validity')
+                            ->where('licence_id', $licenceID)
+                            ->where('form_type', trim($workflow->appl_type))
+                            ->where('status', 1)
+                            ->whereDate('validity_start_date', '<=', Carbon::today())
                             ->orderByDesc('validity_start_date')
-                            ->value('validity')
-                            : null;
+                            ->first();
 
-                        if ($validityMonths !== null) {
+                        // dd($validity); exit;
 
-                            $expiryDate = Carbon::parse($expiry);
+                        if ($validity) {
 
-                            $validFromDate = $expiryDate->copy()
-                                ->subMonths((int) $validityMonths);
+                            $monthsToAdd = (int) $validity->validity;
 
+                            // $configuredExpiry = Carbon::parse($validfrom)
+                            //     ->addMonths($validity->validity)->subDay();
+
+                            $configuredExpiry = Carbon::parse($actual_validityto);
+
+                            $configuredExpiryextension = Carbon::parse($expiry);
+                            // dd($configuredExpiryextension); exit;
+
+                            $validity_open = DB::table('mst_fees_validity')
+                                ->where('licence_id', $licenceID)
+                                ->where('form_type', 'L')
+                                ->where('status', 1)
+                                ->whereDate('validity_start_date', '<=', Carbon::today())
+                                ->orderByDesc('validity_start_date')
+                                ->first();
+
+                            // dd($validity_open); exit;
+
+
+                            $validityOpenDate = $configuredExpiry->copy()
+                                ->subMonths($validity_open->validity);
+
+                            $validityOpenDateextension = $configuredExpiryextension->copy()
+                                ->subMonths(3);
+
+                            // dd($validityOpenDateextension); exit;
+                            // $today = Carbon::parse('2027-10-20');
                             $today = Carbon::today();
 
-                            $oneYearAfterExpiry = $expiryDate->copy()->addYear();
+                            $isValid = $today->greaterThanOrEqualTo($validityOpenDate)
+                                && $today->lessThanOrEqualTo($configuredExpiry);
 
-                            $isValid = $today->greaterThanOrEqualTo($validFromDate)
-                                && $today->lessThanOrEqualTo($oneYearAfterExpiry);
+                            $isValidextension = $today->greaterThanOrEqualTo($validityOpenDateextension)
+                                && $today->lessThanOrEqualTo($configuredExpiryextension);
+
+                            // dd($isValidextension); exit;
                         }
                     }
 
-                    // ==========================================
+                      // ==========================================
                     // FIND EXISTING RENEWAL APPLICATION
                     // ==========================================
 
@@ -1544,22 +1576,29 @@ class LoginController extends BaseController
                             $renewalApplicationId = $renewalApp->application_id;
                             break;
                         }
+
+                        $alterApp = DB::table($appTable)
+                            ->where('old_application', $workflow->application_id)
+                            ->where('appl_type', 'A')
+                            ->orderByDesc('id')
+                            ->first();
+
+                        if ($alterApp) {
+                            $alterApplicationId = $alterApp->application_id;
+                            break;
+                        }
                     }
 
-                    // ==========================================
                     // ATTACH EXTRA DATA
-                    // ==========================================
-
                     $workflow->form_code = $formCode;
                     $workflow->license_number = $licenseNumber;
                     $workflow->expires_at = $expiry;
+                    $workflow->alter_application_id = $alterApplicationId;
                     $workflow->renewal_application_id = $renewalApplicationId;
                     $workflow->is_under_validity_period = $isValid;
 
+                    $workflow->is_under_validityextensionperiod = $isValidextension;
 
-
-
-                    // Resolve licence display name
                     $licenceRow = DB::table('mst_licences')
                         ->where('cert_licence_code', $formCode)
                         ->first()
@@ -1571,6 +1610,8 @@ class LoginController extends BaseController
                         $licenceRow && !empty(trim($licenceRow->licence_name ?? ''))
                         ? $licenceRow->licence_name
                         : ('Form ' . $formCode);
+
+                    return $workflow;
 
                     return $workflow;
                 });
@@ -1920,11 +1961,8 @@ class LoginController extends BaseController
 
 
 
-        $openGatewayAttempts = $this->loadOpenGatewayAttempts($mergedData->pluck('application_id'));
-        $payuCheckableApplications = $this->withoutAbandonedFormPDraftAttempts(
-            $this->loadPayuCheckableApplications($mergedData->pluck('application_id'), $openGatewayAttempts),
-            $mergedData,
-            $openGatewayAttempts
+        $payuCheckableApplications = $this->loadPayuCheckableApplications(
+            $mergedData->pluck('application_id')
         );
 
         // Ajax

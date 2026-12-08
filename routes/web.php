@@ -40,6 +40,7 @@ use App\Http\Controllers\ReturnapplicantController;
 use App\Http\Controllers\DocumentVersion\CcInspectController;
 use App\Http\Controllers\DocumentVersion\ClInspectController;
 use App\Http\Controllers\DocumentVersion\DocumentSampleController;
+use App\Http\Controllers\FormAHistoryStoreController;
 use App\Http\Controllers\FormS\FormSDocumentController;
 use App\Http\Controllers\WithoutTmp\WithoutTmpController;
 
@@ -123,6 +124,26 @@ if (! app()->isProduction()) {
 }
 
 # Protected Routes (Logged-in Users Only)
+
+Route::post('/payment/success-messages', [
+    FormAPayUController::class,
+    'paymentSuccessMessages'
+])->name('payment.success.messages');
+
+
+Route::post('/historystoreAdig', [
+    FormAHistoryStoreController::class,
+    'storedigitizerecords'
+])->name('historystoreAdig');
+
+
+Route::post('/historystoreA', [
+    FormAHistoryStoreController::class,
+    'index'
+])->name('historystoreA');
+
+
+// historystoreAdig
 
 Route::post('/payment/success-messages', [
     FormAPayUController::class,
@@ -377,6 +398,7 @@ Route::middleware(['auth'])->group(function () {
 // Competency (S / W / WH, and P via FormController) persist routes: logged-in applicants only.
 // FormController binds login_id to the session user and checks ownership of any existing application id.
 Route::middleware(['auth'])->group(function () {
+    
     Route::post('/form/store', [FormController::class, 'store'])->name('form.store');
     Route::post('/form_w/store', [FormWController::class, 'store'])->name('form_w.store');
     Route::post('/form_wh/store', [FormWHController::class, 'store'])->name('form_wh.store');
@@ -404,8 +426,15 @@ Route::middleware(['auth'])->group(function () {
 Route::post('/forma/store', [FormAController::class, 'store'])->name('forma.store');
 
 
+
+
 # formA QC Check
 Route::post('/check-qc-certificate',[FormAController::class, 'checkQCCertificate'])->name('check-qc-certificate');
+
+Route::post(
+    '/check-qc-staff-age',
+    [FormAController::class, 'checkQCStaffAge']
+)->name('check.qc.staff.age');
 Route::post('/otherstaffcheck',[FormAController::class, 'otherstaffcheck'])->name('otherstaffcheck');
 
 
@@ -597,6 +626,17 @@ Route::post('/check_ealicence_validity', [LicenseController::class, 'check_ealic
 # certificate date change
 
  Route::get('/previous_licence_date_change', [CertificatedatechangeController::class, 'index'])->name('previous_licence_date_change');
+
+Route::get('/dob_change', [CertificatedatechangeController::class, 'dob_change'])->name('dob_change');
+
+
+Route::get('/get-user-dob', [CertificatedatechangeController::class, 'getUserDob'])
+    ->name('get.user.dob');
+
+    Route::post('/update-user-dob', [CertificatedatechangeController::class, 'updateUserDob'])
+    ->name('update.user.dob');
+
+
  Route::post('/get-expiry', [CertificatedatechangeController::class, 'getExpiry'])->name('get.expiry');
 Route::post('/update-expiry', [CertificatedatechangeController::class, 'updateExpiry'])->name('update.expiry');
 

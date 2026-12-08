@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\Admin\BankSolvency;
 use App\Models\Admin\Mst_equipment_tbl;
 use App\Models\MstLicence;
 use Illuminate\Http\Request;
@@ -41,9 +42,11 @@ class FormADigitizationController extends BaseController
             ->orderBy('id')
             ->first();
 
+        $banksolvency_cms = BankSolvency::where('status', '1')->first();
 
 
-        return view('user_login.digitization.EA.apply-form-a', compact('equiplist', 'form_code'));
+
+        return view('user_login.digitization.EA.apply-form-a', compact('equiplist', 'form_code', 'banksolvency_cms'));
     }
 
     public function storedigitization_cl(Request $request)
@@ -392,9 +395,11 @@ class FormADigitizationController extends BaseController
                    ->orderBy('row_index', 'asc')
                 ->get();
 
+                $banksolvency_cms = BankSolvency::where('status', '1')->first();
+
             // var_dump()
         }
 
-        return view('user_login.digitization.EA.apply-form-a', compact('application', 'proprietors', 'draftCount', 'staffs', 'document', 'banksolvency', 'equipmentlist', 'equiplist', 'form_code', 'attachment_doc', 'Address_proof', 'equipmentDetails', 'QCstaffs', 'draftCounts', 'ownershipType', 'authoritysignatory'));
+        return view('user_login.digitization.EA.apply-form-a', compact('application', 'proprietors', 'draftCount', 'staffs', 'document', 'banksolvency_cms', 'equipmentlist', 'equiplist', 'form_code', 'attachment_doc', 'Address_proof', 'equipmentDetails', 'QCstaffs', 'draftCounts', 'ownershipType', 'authoritysignatory','banksolvency'));
     }
 }

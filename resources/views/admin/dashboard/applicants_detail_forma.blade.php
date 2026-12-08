@@ -886,6 +886,15 @@
 
     }
 
+    .widget-header .float-right{
+        text-align: right!important;
+    }
+
+    .form-control[readonly]:not(.flatpickr-input) {
+            background-color: #f1f2f3;
+            cursor: no-drop;
+            color: #2a2a28;
+        }
 
     /* =========================================
    MOBILE
@@ -977,6 +986,10 @@
                                                 style="color:#098501;">{{ $applicant->old_application }}
                                             </span>
                                         @endif
+
+                                         @if (trim($applicant->extension) == '1')
+                                             <span class="badge badge-info"> Extension  </span>
+                                        @endif
                                     </h4>
                                 </div>
 
@@ -1021,6 +1034,8 @@
                                                 </table>
                                             </div>
                                         </div>
+
+                                        
                                     @endif
                                 @endif
                             </div>
@@ -2337,18 +2352,122 @@
                 </div>
 
                 <div class="row">
+                 
                     <div class="col-xl-12 col-md-12 col-sm-12 col-12">
                         <div class="statbox widget box box-shadow">
+                            
 
                             <div class="widget-header">
                                 {{-- text-align: center; --}}
-                                 <h5 style="color: red; padding-top:10px;  ">Action Taken</h5>
+                                 <h5 style="color: red; padding-top:10px;">Action Taken</h5>
+                                  @if (trim($applicant->appl_type) == 'D')
+                                    @if (!empty($cl_digitization))
+
+                                       @php
+                                        $dateOfIssue = $Existingdigiofficerdata->dateof_issue
+                                            ?? $cl_digitization->fissue;
+
+                                        $validityFrom = $Existingdigiofficerdata->valid_from
+                                            ?? '';
+
+                                        $validityTo = $Existingdigiofficerdata->valid_to
+                                            ?? $cl_digitization->to_date;
+
+                                        $licenseType = $Existingdigiofficerdata->license_type
+                                            ?? '';
+
+                                        $officer = $Existingdigiofficerdata->processed_by ?? '';
+
+                                        $processed_by = match ($officer) {
+                                            'PR' => 'President',
+                                            'SE' => 'Secretary',
+                                            'S'  => 'Supervisor',
+                                            'S2' => 'Supervisor2',
+                                            'A'  => 'Assistant Secretary',
+                                            default => $officer,
+                                            
+                                        };
+                                    @endphp
+                                        <h4>New Digitisation Details</h4>
+
+                                        {{-- Date of Issue --}}
+                                        <div class="row align-items-center">
+                                            <div class="col-xl-3 col-md-3 col-sm-3 col-3">
+                                                <label>Date of Issue</label>
+                                            </div>
+                                            <div class="col-xl-6 col-md-6 col-sm-6 col-12">
+                                                <input type="date"
+                                                    class="form-control"
+                                                    id="date_of_issue"
+                                                    name="date_of_issue"
+                                                    value="{{ !empty($dateOfIssue) ? \Carbon\Carbon::parse($dateOfIssue)->format('Y-m-d') : '' }}">
+
+                                                <span id="date_of_issue_error" class="text-danger small"></span>
+                                            </div>
+                                        </div>
+
+                                        {{-- Validity From --}}
+                                        <div class="row align-items-center mt-2">
+                                            <div class="col-xl-3 col-md-3 col-sm-3 col-3">
+                                                <label>Validity From</label>
+                                            </div>
+                                            <div class="col-xl-6 col-md-6 col-sm-6 col-12">
+                                                <input type="date"
+                                                    class="form-control"
+                                                    name="validity_from"
+                                                    id="validity_from"
+                                                    value="{{ !empty($validityFrom) ? \Carbon\Carbon::parse($validityFrom)->format('Y-m-d') : '' }}">
+                                                    @if(!empty($validityFrom))
+                                                    <p class="text-success"> Data Sets by  {{ $processed_by }}</p>
+
+                                                    @endif
+
+                                                <span id="validity_from_error" class="text-danger small"></span>
+                                            </div>
+                                        </div>
+
+                                        {{-- Validity To --}}
+                                        <div class="row align-items-center mt-2">
+                                            <div class="col-xl-3 col-md-3 col-sm-3 col-3">
+                                                <label>Validity To</label>
+                                            </div>
+                                            <div class="col-xl-6 col-md-6 col-sm-6 col-12">
+                                                <input type="date"
+                                                    class="form-control"
+                                                    name="validity_to"
+                                                    id="validity_to"
+                                                    value="{{ !empty($validityTo) ? \Carbon\Carbon::parse($validityTo)->format('Y-m-d') : '' }}"
+                                                    readonly>
+                                            </div>
+                                        </div>
+
+                                        {{-- Licence Type --}}
+                                        <div class="row align-items-center mt-2">
+                                            <div class="col-xl-3 col-md-3 col-sm-3 col-3">
+                                                <label>Licence Type</label>
+                                            </div>
+                                            <div class="col-xl-6 col-md-6 col-sm-6 col-12">
+                                                <select class="form-select" name="license_type" id="license_type">
+                                                    <option value="">---Select Type---</option>
+                                                    <option value="Extension" {{ $licenseType == 'Extension' ? 'selected' : '' }}>
+                                                        Extension
+                                                    </option>
+                                                    <option value="Renewal" {{ $licenseType == 'Renewal' ? 'selected' : '' }}>
+                                                        Renewal
+                                                    </option>
+                                                </select>
+
+                                                <span id="license_type_error" class="text-danger small"></span>
+                                            </div>
+                                        </div>
+
+                                    @endif
+                                @endif
+                              
                                 <h4>Remarks</h4>
 
-
-
                                 <textarea class="form-control placement-top" id="remarks" name="remarks" rows="4" cols="50"
-                                    maxlength="250"></textarea>
+                                maxlength="250"></textarea>
 
                                 <span id="remarks_error" class="text-danger small"></span>
                             </div>
@@ -3056,6 +3175,40 @@
             var remarks = $("#remarks").val().trim();
             $("#remarks_error").text("");
 
+              var applicationType = @json(trim($applicant->appl_type));
+
+            $("#validity_from_error").text("");
+            $("#date_of_issue_error").text("");
+            $("#license_type_error").text("");
+
+
+            if (applicationType === 'D') {
+
+                var validityFrom = $("#validity_from").val();
+                var validityTo = $("#validity_to").val();
+                var dateOfIssue = $("#date_of_issue").val();
+                var licenseType = $("#license_type").val();
+
+                if (dateOfIssue === "") {
+                    $("#date_of_issue_error").text("Date of Issue is required");
+                    $("#date_of_issue").focus();
+                    return;
+                }
+
+                if (validityFrom === "") {
+                    $("#validity_from_error").text("Validity From is required");
+                    $("#validity_from").focus();
+                    return;
+                }
+
+                if (licenseType === "") {
+                    $("#license_type_error").text("License Type is required");
+                    $("#license_type").focus();
+                    return;
+                }
+            }
+
+
             if (remarks === "") {
                 $("#remarks_error").text("Remarks is required.");
                 $("#remarks").focus();
@@ -3066,6 +3219,8 @@
             // alert(firstStaff);
             // var firstCertNo = firstStaff.cc_number;
             var qc_validity_date = @json($qcQscStaffs_details->first()->staff_cc_validity_to);
+
+            var qc_staffNo = @json($qcQscStaffs_details->first()->staff_cc_no);
 
             // alert(qc_validity_date);
             var bank_validity = @json($banksolvency->bank_validity);
@@ -3091,6 +3246,7 @@
             let check_id = {};
 
 
+                        
             $("#specific-class tbody tr").each(function() {
 
                 let checkbox = $(this).find("input[name^='checklists']");
@@ -3100,13 +3256,13 @@
                 let name = checkbox.attr("name");
 
                 if (!name) {
-                    return; // skip this row
+                    return;
                 }
 
                 let match = name.match(/\d+/);
 
                 if (!match) {
-                    return; // skip if no number found
+                    return;
                 }
 
                 let id = match[0];
@@ -3133,7 +3289,7 @@
             });
 
 
-            // 🔹 STEP 1: CHECK VALIDITY FROM CONTROLLER
+            // STEP 1: CHECK VALIDITY FROM CONTROLLER
             $.ajax({
                 url: '{{ route('admin.checkallvalidity') }}',
                 type: "POST",
@@ -3144,14 +3300,13 @@
                     form_name: form_name,
                     firstCertNo: firstCertNo,
                     qc_validity_date: qc_validity_date,
+                    staff_cc_no: maxQcCertNo,
                     bank_validity: bank_validity,
                     appl_type: appl_type,
                     returnapp: returnapp,
                     checklists: checklists,
                     status: status,
                     check_id: check_id,
-
-
                 },
                 success: function(res) {
 
@@ -3177,7 +3332,6 @@
                                         background: linear-gradient(135deg, #dc3545, #b02a37);
                                         color:#fff;
                                         padding:22px 25px;
-                                        margin:-0px -0px 0 -0px;
                                         border-radius:8px 8px 0 0;
                                     ">
                                         <div style="
@@ -3303,6 +3457,88 @@
                                             </div>
 
                                         </div>
+
+
+                                        <!-- 80 YEARS AGE RESTRICTION -->
+                                        ${res.age_expiry_applied ? `
+
+                                            <div style="
+                                                margin-top:20px;
+                                                border:1px solid #dc3545;
+                                                border-left:5px solid #dc3545;
+                                                border-radius:8px;
+                                                background:#fff5f5;
+                                                padding:18px 20px;
+                                            ">
+
+                                                <div style="
+                                                    color:#dc3545;
+                                                    font-size:17px;
+                                                    font-weight:700;
+                                                    margin-bottom:12px;
+                                                ">
+                                                    ⚠ QC Certificate Holder – Age Restriction
+                                                </div>
+
+                                                <div style="
+                                                    font-size:14px;
+                                                    color:#495057;
+                                                    line-height:1.9;
+                                                ">
+                                                    Certificate Number:
+                                                    <strong>
+                                                        ${res.staff_cc_no ?? maxQcCertNo ?? "-"}
+                                                    </strong>
+                                                </div>
+
+                                                <div style="
+                                                    font-size:14px;
+                                                    color:#495057;
+                                                    line-height:1.9;
+                                                ">
+                                                    Date of Birth:
+                                                    <strong>
+                                                        ${formatDDMMYYYY(res.applicant_dob)}
+                                                    </strong>
+                                                </div>
+
+                                                <div style="
+                                                    font-size:14px;
+                                                    color:#495057;
+                                                    line-height:1.9;
+                                                ">
+                                                    80th Birthday:
+                                                    <strong style="color:#dc3545;">
+                                                        ${formatDDMMYYYY(res.eightieth_birthday)}
+                                                    </strong>
+                                                </div>
+
+                                                <div style="
+                                                    font-size:14px;
+                                                    color:#495057;
+                                                    line-height:1.9;
+                                                ">
+                                                    Licence Expiry Due to Age Restriction:
+                                                    <strong style="color:#dc3545;">
+                                                        ${formatDDMMYYYY(res.age_expiry_date)}
+                                                    </strong>
+                                                </div>
+
+                                                <div style="
+                                                    margin-top:10px;
+                                                    color:#dc3545;
+                                                    font-size:13px;
+                                                    font-weight:600;
+                                                ">
+                                                    The licence validity is restricted because
+                                                    the QC certificate holder will attain
+                                                    80 years of age on
+                                                    ${formatDDMMYYYY(res.eightieth_birthday)}.
+                                                </div>
+
+                                            </div>
+
+                                        ` : ''}
 
 
                                         <!-- Warning Box -->
@@ -3444,7 +3680,14 @@
                                 staff_verification: JSON.stringify(staffVerification),
                                 check_id: check_id,
                                 checklists: checklists,
-                                status: status
+                                status: status,
+                                 // Digitization details
+                                    date_of_issue: dateOfIssue,
+                                    validity_from: validityFrom,
+                                    validity_to: validityTo,
+                                    license_type: licenseType,
+
+                                    applicationType:applicationType
                             },
                             success: function(response) {
 
@@ -3630,6 +3873,18 @@
 
                                                         </div>
 
+                                                        <div class="detail-row">
+
+                                                            <div class="detail-label">
+                                                                Licence Validity From
+                                                            </div>
+
+                                                            <div class="detail-value">
+                                                                ${formatDDMMYYYY(response.valid_from)}
+                                                            </div>
+
+                                                        </div>
+
 
                                                         <!-- Validity -->
 
@@ -3710,6 +3965,40 @@ confirmForwardPres.click(function() {
     var role = @json($nextForwardUser->name);
 
     var remarks = $("#remarks").val().trim();
+
+     var applicationType = @json(trim($applicant->appl_type));
+
+            $("#validity_from_error").text("");
+            $("#date_of_issue_error").text("");
+            $("#license_type_error").text("");
+
+
+            if (applicationType === 'D') {
+
+                var validityFrom = $("#validity_from").val();
+                var validityTo = $("#validity_to").val();
+                var dateOfIssue = $("#date_of_issue").val();
+                var licenseType = $("#license_type").val();
+
+                if (dateOfIssue === "") {
+                    $("#date_of_issue_error").text("Date of Issue is required");
+                    $("#date_of_issue").focus();
+                    return;
+                }
+
+                if (validityFrom === "") {
+                    $("#validity_from_error").text("Validity From is required");
+                    $("#validity_from").focus();
+                    return;
+                }
+
+                if (licenseType === "") {
+                    $("#license_type_error").text("License Type is required");
+                    $("#license_type").focus();
+                    return;
+                }
+            }
+
 
     $("#remarks_error").text("");
 
@@ -3852,7 +4141,15 @@ confirmForwardPres.click(function() {
 
                 status: status,
 
-                check_id: check_id
+                check_id: check_id,
+
+                 // Digitization details
+                date_of_issue: dateOfIssue,
+                validity_from: validityFrom,
+                validity_to: validityTo,
+                license_type: licenseType,
+
+                applicationType:applicationType
 
             },
 
@@ -4446,10 +4743,45 @@ confirmForwardPres.click(function() {
         forwardbtn.click(function() {
 
             var remarks = $("#remarks").val().trim();
-
+             $("#validity_from_error").text("");
             $("#remarks_error").text("");
 
-            if (remarks === "") {
+          
+
+             var applicationType = @json(trim($applicant->appl_type));
+
+            $("#validity_from_error").text("");
+            $("#date_of_issue_error").text("");
+            $("#license_type_error").text("");
+
+
+            if (applicationType === 'D') {
+
+                var validityFrom = $("#validity_from").val();
+                var validityTo = $("#validity_to").val();
+                var dateOfIssue = $("#date_of_issue").val();
+                var licenseType = $("#license_type").val();
+
+                if (dateOfIssue === "") {
+                    $("#date_of_issue_error").text("Date of Issue is required");
+                    $("#date_of_issue").focus();
+                    return;
+                }
+
+                if (validityFrom === "") {
+                    $("#validity_from_error").text("Validity From is required");
+                    $("#validity_from").focus();
+                    return;
+                }
+
+                if (licenseType === "") {
+                    $("#license_type_error").text("License Type is required");
+                    $("#license_type").focus();
+                    return;
+                }
+            }
+
+              if (remarks === "") {
                 $("#remarks_error").text("Remarks is required");
                 $("#remarks").focus();
                 return;
@@ -4479,8 +4811,14 @@ confirmForwardPres.click(function() {
                     var application_status = @json($applicant->application_status);
                     // alert(application_status);
 
-                    // alert(forwardedTo);
+                    
+                        // Digitization details
+                    var dateOfIssue = applicationType === 'D' ? $("#date_of_issue").val() : null;
+                    var validityFrom = applicationType === 'D' ? $("#validity_from").val() : null;
+                    var validityTo = applicationType === 'D' ? $("#validity_to").val() : null;
 
+                    // alert(validityTo);
+                    var licenseType = applicationType === 'D' ? $("#license_type").val() : null;
 
                     // alert(application_status);
 
@@ -4579,7 +4917,15 @@ confirmForwardPres.click(function() {
 
                             check_id: check_id,
                             checklists: checklists,
-                            status: status
+                            status: status,
+
+                             // Digitization details
+                            date_of_issue: dateOfIssue,
+                            validity_from: validityFrom,
+                            validity_to: validityTo,
+                            license_type: licenseType,
+
+                            applicationType:applicationType
 
 
                         },

@@ -54,7 +54,7 @@ class LicenseController extends Controller
             'LB' => 'wcert',
             'H'  => 'whcert',
             'WH' => 'whcert',
-            'LWH'=> 'whcert',
+            'LWH' => 'whcert',
             'C'  => 'scert',
             'S'  => 'scert',
             'LC' => 'scert',
@@ -373,93 +373,93 @@ class LicenseController extends Controller
 
 
     //    --------------------Admin Panel EA Check --------------------------------------------------
-   public function verifylicenseformAea_admin(Request $request)
-{
-    $validator = Validator::make($request->all(), [
-        'license_number' => 'required|string|max:50',
-        'first_issue'    => 'required|date',
-        'validity_from'  => 'required|date',
-        'validity_to'    => 'required|date|after_or_equal:validity_from',
-    ], [
-        'first_issue.required' => 'First issue date is required.',
-        'validity_from.required' => 'Validity from date is required.',
-        'validity_to.required' => 'Validity to date is required.',
-        'validity_to.after_or_equal' =>
+    public function verifylicenseformAea_admin(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'license_number' => 'required|string|max:50',
+            'first_issue'    => 'required|date',
+            'validity_from'  => 'required|date',
+            'validity_to'    => 'required|date|after_or_equal:validity_from',
+        ], [
+            'first_issue.required' => 'First issue date is required.',
+            'validity_from.required' => 'Validity from date is required.',
+            'validity_to.required' => 'Validity to date is required.',
+            'validity_to.after_or_equal' =>
             'Validity to date must be on or after validity from date.',
-    ]);
+        ]);
 
-    if ($validator->fails()) {
-        return response()->json([
-            'errors' => $validator->errors(),
-        ], 422);
-    }
-
-    $licenseNumber = strtoupper(trim($request->license_number));
-
-    $firstIssue = Carbon::parse($request->first_issue)->toDateString();
-    $validityFrom = Carbon::parse($request->validity_from)->toDateString();
-    $validityTo = Carbon::parse($request->validity_to)->toDateString();
-
-    // Remove known license prefixes, longest prefixes first.
-    foreach (['ESA', 'ESB', 'EA', 'EB', 'WH', 'C', 'B', 'H'] as $prefix) {
-        if (Str::startsWith($licenseNumber, $prefix)) {
-            $licenseNumber = substr($licenseNumber, strlen($prefix));
-            break;
+        if ($validator->fails()) {
+            return response()->json([
+                'errors' => $validator->errors(),
+            ], 422);
         }
-    }
 
-    /*
+        $licenseNumber = strtoupper(trim($request->license_number));
+
+        $firstIssue = Carbon::parse($request->first_issue)->toDateString();
+        $validityFrom = Carbon::parse($request->validity_from)->toDateString();
+        $validityTo = Carbon::parse($request->validity_to)->toDateString();
+
+        // Remove known license prefixes, longest prefixes first.
+        foreach (['ESA', 'ESB', 'EA', 'EB', 'WH', 'C', 'B', 'H'] as $prefix) {
+            if (Str::startsWith($licenseNumber, $prefix)) {
+                $licenseNumber = substr($licenseNumber, strlen($prefix));
+                break;
+            }
+        }
+
+        /*
      * Replace first_issue_date and validity_from below
      * with the actual date columns in your database.
      */
-    $queries = [
-           DB::table('cl_forma_lic')->selectRaw(
-            'CAST(license_number AS VARCHAR) AS license_number,
+        $queries = [
+            DB::table('cl_forma_lic')->selectRaw(
+                'CAST(license_number AS VARCHAR) AS license_number,
             dateof_issue, valid_from, valid_to AS validity_to'
-        ),
+            ),
 
-        // DB::table('esalicense')->selectRaw(
-        //     'CAST(certno AS VARCHAR) AS license_number,
-        //      dateof_issue, valid_toAS validity_to'
-        // ),
+            // DB::table('esalicense')->selectRaw(
+            //     'CAST(certno AS VARCHAR) AS license_number,
+            //      dateof_issue, valid_toAS validity_to'
+            // ),
 
-        // DB::table('esblicense')->selectRaw(
-        //     'CAST(certno AS VARCHAR) AS license_number,
-        //      dateof_issue, valid_to AS validity_to'
-        // ),
+            // DB::table('esblicense')->selectRaw(
+            //     'CAST(certno AS VARCHAR) AS license_number,
+            //      dateof_issue, valid_to AS validity_to'
+            // ),
 
-        // DB::table('cl_forma_lic')->selectRaw(
-        //     'CAST(license_number AS VARCHAR) AS license_number,
-        //      dateof_issue, valid_to, expires_at AS validity_to'
-        // ),
+            // DB::table('cl_forma_lic')->selectRaw(
+            //     'CAST(license_number AS VARCHAR) AS license_number,
+            //      dateof_issue, valid_to, expires_at AS validity_to'
+            // ),
 
-        // DB::table('eblicense')->selectRaw(
-        //     'CAST(certno AS VARCHAR) AS license_number,
-        //      dateof_issue, valid_to AS validity_to'
-        // ),
-    ];
+            // DB::table('eblicense')->selectRaw(
+            //     'CAST(certno AS VARCHAR) AS license_number,
+            //      dateof_issue, valid_to AS validity_to'
+            // ),
+        ];
 
-    $allLicenses = array_shift($queries);
+        $allLicenses = array_shift($queries);
 
-    foreach ($queries as $query) {
-        $allLicenses->unionAll($query);
+        foreach ($queries as $query) {
+            $allLicenses->unionAll($query);
+        }
+
+        $exists = DB::query()
+            ->fromSub($allLicenses, 'all_licenses')
+            ->where('license_number', (string) $licenseNumber)
+            ->whereDate('dateof_issue', $firstIssue)
+            ->whereDate('valid_from', $validityFrom)
+            ->whereDate('validity_to', $validityTo)
+            ->exists();
+
+        return response()->json([
+            'exists' => $exists,
+            'message' => $exists
+                ? 'Valid License'
+                : 'Invalid License or license dates do not match.',
+        ]);
     }
-
-    $exists = DB::query()
-        ->fromSub($allLicenses, 'all_licenses')
-        ->where('license_number', (string) $licenseNumber)
-        ->whereDate('dateof_issue', $firstIssue)
-        ->whereDate('valid_from', $validityFrom)
-        ->whereDate('validity_to', $validityTo)
-        ->exists();
-
-    return response()->json([
-        'exists' => $exists,
-        'message' => $exists
-            ? 'Valid License'
-            : 'Invalid License or license dates do not match.',
-    ]);
-}
 
 
 
@@ -920,76 +920,76 @@ class LicenseController extends Controller
     // ----------------------------------------------------------------------
 
     public function checkBankValidity(Request $request)
-        {
-            $bankValidity = $request->bank_validity;
-            $appl_type = $request->appl_type;
-            $old_application = $request->old_application;
+    {
+        $bankValidity = $request->bank_validity;
+        $appl_type = $request->appl_type;
+        $old_application = $request->old_application;
 
-            // BASIC VALIDATION
-            if (!$bankValidity) {
-                return response()->json([
-                    'status' => 'invalid_bank',
-                    'msg' => 'Bank Validity date is required.'
-                ]);
-            }
-
-            try {
-                $validityDate = Carbon::parse($bankValidity)->startOfDay();
-            } catch (\Exception $e) {
-                return response()->json([
-                    'status' => 'invalid_bank',
-                    'msg' => 'Invalid Bank Validity date.'
-                ]);
-            }
-
-            $today = Carbon::today();
-
-            // MUST BE GREATER THAN TODAY
-            if ($validityDate->lte($today)) {
-                return response()->json([
-                    'status' => 'invalid_bank',
-                    'msg' => 'Bank Validity must be a future date.'
-                ]);
-            }
-
-            // CHECK OLD APPLICATION BANK VALIDITY
-            if (in_array($appl_type, ['A', 'R'])) {
-
-                $bank_existingdata = Tnelb_banksolvency_a::where(
-                    'application_id',
-                    $old_application
-                )->max('bank_validity');
-
-                // dd($bank_existingdata); exit;
-
-                if ($bank_existingdata) {
-                    // dd('Bank Validity must be greater than the old application Bank Validity date'); exit;
-
-                    $oldValidityDate = Carbon::parse($bank_existingdata)->startOfDay();
-
-                    if ($validityDate->lt($oldValidityDate)) {
-                        return response()->json([
-                            'status' => 'invalid_bank',
-                            'msg' => 'Bank Validity must be greater than or equal to the old application Bank Validity date (' .
-                                $oldValidityDate->format('d-m-Y') . ').'
-                        ]);
-                    }
-                }
-            }
-
-            // MUST HAVE AT LEAST 1 YEAR
-            if ($validityDate->lt($today->copy()->addYear())) {
-                return response()->json([
-                    'status' => 'invalid_bank',
-                    'msg' => 'Minimum 1 year required for Bank Solvency Validity Period.'
-                ]);
-            }
-
+        // BASIC VALIDATION
+        if (!$bankValidity) {
             return response()->json([
-                'status' => 'valid',
-                'msg' => 'Bank Validity is valid.'
+                'status' => 'invalid_bank',
+                'msg' => 'Bank Validity date is required.'
             ]);
         }
+
+        try {
+            $validityDate = Carbon::parse($bankValidity)->startOfDay();
+        } catch (\Exception $e) {
+            return response()->json([
+                'status' => 'invalid_bank',
+                'msg' => 'Invalid Bank Validity date.'
+            ]);
+        }
+
+        $today = Carbon::today();
+
+        // MUST BE GREATER THAN TODAY
+        if ($validityDate->lte($today)) {
+            return response()->json([
+                'status' => 'invalid_bank',
+                'msg' => 'Bank Validity must be a future date.'
+            ]);
+        }
+
+        // CHECK OLD APPLICATION BANK VALIDITY
+        if (in_array($appl_type, ['A', 'R'])) {
+
+            $bank_existingdata = Tnelb_banksolvency_a::where(
+                'application_id',
+                $old_application
+            )->max('bank_validity');
+
+            // dd($bank_existingdata); exit;
+
+            if ($bank_existingdata) {
+                // dd('Bank Validity must be greater than the old application Bank Validity date'); exit;
+
+                $oldValidityDate = Carbon::parse($bank_existingdata)->startOfDay();
+
+                if ($validityDate->lt($oldValidityDate)) {
+                    return response()->json([
+                        'status' => 'invalid_bank',
+                        'msg' => 'Bank Validity must be greater than or equal to the old application Bank Validity date (' .
+                            $oldValidityDate->format('d-m-Y') . ').'
+                    ]);
+                }
+            }
+        }
+
+        // MUST HAVE AT LEAST 1 YEAR
+        if ($validityDate->lt($today->copy()->addYear())) {
+            return response()->json([
+                'status' => 'invalid_bank',
+                'msg' => 'Minimum 1 year required for Bank Solvency Validity Period.'
+            ]);
+        }
+
+        return response()->json([
+            'status' => 'valid',
+            'msg' => 'Bank Validity is valid.'
+        ]);
+    }
 
 
 
@@ -1146,53 +1146,171 @@ class LicenseController extends Controller
             ], 500);
         }
     }
-        public function check_ealicence_validity(Request $request)
-        {
-            try {
+    public function check_ealicence_validity(Request $request)
+    {
+        try {
 
-                $result = DB::selectOne(
-                    "SELECT * FROM check_ealicence_validity(
-                        :form_code,
-                        :licence_no,
-                        :qc_validity,
-                        :bank_validity,
-                        :appl_type
-                    )",
-                    [
-                        'form_code'     => $request->form_name,
-                        'licence_no'    => $request->firstCertNo,
-                        'qc_validity'   => $request->qc_validity_date,
-                        'bank_validity' => $request->bank_validity,
-                        'appl_type'     => $request->appl_type,
-                    ]
-                );
+            // ==========================================
+            // STEP 1: EXISTING POSTGRESQL FUNCTION
+            // ==========================================
 
-                // dd($result->licence_validitydate); exit;
+            $result = DB::selectOne(
+                "SELECT * FROM check_ealicence_validity(
+                :form_code,
+                :licence_no,
+                :qc_validity,
+                :bank_validity,
+                :appl_type
+            )",
+                [
+                    'form_code'     => $request->form_name,
+                    'licence_no'    => $request->firstCertNo,
+                    'qc_validity'   => $request->qc_validity_date,
+                    'bank_validity' => $request->bank_validity,
+                    'appl_type'     => $request->appl_type,
+                ]
+            );
 
-             $licenceValidityDate = !empty($result->licence_validitydate)
-               ? Carbon::parse($result->licence_validitydate)->subDay()
-                : null; 
+            // ==========================================
+            // STEP 2: EXISTING LICENCE VALIDITY DATE
+            // ==========================================
 
-                    // dd($licenceValidityDate); exit;
+            $licenceValidityDate = !empty($result->licence_validitydate)
+                ? Carbon::parse($result->licence_validitydate)->subDay()
+                : null;
 
-                    
+            // ==========================================
+            // STEP 3: GET QC CERTIFICATE NUMBER
+            // ==========================================
 
-                return response()->json([
-                    'status'                => $result->status,
-                    'message'               => $result->based_on,
-                    'renewal_period'        => $result->renewal_period,
-                    'licence_validitydate'  => $licenceValidityDate,
-                ]);
+            $staffCCNo = trim($request->staff_cc_no ?? '');
 
-            } catch (\Exception $e) {
+            $eightiethBirthday = null;
+            $ageExpiryDate = null;
+            $applicantDob = null;
+            $ageExpiryApplied = false;
 
-                return response()->json([
-                    'status'  => 'ERROR',
-                    'message' => $e->getMessage()
-                ], 500);
+            if (!empty($staffCCNo)) {
+
+                // Get latest active certificate
+                $certificate = DB::table('cc_forms_cert')
+                    ->where('certificate_no', $staffCCNo)
+                    ->where('cert_status', 'A')
+                    ->orderByDesc('cc_id')
+                    ->first();
+
+                if (!$certificate) {
+                    return response()->json([
+                        'status' => 'ERROR',
+                        'message' => 'QC/QSC certificate not found: ' . $staffCCNo
+                    ], 422);
+                }
+
+                // ==========================================
+                // STEP 4: GET APPLICANT DETAILS
+                // ==========================================
+
+                $applicant = DB::table('cc_form_s_meta')
+                    ->where('application_id', $certificate->application_id)
+                    ->first();
+
+                if (!$applicant) {
+                    return response()->json([
+                        'status' => 'ERROR',
+                        'message' => 'Applicant details not found.'
+                    ], 422);
+                }
+
+                // ==========================================
+                // STEP 5: GET DATE OF BIRTH
+                // ==========================================
+
+                $applicantDob = DB::table('tnelb_registers')
+                    ->where('login_id', $applicant->login_id)
+                    ->value('date_of_birth');
+
+                // if (empty($applicantDob)) {
+                //     return response()->json([
+                //         'status' => 'ERROR',
+                //         'message' => 'Applicant date of birth not available.'
+                //     ], 422);
+                // }
+
+                // ==========================================
+                // STEP 6: CALCULATE 80TH BIRTHDAY
+                // ==========================================
+
+                $eightiethBirthday = Carbon::parse($applicantDob)
+                    ->addYears(80);
+
+                // One day before 80th birthday
+                $ageExpiryDate = $eightiethBirthday
+                    ->copy()
+                    ->subDay();
+
+                // ==========================================
+                // STEP 7: COMPARE EXPIRY DATES
+                // ==========================================
+
+                if (
+                    $licenceValidityDate === null ||
+                    $ageExpiryDate->lt($licenceValidityDate)
+                ) {
+
+                    $licenceValidityDate = $ageExpiryDate->copy();
+
+                    $ageExpiryApplied = true;
+                }
             }
-        }
 
+            // ==========================================
+            // STEP 8: FINAL RESPONSE
+            // ==========================================
+
+            return response()->json([
+
+                'status' => $result->status,
+
+                'message' => $ageExpiryApplied
+                    ? 'Licence validity is restricted due to the QC certificate holder reaching 80 years of age.'
+                    : $result->based_on,
+
+                'renewal_period' => $licenceValidityDate
+                    ? $licenceValidityDate->format('Y-m-d')
+                    : $result->renewal_period,
+
+                'licence_validitydate' => $licenceValidityDate
+                    ? $licenceValidityDate->format('Y-m-d')
+                    : null,
+
+                // QC certificate details
+                'staff_cc_no' => $staffCCNo,
+
+                // Applicant DOB
+                'applicant_dob' => $applicantDob,
+
+                // 80th birthday
+                'eightieth_birthday' => $eightiethBirthday
+                    ? $eightiethBirthday->format('Y-m-d')
+                    : null,
+
+                // One day before 80th birthday
+                'age_expiry_date' => $ageExpiryDate
+                    ? $ageExpiryDate->format('Y-m-d')
+                    : null,
+
+                // Whether age restriction determines final expiry
+                'age_expiry_applied' => $ageExpiryApplied,
+
+            ]);
+        } catch (\Exception $e) {
+
+            return response()->json([
+                'status'  => 'ERROR',
+                'message' => $e->getMessage()
+            ], 500);
+        }
+    }
     public function check_ealicence_validity_bk05112026(Request $request)
     {
         //     dd($request->all());

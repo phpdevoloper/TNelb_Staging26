@@ -440,7 +440,8 @@ partners.forEach((p, index) => {
 });
         // ------------director push--------------
 
-        // ------------director push--------------
+   
+     // ------------director push--------------
 let directors = [];
 
 // Collect all director rows
@@ -649,7 +650,6 @@ directors.forEach((p, index) => {
     );
 
 });
-
 
         // let directors = [];
 
@@ -1168,226 +1168,282 @@ directors.forEach((p, index) => {
         // QC / QSC STAFF VALIDATION
         // ======================================================
 
-        let qcStaffRecords = [];
+    let qcStaffRecords = [];
 
+    // ==========================================================
+    // FUNCTION: SHOW ERROR UNDER QC/QSC TABLE ROWS
+    // ==========================================================
 
-        // ==========================================================
-        // GET ALL QC / QSC STAFF ROWS
-        // ==========================================================
+        function showQCStaffError(staff, message) {
 
-        $("#staffqc-records tr.staffqc-record").each(function (index) {
+            // Remove previous error row
+            $("#qc_staff_error_row").remove();
 
-            let $tr = $(this);
+            let $errorRow = $("<tr>", {
+                id: "qc_staff_error_row",
+                class: "qc-staff-age-error"
+            });
 
-            // ------------------------------------------------------
-            // CATEGORY
-            // ------------------------------------------------------
+            let $errorCell = $("<td>", {
+                colspan: 8,
+                class: "text-danger fw-bold"
+            });
 
-            let category = $tr
-                .find('input[name="staffqc_category[]"]')
+            let details = `
+                <div class="mb-1 text-center">
+                    <strong>CC Number:</strong> ${escapeHtml(staff.staff_cc_no)}
+                
+                    <strong>Date of First Issue:</strong> ${escapeHtml(staff.staff_cc_first_issue)}
+               
+                    <strong>Validity From:</strong> ${escapeHtml(staff.staff_cc_validity_from)}
+                
+                    <strong>Validity To:</strong> ${escapeHtml(staff.staff_cc_validity_to)}
+                </div>
+                <div class="text-danger fw-bold mt-2 text-center">
+                    ${escapeHtml(message)}
+                </div>
+            `;
+
+            $errorCell.html(details);
+            $errorRow.append($errorCell);
+
+            $("#staffqc-records").append($errorRow);
+
+            $("#qc-staff-table").addClass("qc-table-error");
+        }
+
+        function escapeHtml(value) {
+            return $("<div>").text(value || "-").html();
+        }
+
+    // ==========================================================
+    // GET ALL QC / QSC STAFF ROWS
+    // ==========================================================
+
+    $("#staffqc-records tr.staffqc-record").each(function (index) {
+
+        let $tr = $(this);
+
+        // CATEGORY
+        let category = $tr
+            .find('input[name="staffqc_category[]"]')
+            .val();
+
+        // FALLBACK
+        if (!category) {
+            category = $tr
+                .find('input[name^="staffqc_category["]')
                 .val();
+        }
 
-            // Fallback for dynamically created rows
-            if (!category) {
-                category = $tr
-                    .find('input[name^="staffqc_category["]')
-                    .val();
+        if (!category) {
+            category = $tr
+                .find(".staffqc_category")
+                .val();
+        }
+
+        if (!category) {
+            category = $tr.find("td:eq(1)").text().trim();
+        }
+
+        category = String(category || "")
+            .trim()
+            .toUpperCase();
+
+
+        // ONLY QC / QSC
+        if (category !== "QC" && category !== "QSC") {
+            return;
+        }
+
+
+        // CREATE RECORD
+        let record = {
+
+            id:
+                $tr.attr("data-id") ||
+                $tr.data("id") ||
+                null,
+
+            staffqc_category: category,
+
+            // CERTIFICATE HOLDER NAME
+            certificate_holder_name:
+                $tr.find('input[name="certificate_holder_name[]"]').val()
+                ||
+                $tr.find('input[name^="certificate_holder_name["]').val()
+                ||
+                $tr.find(".certificate_holder_name").val()
+                ||
+                $tr.find(".certificate-holder-name").text().trim()
+                ||
+                $tr.find("td:eq(2)").text().trim()
+                ||
+                "",
+
+            // CERTIFICATE NUMBER
+            staff_cc_no:
+                $tr.find('input[name="staff_cc_no[]"]').val()
+                ||
+                $tr.find('input[name^="staff_cc_no["]').val()
+                ||
+                $tr.find(".staff_cc_no").val()
+                ||
+                $tr.find(".cc_number").val()
+                ||
+                "",
+
+            // FIRST ISSUE
+            staff_cc_first_issue:
+                $tr.find('input[name="staff_cc_first_issue[]"]').val()
+                ||
+                $tr.find('input[name^="staff_cc_first_issue["]').val()
+                ||
+                $tr.find(".staff_cc_first_issue").val()
+                ||
+                $tr.find(".cc_firstissue").val()
+                ||
+                "",
+
+            // VALIDITY FROM
+            staff_cc_validity_from:
+                $tr.find('input[name="staff_cc_validity_from[]"]').val()
+                ||
+                $tr.find('input[name^="staff_cc_validity_from["]').val()
+                ||
+                $tr.find(".staff_cc_validity_from").val()
+                ||
+                $tr.find(".cc_validity_from").val()
+                ||
+                "",
+
+            // VALIDITY TO
+            staff_cc_validity_to:
+                $tr.find('input[name="staff_cc_validity_to[]"]').val()
+                ||
+                $tr.find('input[name^="staff_cc_validity_to["]').val()
+                ||
+                $tr.find(".staff_cc_validity_to").val()
+                ||
+                $tr.find(".cc_validity_to").val()
+                ||
+                "",
+
+            // APP DOCUMENT
+            app_doc:
+                $tr.find('input[name="app_doc[]"]').val()
+                ||
+                $tr.find('input[name^="app_doc["]').val()
+                ||
+                "",
+
+            // CONSENT DOCUMENT
+            cons_doc:
+                $tr.find('input[name="cons_doc[]"]').val()
+                ||
+                $tr.find('input[name^="cons_doc["]').val()
+                ||
+                "",
+
+            // ROW INDEX
+            row_index:
+                $tr.attr("data-row-index")
+                ||
+                $tr.data("row-index")
+                ||
+                $tr.find('input[name="row_index[]"]').val()
+                ||
+                ""
+
+        };
+
+
+        // ADD RECORD
+        qcStaffRecords.push(record);
+
+    });
+
+
+    // ==========================================================
+    // MINIMUM ONE QC / QSC
+    // ==========================================================
+
+    if (qcStaffRecords.length === 0) {
+
+        isValid = false;
+
+        $("#qc-staff-table").addClass("qc-table-error");
+
+        Swal.fire({
+            icon: "warning",
+            title: "Staff Details Required",
+            text: "Please enter minimum one QC/QSC staff.",
+            confirmButtonText: "OK",
+            width: 450
+        });
+
+        $(".nav-item").each(function () {
+
+            if ($(this).text().trim().includes("Staff & Bank Details")) {
+
+                $(this).addClass("tab-error-bg");
+                $(this).trigger("click");
+
+                return false;
             }
-
-            if (!category) {
-                category = $tr
-                    .find(".staffqc_category")
-                    .val();
-            }
-
-            if (!category) {
-                category = $tr.find("td:eq(1)").text().trim();
-            }
-
-            category = String(category || "")
-                .trim()
-                .toUpperCase();
-
-
-            // ------------------------------------------------------
-            // ONLY QC / QSC
-            // ------------------------------------------------------
-
-            if (category !== "QC" && category !== "QSC") {
-                return;
-            }
-
-
-            // ------------------------------------------------------
-            // CREATE RECORD
-            // ------------------------------------------------------
-
-            let record = {
-
-                id:
-                    $tr.attr("data-id") ||
-                    $tr.data("id") ||
-                    null,
-
-                staffqc_category:
-                    category,
-
-                // ------------------------------------------------------
-                // CERTIFICATE HOLDER NAME
-                // ------------------------------------------------------
-
-                certificate_holder_name:
-                    $tr.find('input[name="certificate_holder_name[]"]').val()
-                    ||
-                    $tr.find('input[name^="certificate_holder_name["]').val()
-                    ||
-                    $tr.find(".certificate_holder_name").val()
-                    ||
-                    $tr.find(".certificate-holder-name").text().trim()
-                    ||
-                    $tr.find("td:eq(2)").text().trim()
-                    ||
-                    "",
-
-                // ------------------------------------------------------
-                // CERTIFICATE NUMBER
-                // ------------------------------------------------------
-
-                staff_cc_no:
-                    $tr.find('input[name="staff_cc_no[]"]').val()
-                    ||
-                    $tr.find('input[name^="staff_cc_no["]').val()
-                    ||
-                    $tr.find(".staff_cc_no").val()
-                    ||
-                    $tr.find(".cc_number").val()
-                    ||
-                    $tr.find("td:eq(3)").text().trim()
-                    ||
-                    "",
-
-                // ------------------------------------------------------
-                // FIRST ISSUE
-                // ------------------------------------------------------
-
-                staff_cc_first_issue:
-                    $tr.find('input[name="staff_cc_first_issue[]"]').val()
-                    ||
-                    $tr.find('input[name^="staff_cc_first_issue["]').val()
-                    ||
-                    $tr.find(".staff_cc_first_issue").val()
-                    ||
-                    $tr.find(".cc_firstissue").val()
-                    ||
-                    "",
-
-                // ------------------------------------------------------
-                // VALIDITY FROM
-                // ------------------------------------------------------
-
-                staff_cc_validity_from:
-                    $tr.find('input[name="staff_cc_validity_from[]"]').val()
-                    ||
-                    $tr.find('input[name^="staff_cc_validity_from["]').val()
-                    ||
-                    $tr.find(".staff_cc_validity_from").val()
-                    ||
-                    $tr.find(".cc_validity_from").val()
-                    ||
-                    "",
-
-                // ------------------------------------------------------
-                // VALIDITY TO
-                // ------------------------------------------------------
-
-                staff_cc_validity_to:
-                    $tr.find('input[name="staff_cc_validity_to[]"]').val()
-                    ||
-                    $tr.find('input[name^="staff_cc_validity_to["]').val()
-                    ||
-                    $tr.find(".staff_cc_validity_to").val()
-                    ||
-                    $tr.find(".cc_validity_to").val()
-                    ||
-                    "",
-
-                // ------------------------------------------------------
-                // APP DOCUMENT
-                // ------------------------------------------------------
-
-                app_doc:
-                    $tr.find('input[name="app_doc[]"]').val()
-                    ||
-                    $tr.find('input[name^="app_doc["]').val()
-                    ||
-                    "",
-
-                // ------------------------------------------------------
-                // CONSENT DOCUMENT
-                // ------------------------------------------------------
-
-                cons_doc:
-                    $tr.find('input[name="cons_doc[]"]').val()
-                    ||
-                    $tr.find('input[name^="cons_doc["]').val()
-                    ||
-                    "",
-
-                // ------------------------------------------------------
-                // ROW INDEX
-                // ------------------------------------------------------
-
-                row_index:
-                    $tr.attr("data-row-index")
-                    ||
-                    $tr.data("row-index")
-                    ||
-                    $tr.find('input[name="row_index[]"]').val()
-                    ||
-                    ""
-            };
-
-
-            // ------------------------------------------------------
-            // ADD RECORD
-            // ------------------------------------------------------
-
-            qcStaffRecords.push(record);
 
         });
 
-        // ==========================================================
-        // MINIMUM ONE QC / QSC
-        // ==========================================================
+        return false;
+    }
 
-        if (qcStaffRecords.length === 0) {
+
+    // ==========================================================
+    // QC/QSC EXISTS
+    // ==========================================================
+
+    $("#qc_staff_error_row").remove();
+
+    $("#qc-staff-table").removeClass("qc-table-error");
+
+    $(".nav-item").each(function () {
+
+        if ($(this).text().trim().includes("Staff & Bank Details")) {
+
+            $(this).removeClass("tab-error-bg");
+
+            return false;
+        }
+
+    });
+
+
+    // ==========================================================
+    // STEP 1: VALIDATE REQUIRED CERTIFICATE VALUES
+    // ==========================================================
+
+    for (let i = 0; i < qcStaffRecords.length; i++) {
+
+        let staff = qcStaffRecords[i];
+
+        if (
+            !staff.staff_cc_no ||
+            !staff.staff_cc_first_issue ||
+            !staff.staff_cc_validity_from ||
+            !staff.staff_cc_validity_to
+        ) {
 
             isValid = false;
 
-            $("#qc-staff-table").addClass("qc-table-error");
+            showQCStaffError(
+                "Please provide all certificate details for QC/QSC staff at row " + (i + 1) + "."
+            );
 
-
-            Swal.fire({
-                icon: "warning",
-                title: "Staff Details Required",
-                text: "Please enter minimum one QC/QSC staff.",
-                confirmButtonText: "OK",
-                width: 450
-            });
-
-
-            // Open Staff & Bank Details tab
             $(".nav-item").each(function () {
 
-                if (
-                    $(this)
-                        .text()
-                        .trim()
-                        .includes("Staff & Bank Details")
-                ) {
+                if ($(this).text().trim().includes("Staff & Bank Details")) {
 
                     $(this).addClass("tab-error-bg");
-
                     $(this).trigger("click");
 
                     return false;
@@ -1395,37 +1451,168 @@ directors.forEach((p, index) => {
 
             });
 
-
-            return;
+            return false;
         }
 
-
-        // ==========================================================
-        // QC/QSC EXISTS
-        // ==========================================================
-
-        $("#qc-staff-table").removeClass("qc-table-error");
+    }
 
 
-        $(".nav-item").each(function () {
+    // ==========================================================
+    // STEP 2: CHECK APPLICANT AGE FOR ALL QC / QSC STAFF
+    // ==========================================================
 
-            if (
-                $(this)
-                    .text()
-                    .trim()
-                    .includes("Staff & Bank Details")
-            ) {
+    try {
 
-                $(this).removeClass("tab-error-bg");
+        $("#qc_staff_error_row").remove();
+
+        // SEQUENTIAL CHECK - STOP IMMEDIATELY WHEN AGE >= 80
+
+        for (let i = 0; i < qcStaffRecords.length; i++) {
+
+            let staff = qcStaffRecords[i];
+
+            console.log("Checking QC/QSC Staff Row:", i + 1);
+
+            let response;
+
+            try {
+
+                response = await $.ajax({
+
+                    url: BASE_URL + "/check-qc-staff-age",
+
+                    type: "POST",
+
+                    dataType: "json",
+
+                    data: {
+
+                        _token: $('meta[name="csrf-token"]').attr("content"),
+
+                        staff_cc_no: staff.staff_cc_no,
+
+                        staffqc_category: staff.staffqc_category
+
+                    }
+
+                });
+
+            } catch (xhr) {
+
+                isValid = false;
+
+                let errorMessage =
+                    xhr.responseJSON?.message ||
+                    "Unable to verify applicant age for staff row " + (i + 1) + ".";
+
+                showQCStaffError(errorMessage);
+
+                $(".nav-item").each(function () {
+
+                    if ($(this).text().trim().includes("Staff & Bank Details")) {
+
+                        $(this).addClass("tab-error-bg");
+                        $(this).trigger("click");
+
+                        return false;
+                    }
+
+                });
+
+                Swal.fire({
+                    icon: "warning",
+                    title: "Age Verification Failed",
+                    text: errorMessage,
+                    confirmButtonText: "OK"
+                });
+
+                // STOP COMPLETE FORM SUBMISSION
+                return false;
+            }
+
+
+            // ==================================================
+            // APPLICANT AGE 80 OR ABOVE
+            // ==================================================
+
+            if (response.status === true && response.eligible === false) {
+
+                        isValid = false;
+
+                        let errorMessage = response.message ||
+                            "Applicant aged 80 or above is not eligible to apply.";
+
+                        showQCStaffError(staff, errorMessage);
+
+                          $(".nav-item").each(function () {
+
+                                if ($(this).text().trim().includes("Staff & Bank Details")) {
+
+                                    $(this).addClass("tab-error-bg");
+                                    $(this).trigger("click");
+
+                                    return false;
+                                }
+
+                            });
+
+                        // Swal.fire({
+                        //     icon: "warning",
+                        //     title: "Age Validation Failed",
+                        //     text: errorMessage,
+                        //     confirmButtonText: "OK"
+                        // });
+
+                        return false;
+                    }
+
+
+            // INVALID SERVER RESPONSE
+            if (response.status !== true || response.eligible !== true) {
+
+                isValid = false;
+
+                let errorMessage =
+                    response.message ||
+                    "Unable to verify applicant age for row " + (i + 1) + ".";
+
+                showQCStaffError(errorMessage);
+
+                Swal.fire({
+                    icon: "warning",
+                    title: "Age Verification Failed",
+                    text: errorMessage,
+                    confirmButtonText: "OK"
+                });
 
                 return false;
             }
 
-        });
+
+            // SUCCESS
+            console.log(
+                "QC/QSC Staff Row:",
+                i + 1,
+                "Applicant Age:",
+                response.age
+            );
+
+        }
 
 
         // ==========================================================
-        // ADD QC RECORDS TO FORMDATA
+        // STEP 3: ALL QC/QSC STAFF ARE ELIGIBLE
+        // ==========================================================
+
+        console.log("All QC/QSC applicants are eligible.");
+
+        $("#qc_staff_error_row").remove();
+
+        $("#qc-staff-table").removeClass("qc-table-error");
+
+
+        // ==========================================================
+        // STEP 4: ADD QC RECORDS TO FORMDATA
         // ==========================================================
 
         formData.set(
@@ -1433,6 +1620,20 @@ directors.forEach((p, index) => {
             JSON.stringify(qcStaffRecords)
         );
 
+    }catch (error) {
+
+        isValid = false;
+
+        let errorMessage = "Unable to verify QC/QSC staff age. Please try again.";
+
+        showQCStaffError(errorMessage);
+
+        console.error("QC/QSC AGE CHECK ERROR:", error);
+
+      
+
+        return false;
+    }
 
         // ======================================================
         // STAFF B VALIDATION - SECOND PRIORITY
@@ -4157,6 +4358,8 @@ function submitFormAFinalalter(formData, actionType) {
             const licence_name = $("#license_name").val();
 
             // alert(licence_name);
+
+            // alert(licence_name);
             // const qcfees = parseFloat(response.qcfees) || 0;
 
             let form_type = $("#appl_type").val();
@@ -4180,7 +4383,9 @@ function submitFormAFinalalter(formData, actionType) {
 
             const amount = totalfee + qcfees;
 
-            let licenseName = formData.get("licenseName");
+            let licenseName = licence_name;
+
+            // alert(licenseName);
 
             const formName = $("#form_name").val();
             // alert(licenseName);
@@ -4208,25 +4413,30 @@ function submitFormAFinalalter(formData, actionType) {
             } else {
                 if (parseFloat(qcfees) === 0) {
                     // QC fee is 0 → directly show payment success
+
+                   
                     if (response.smsMessage) {
                       showOtpToast(response.smsMessage);
                     }
+                    historystoreA(application_id);
 
+                    // alert(application_id);
                     showPaymentSuccessPopupformAalter(
-                        application_id,
-                        loginId,
-                        transactionId,
-                        transactionDate,
-                        licence_name,
-                        form_type,
-                        basic_fees,
-                        lateFees,
-                        lateFeeRow,
-                        applicantName,
-                        amount,
-                        dbNow,
-                        licenseName,
-                        formName,
+                          application_id,
+                            loginId,
+                            transactionId,
+                            transactionDate,
+                            licence_name,
+                            form_type,
+                            basic_fees,
+                            lateFees,
+                            qcfees,
+                            lateFeeRow,
+                            applicantName,
+                            amount,
+                            dbNow,
+                            licenseName,
+                            formName,
                         
                     );
 
@@ -4234,24 +4444,23 @@ function submitFormAFinalalter(formData, actionType) {
 
                 } else {
                     // QC fee exists → initiate payment
-                    showPaymentInitiationPopupformAalter(
-                        application_id,
-                        loginId,
-                        transactionId,
-                        transactionDate,
-                        licence_name,
-                        form_type,
-                        basic_fees,
-                        lateFees,
-                        lateFeeRow,
-                        applicantName,
-                        amount,
-                        dbNow,
-                        qcfees,
-                        licenseName,
-                        formName,
-                        appl_type
-                    );
+                      showPaymentInitiationPopupformAalter(
+                            application_id,
+                            loginId,
+                            transactionId,
+                            transactionDate,
+                            licence_name,
+                            form_type,
+                            basic_fees,
+                            lateFees,
+                            lateFeeRow,
+                            applicantName,
+                            amount,
+                            dbNow,
+                            licenseName,
+                            formName,
+
+                        );
                 }
             }
 
@@ -4275,7 +4484,30 @@ function submitFormAFinalalter(formData, actionType) {
         },
     });
 }
+ function historystoreA(loginId) {
 
+            // alert(loginId);
+
+            $.ajax({
+                url: BASE_URL + "/historystoreA",
+                type: "POST",
+                data: {
+                    applicationId: loginId,
+                    _token: $('meta[name="csrf-token"]').attr('content')
+                },
+                success: function (response) {
+
+                    console.log("History stored successfully", response);
+
+                },
+                error: function (xhr) {
+
+                    console.error("History storage failed", xhr.responseText);
+
+                }
+            });
+
+        }
 
  function showOtpToast(message) {
 
@@ -4306,22 +4538,23 @@ function submitFormAFinalalter(formData, actionType) {
         }
 
 function showPaymentInitiationPopupformAalter(
-    application_id,
-    loginId,
-    transactionId,
-    transactionDate,
-    licence_name,
-    form_type,
-    basic_fees,
-    lateFees,
-    lateFeeRow,
-    applicantName,
-    amount,
-    dbNow,
-    qcfees,
-    licenseName,
-    formName,
-    appl_type
+   application_id,
+        loginId,
+        transactionId,
+        transactionDate,
+        licence_name,
+        form_type,
+        basic_fees,
+        lateFees,
+        lateFeeRow,
+        applicantName,
+        amount,
+        dbNow,
+        qcfees,
+        licenseName,
+        formName,
+        lateMonths,
+        appl_type
 ) {
     // alert(qcfees);
     // alert(dbNow);
@@ -4603,11 +4836,10 @@ function watchContractorPayUPaymentProgress(opts) {
 
             // Generate and display both SMS template messages
             getPaymentSuccessMessages(
-                successApplicationId,
-                successAmount,
-                successLicenseName,
-                appl_type
+                successApplicationId
             );
+
+            historystoreA(successApplicationId);
 
             // Show payment success popup
             showPaymentSuccessPopupformAalter(
@@ -4669,6 +4901,33 @@ function watchContractorPayUPaymentProgress(opts) {
                     }
                 });
             }
+
+        function historystoreA(loginId) {
+
+            // alert(loginId);
+
+            $.ajax({
+                url: BASE_URL + "/historystoreA",
+                type: "POST",
+                data: {
+                    applicationId: loginId,
+                    _token: $('meta[name="csrf-token"]').attr('content')
+                },
+                success: function (response) {
+
+                    console.log("History stored successfully", response);
+
+                },
+                error: function (xhr) {
+
+                    console.error("History storage failed", xhr.responseText);
+
+                }
+            });
+
+        }
+        // --------------------------------
+
         function showPaymentToast(message, index) {
 
                     let container = document.getElementById("payment-toast-container");

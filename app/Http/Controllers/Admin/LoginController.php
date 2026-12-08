@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use App\Models\Admin\ApplicationModel;
-
+use App\Models\Admin\cl_officers_digi_detail_lic;
 use App\Models\Admin\FormaModel;
 use App\Models\Admin\FormbModel;
 use App\Models\Admin\FormsaModel;
@@ -2586,6 +2586,12 @@ class LoginController extends Controller
             ->orderByDesc('id')
             ->first();
 
+            // cl_officer side check -------------
+             $Existingdigiofficerdata = cl_officers_digi_detail_lic::where('application_id', $applicant_id)
+            
+            ->orderByDesc('id')
+            ->first();
+
 
 
         $checkedList_1 = [];
@@ -2686,7 +2692,8 @@ class LoginController extends Controller
             'maxQcCertNo',
             'maxQcValidityDate',
             'cl_digitization', 'authoritysignatory',
-            'staff'
+            'staff',
+            'Existingdigiofficerdata'
 
         );
     }

@@ -2,38 +2,38 @@ $(document).ready(function () {
 
     var cfg = window.COMPETENCY_FORM_CONFIG || {};
 
-    
-// --------------------------------------------------
-// COMMON FUNCTION: UPDATE EXISTING DOCUMENT LINK
-// --------------------------------------------------
-function updateDocumentLink($container, fileUrl) {
 
-    if (!$container || !$container.length || !fileUrl) {
-        return;
-    }
+    // --------------------------------------------------
+    // COMMON FUNCTION: UPDATE EXISTING DOCUMENT LINK
+    // --------------------------------------------------
+    function updateDocumentLink($container, fileUrl) {
 
-    let $fileLink;
+        if (!$container || !$container.length || !fileUrl) {
+            return;
+        }
 
-    // Use the container itself for age proof and file-link containers
-    if (
-        $container.hasClass("file-link") ||
-        $container.hasClass("age-file-link")
-    ) {
-        $fileLink = $container;
-    } else {
-        $fileLink = $container.find(".file-link").first();
-    }
+        let $fileLink;
 
-    // Create container if it does not exist
-    if (!$fileLink.length) {
-        $fileLink = $('<div class="file-link mt-2"></div>');
-        $container.append($fileLink);
-    }
+        // Use the container itself for age proof and file-link containers
+        if (
+            $container.hasClass("file-link") ||
+            $container.hasClass("age-file-link")
+        ) {
+            $fileLink = $container;
+        } else {
+            $fileLink = $container.find(".file-link").first();
+        }
 
-    // Replace all existing content with only the latest document link
-    $fileLink
-        .removeClass("d-none")
-        .html(`
+        // Create container if it does not exist
+        if (!$fileLink.length) {
+            $fileLink = $('<div class="file-link mt-2"></div>');
+            $container.append($fileLink);
+        }
+
+        // Replace all existing content with only the latest document link
+        $fileLink
+            .removeClass("d-none")
+            .html(`
             <a href="${fileUrl}"
                target="_blank"
                rel="noopener noreferrer"
@@ -44,570 +44,570 @@ function updateDocumentLink($container, fileUrl) {
 
             </a>
         `)
-        .show();
-}
-
-// --------------------------------------------------
-// DOCUMENT UPLOAD CLICK
-// --------------------------------------------------
-
-$(document).on("click", ".upload-btn", function () {
-
-    let btn = $(this);
-    let row = btn.closest(".row");
-
-    // --------------------------------------------------
-    // DOCUMENT CATEGORY
-    // --------------------------------------------------
-
-    let documentCategory = btn.data("document_category");
-
-    let fileInput;
-
-    if (documentCategory === "app_doc") {
-
-        fileInput = row.find(".app-doc-file")[0];
-
-    } else if (documentCategory === "cons_doc") {
-
-        fileInput = row.find(".cons-doc-file")[0];
-
-    } else {
-
-        fileInput = btn
-            .closest(".row, td")
-            .find("input[type='file']")[0];
+            .show();
     }
 
-
     // --------------------------------------------------
-    // ERROR BOX
-    // --------------------------------------------------
-
-    let errorBox;
-
-    if (documentCategory === "app_doc") {
-
-        errorBox = row.find(".app_doc_upload_error");
-
-    } else if (documentCategory === "cons_doc") {
-
-        errorBox = row.find(".cons_doc_upload_error");
-
-    } else {
-
-        errorBox = btn
-            .closest(".row, td")
-            .find(".Doc_upload_error");
-    }
-
-    errorBox.text("").hide();
-
-
-    // --------------------------------------------------
-    // FILE VALIDATION
+    // DOCUMENT UPLOAD CLICK
     // --------------------------------------------------
 
-    if (!fileInput || !fileInput.files.length) {
+    $(document).on("click", ".upload-btn", function () {
 
-        errorBox.text("Please select a file").show();
+        let btn = $(this);
+        let row = btn.closest(".row");
 
-        return;
-    }
+        // --------------------------------------------------
+        // DOCUMENT CATEGORY
+        // --------------------------------------------------
 
-    let file = fileInput.files[0];
+        let documentCategory = btn.data("document_category");
 
-    // PDF validation
-    if (file.type !== "application/pdf" &&
-        !file.name.toLowerCase().endsWith(".pdf")) {
+        let fileInput;
 
-        errorBox.text("Please upload a PDF file").show();
+        if (documentCategory === "app_doc") {
 
-        return;
-    }
+            fileInput = row.find(".app-doc-file")[0];
 
-    // Maximum 250 KB
-    if (file.size > 250 * 1024) {
+        } else if (documentCategory === "cons_doc") {
 
-        errorBox.text("File size must be less than 250 KB").show();
+            fileInput = row.find(".cons-doc-file")[0];
 
-        fileInput.value = "";
+        } else {
 
-        return;
-    }
-
-
-    // --------------------------------------------------
-    // EXISTING FILE LINK
-    // --------------------------------------------------
-
-    let fileLink;
-
-    if (documentCategory === "app_doc") {
-
-        fileLink = row
-            .find(".app-doc-file")
-            .siblings(".file-link");
-
-    } else if (documentCategory === "cons_doc") {
-
-        fileLink = row
-            .find(".cons-doc-file")
-            .siblings(".file-link");
-
-    } else {
-
-        fileLink = row.find(".file-link");
-    }
+            fileInput = btn
+                .closest(".row, td")
+                .find("input[type='file']")[0];
+        }
 
 
-    // --------------------------------------------------
-    // FORM DATA
-    // --------------------------------------------------
+        // --------------------------------------------------
+        // ERROR BOX
+        // --------------------------------------------------
 
-    let formData = new FormData();
+        let errorBox;
 
-    formData.append(
-        fileInput.name,
-        fileInput.files[0]
-    );
+        if (documentCategory === "app_doc") {
 
+            errorBox = row.find(".app_doc_upload_error");
 
-    // --------------------------------------------------
-    // QC CODE
-    // --------------------------------------------------
+        } else if (documentCategory === "cons_doc") {
 
-    let staffRow = btn
-        .closest("tr.qc-upload-row")
-        .prev("tr.staffqc-fields");
+            errorBox = row.find(".cons_doc_upload_error");
 
-    let qcCode = btn.attr("data-qc_code");
+        } else {
 
-    formData.append("qc_code", qcCode || "");
+            errorBox = btn
+                .closest(".row, td")
+                .find(".Doc_upload_error");
+        }
 
-
-    // --------------------------------------------------
-    // LOGIN ID
-    // --------------------------------------------------
-
-    formData.append(
-        "login_id",
-        btn.data("login_id")
-    );
+        errorBox.text("").hide();
 
 
-    // --------------------------------------------------
-    // RECORD ID
-    // --------------------------------------------------
+        // --------------------------------------------------
+        // FILE VALIDATION
+        // --------------------------------------------------
 
-    formData.append(
-        "record_id",
-        $("input[name='record_id']").val()
-    );
+        if (!fileInput || !fileInput.files.length) {
 
-
-    // --------------------------------------------------
-    // OTHER DATA
-    // --------------------------------------------------
-
-    formData.append(
-        "module",
-        btn.data("module")
-    );
-
-    formData.append(
-        "equip_code",
-        btn.data("equip_code") || ""
-    );
-
-    formData.append(
-        "ownership_type",
-        btn.data("ownership_type") || ""
-    );
-
-    formData.append(
-        "document_category",
-        documentCategory
-    );
-
-    formData.append(
-        "document_sub_category",
-        btn.data("document_sub_category")
-    );
-
-    formData.append(
-        "form_code",
-        btn.data("form_code")
-    );
-
-
-    // --------------------------------------------------
-    // ROW INDEX
-    // --------------------------------------------------
-
-    let rowIndex = btn.attr("data-row-index");
-
-    // QC/QSC appointment and consent documents
-    if (
-        documentCategory === "app_doc" ||
-        documentCategory === "cons_doc"
-    ) {
-
-        let $section = $("#staffqc_datasection");
-
-        rowIndex = rowIndex ||
-            $section.attr("data-edit-row-index") ||
-            "";
-
-        if (!rowIndex || !/^\d+$/.test(String(rowIndex))) {
-
-            $section.find(".staff-verify-error").text(
-                "Staff row index is missing. Please edit the staff row again."
-            );
+            errorBox.text("Please select a file").show();
 
             return;
         }
-    }
 
-    // Append row index only once
-    if (
-        rowIndex !== undefined &&
-        rowIndex !== null &&
-        rowIndex !== ""
-    ) {
+        let file = fileInput.files[0];
 
-        formData.append("row_index", rowIndex);
-    }
+        // PDF validation
+        if (file.type !== "application/pdf" &&
+            !file.name.toLowerCase().endsWith(".pdf")) {
 
+            errorBox.text("Please upload a PDF file").show();
 
-    // --------------------------------------------------
-    // STATIC VALUES
-    // --------------------------------------------------
+            return;
+        }
 
-    let applType = $("#appl_type").val()?.trim() || "";
+        // Maximum 250 KB
+        if (file.size > 250 * 1024) {
 
-    formData.append("form_name", "A");
-
-    formData.append("license_name", "EA");
-
-    formData.append("appl_type", applType);
-
-
-    // --------------------------------------------------
-    // AJAX UPLOAD
-    // --------------------------------------------------
-
-    $.ajax({
-
-        url: BASE_URL + "/uploadownershipdeed",
-
-        type: "POST",
-
-        data: formData,
-
-        processData: false,
-
-        contentType: false,
-
-        headers: {
-            "X-CSRF-TOKEN": $('meta[name="csrf-token"]').attr("content")
-        },
-
-
-        // --------------------------------------------------
-        // SUCCESS
-        // --------------------------------------------------
-
-        success: function (res) {
-
-            if (
-                res.status !== "success" ||
-                !res.files ||
-                !res.files.length
-            ) {
-
-                errorBox.text("Upload failed").show();
-
-                return;
-            }
-
-            let uploadedFile = res.files[0];
-
-            let fileUrl = uploadedFile.file_url;
-
-            let subCategory = btn.data("document_sub_category");
-
-
-            if (!fileUrl) {
-
-                errorBox.text("Uploaded file URL is missing").show();
-
-                return;
-            }
-
-
-            // --------------------------------------------------
-            // EXISTING EQUIPMENT DOCUMENT
-            // --------------------------------------------------
-
-            if (btn.closest("td").length) {
-
-                let $cell = btn.closest("td");
-
-                // Replace only the document link in this cell
-                let $container = $cell.find(".row").first();
-
-                if (!$container.length) {
-                    $container = $cell;
-                }
-
-                $container.find(".file-link, .uploaded-file").remove();
-
-                updateDocumentLink($container, fileUrl);
-
-                $cell.find(".Doc_upload_error").text("").hide();
-            }
-
-
-            // --------------------------------------------------
-            // QUALIFICATION PROOF (OED)
-            // --------------------------------------------------
-
-            else if (subCategory === "OED") {
-
-                let $section = btn.closest(
-                    "#proprietor-sectionfresh, #partnersfill-section, #directorfill-section"
-                );
-
-                let $parent = btn
-                    .closest(".col-md-7")
-                    .parent();
-
-                let $container = $parent.find(".file-link").first();
-
-                if (!$container.length) {
-                    $container = $parent;
-                }
-
-                updateDocumentLink($container, fileUrl);
-
-                $section.attr("data-existing-file", fileUrl);
-
-                window.uploadedFilePath = fileUrl;
-            }
-
-
-            // --------------------------------------------------
-            // AGE PROOF (AP)
-            // --------------------------------------------------
-
-            else if (subCategory === "AP") {
-
-    let $section = btn.closest(
-        "#proprietor-sectionfresh, #partnersfill-section, #directorfill-section"
-    );
-
-    let $parent = btn.closest(".col-md-7").parent();
-
-    let $container = $parent.find(".age-file-link").first();
-
-    if (!$container.length) {
-        $container = $('<div class="col-md-12 col-12 age-file-link"></div>');
-        $parent.append($container);
-    }
-
-    updateDocumentLink($container, fileUrl);
-
-    $section.find(".age_proof_error").text("").hide();
-
-    $section.attr("data-existing-age-file", fileUrl);
-
-    window.uploadedAgeFilePath = fileUrl;
-}
-
-            // --------------------------------------------------
-            // OWNERSHIP DOCUMENT (OD)
-            // --------------------------------------------------
-
-            else if (subCategory === "OD") {
-
-                let $container = btn
-                    .closest(".row")
-                    .parent()
-                    .parent();
-
-                updateDocumentLink($container, fileUrl);
-            }
-
-
-            // --------------------------------------------------
-            // BSD / APD
-            // --------------------------------------------------
-
-            else if (
-                subCategory === "BSD" ||
-                subCategory === "APD"
-            ) {
-
-                let $container = btn
-                    .closest(".row")
-                    .parent();
-
-                updateDocumentLink($container, fileUrl);
-            }
-
-
-            // --------------------------------------------------
-            // OTHER DOCUMENT (OHD)
-            // --------------------------------------------------
-
-            else if (subCategory === "OHD") {
-
-                let $container = btn.closest(".file_upload");
-
-                if (!$container.length) {
-                    $container = btn.closest(".row");
-                }
-
-                updateDocumentLink($container, fileUrl);
-            }
-
-
-            // --------------------------------------------------
-            // SPECIMEN SIGNATURE (SS)
-            // --------------------------------------------------
-
-            else if (subCategory === "SS") {
-
-                let $row = btn.closest("tr");
-
-                let $container = $row
-                    .find("td")
-                    .eq(4)
-                    .find(".row");
-
-                if (!$container.length) {
-                    $container = $row.find("td").eq(4);
-                }
-
-                updateDocumentLink($container, fileUrl);
-
-                $row.find(".Doc_upload_error")
-                    .text("")
-                    .hide();
-
-                $row.find('input[name="specimen_sign[]"]')
-                    .removeClass("is-invalid");
-            }
-
-
-            // --------------------------------------------------
-            // QC / QSC APPOINTMENT & CONSENT DOCUMENTS
-            // --------------------------------------------------
-
-            else {
-
-                errorBox.text("").hide();
-
-                if (documentCategory === "app_doc") {
-
-                    let $input = row.find(".app-doc-file");
-
-                    let $container = $input.siblings(".file-link").first();
-
-                    if (!$container.length) {
-
-                        $container = $('<div class="file-link mt-2"></div>');
-
-                        $input.parent().append($container);
-                    }
-
-                    updateDocumentLink($container, fileUrl);
-
-                } else if (documentCategory === "cons_doc") {
-
-                    let $input = row.find(".cons-doc-file");
-
-                    let $container = $input.siblings(".file-link").first();
-
-                    if (!$container.length) {
-
-                        $container = $('<div class="file-link mt-2"></div>');
-
-                        $input.parent().append($container);
-                    }
-
-                    updateDocumentLink($container, fileUrl);
-                }
-            }
-
-
-            // --------------------------------------------------
-            // CLEAR FILE INPUT
-            // --------------------------------------------------
+            errorBox.text("File size must be less than 250 KB").show();
 
             fileInput.value = "";
 
-
-            // --------------------------------------------------
-            // SAVE UPLOADED PATH
-            // --------------------------------------------------
-
-            if (documentCategory === "app_doc") {
-
-                row.find("input.app_doc").val(fileUrl);
-            }
-
-            if (documentCategory === "cons_doc") {
-
-                row.find("input.cons_doc").val(fileUrl);
-            }
-
-        },
-
-
-        // --------------------------------------------------
-        // AJAX ERROR
-        // --------------------------------------------------
-
-        error: function (xhr) {
-
-            let container = btn.closest("td").length
-                ? btn.closest("td")
-                : btn.closest(".row");
-
-            let currentErrorBox = container.find(".Doc_upload_error");
-
-            if (documentCategory === "app_doc") {
-
-                currentErrorBox = row.find(".app_doc_upload_error");
-
-            } else if (documentCategory === "cons_doc") {
-
-                currentErrorBox = row.find(".cons_doc_upload_error");
-            }
-
-            let msg = "Upload failed";
-
-            if (xhr.status === 413) {
-
-                msg = "File size must be less than 250 KB";
-
-            } else if (xhr.responseJSON?.errors) {
-
-                msg = Object.values(xhr.responseJSON.errors)[0][0];
-
-            } else if (xhr.responseJSON?.message) {
-
-                msg = xhr.responseJSON.message;
-            }
-
-            currentErrorBox.text(msg).show();
+            return;
         }
 
-    });
 
-});
+        // --------------------------------------------------
+        // EXISTING FILE LINK
+        // --------------------------------------------------
+
+        let fileLink;
+
+        if (documentCategory === "app_doc") {
+
+            fileLink = row
+                .find(".app-doc-file")
+                .siblings(".file-link");
+
+        } else if (documentCategory === "cons_doc") {
+
+            fileLink = row
+                .find(".cons-doc-file")
+                .siblings(".file-link");
+
+        } else {
+
+            fileLink = row.find(".file-link");
+        }
+
+
+        // --------------------------------------------------
+        // FORM DATA
+        // --------------------------------------------------
+
+        let formData = new FormData();
+
+        formData.append(
+            fileInput.name,
+            fileInput.files[0]
+        );
+
+
+        // --------------------------------------------------
+        // QC CODE
+        // --------------------------------------------------
+
+        let staffRow = btn
+            .closest("tr.qc-upload-row")
+            .prev("tr.staffqc-fields");
+
+        let qcCode = btn.attr("data-qc_code");
+
+        formData.append("qc_code", qcCode || "");
+
+
+        // --------------------------------------------------
+        // LOGIN ID
+        // --------------------------------------------------
+
+        formData.append(
+            "login_id",
+            btn.data("login_id")
+        );
+
+
+        // --------------------------------------------------
+        // RECORD ID
+        // --------------------------------------------------
+
+        formData.append(
+            "record_id",
+            $("input[name='record_id']").val()
+        );
+
+
+        // --------------------------------------------------
+        // OTHER DATA
+        // --------------------------------------------------
+
+        formData.append(
+            "module",
+            btn.data("module")
+        );
+
+        formData.append(
+            "equip_code",
+            btn.data("equip_code") || ""
+        );
+
+        formData.append(
+            "ownership_type",
+            btn.data("ownership_type") || ""
+        );
+
+        formData.append(
+            "document_category",
+            documentCategory
+        );
+
+        formData.append(
+            "document_sub_category",
+            btn.data("document_sub_category")
+        );
+
+        formData.append(
+            "form_code",
+            btn.data("form_code")
+        );
+
+
+        // --------------------------------------------------
+        // ROW INDEX
+        // --------------------------------------------------
+
+        let rowIndex = btn.attr("data-row-index");
+
+        // QC/QSC appointment and consent documents
+        if (
+            documentCategory === "app_doc" ||
+            documentCategory === "cons_doc"
+        ) {
+
+            let $section = $("#staffqc_datasection");
+
+            rowIndex = rowIndex ||
+                $section.attr("data-edit-row-index") ||
+                "";
+
+            if (!rowIndex || !/^\d+$/.test(String(rowIndex))) {
+
+                $section.find(".staff-verify-error").text(
+                    "Staff row index is missing. Please edit the staff row again."
+                );
+
+                return;
+            }
+        }
+
+        // Append row index only once
+        if (
+            rowIndex !== undefined &&
+            rowIndex !== null &&
+            rowIndex !== ""
+        ) {
+
+            formData.append("row_index", rowIndex);
+        }
+
+
+        // --------------------------------------------------
+        // STATIC VALUES
+        // --------------------------------------------------
+
+        let applType = $("#appl_type").val()?.trim() || "";
+
+        formData.append("form_name", "A");
+
+        formData.append("license_name", "EA");
+
+        formData.append("appl_type", applType);
+
+
+        // --------------------------------------------------
+        // AJAX UPLOAD
+        // --------------------------------------------------
+
+        $.ajax({
+
+            url: BASE_URL + "/uploadownershipdeed",
+
+            type: "POST",
+
+            data: formData,
+
+            processData: false,
+
+            contentType: false,
+
+            headers: {
+                "X-CSRF-TOKEN": $('meta[name="csrf-token"]').attr("content")
+            },
+
+
+            // --------------------------------------------------
+            // SUCCESS
+            // --------------------------------------------------
+
+            success: function (res) {
+
+                if (
+                    res.status !== "success" ||
+                    !res.files ||
+                    !res.files.length
+                ) {
+
+                    errorBox.text("Upload failed").show();
+
+                    return;
+                }
+
+                let uploadedFile = res.files[0];
+
+                let fileUrl = uploadedFile.file_url;
+
+                let subCategory = btn.data("document_sub_category");
+
+
+                if (!fileUrl) {
+
+                    errorBox.text("Uploaded file URL is missing").show();
+
+                    return;
+                }
+
+
+                // --------------------------------------------------
+                // EXISTING EQUIPMENT DOCUMENT
+                // --------------------------------------------------
+
+                if (btn.closest("td").length) {
+
+                    let $cell = btn.closest("td");
+
+                    // Replace only the document link in this cell
+                    let $container = $cell.find(".row").first();
+
+                    if (!$container.length) {
+                        $container = $cell;
+                    }
+
+                    $container.find(".file-link, .uploaded-file").remove();
+
+                    updateDocumentLink($container, fileUrl);
+
+                    $cell.find(".Doc_upload_error").text("").hide();
+                }
+
+
+                // --------------------------------------------------
+                // QUALIFICATION PROOF (OED)
+                // --------------------------------------------------
+
+                else if (subCategory === "OED") {
+
+                    let $section = btn.closest(
+                        "#proprietor-sectionfresh, #partnersfill-section, #directorfill-section"
+                    );
+
+                    let $parent = btn
+                        .closest(".col-md-7")
+                        .parent();
+
+                    let $container = $parent.find(".file-link").first();
+
+                    if (!$container.length) {
+                        $container = $parent;
+                    }
+
+                    updateDocumentLink($container, fileUrl);
+
+                    $section.attr("data-existing-file", fileUrl);
+
+                    window.uploadedFilePath = fileUrl;
+                }
+
+
+                // --------------------------------------------------
+                // AGE PROOF (AP)
+                // --------------------------------------------------
+
+                else if (subCategory === "AP") {
+
+                    let $section = btn.closest(
+                        "#proprietor-sectionfresh, #partnersfill-section, #directorfill-section"
+                    );
+
+                    let $parent = btn.closest(".col-md-7").parent();
+
+                    let $container = $parent.find(".age-file-link").first();
+
+                    if (!$container.length) {
+                        $container = $('<div class="col-md-12 col-12 age-file-link"></div>');
+                        $parent.append($container);
+                    }
+
+                    updateDocumentLink($container, fileUrl);
+
+                    $section.find(".age_proof_error").text("").hide();
+
+                    $section.attr("data-existing-age-file", fileUrl);
+
+                    window.uploadedAgeFilePath = fileUrl;
+                }
+
+                // --------------------------------------------------
+                // OWNERSHIP DOCUMENT (OD)
+                // --------------------------------------------------
+
+                else if (subCategory === "OD") {
+
+                    let $container = btn
+                        .closest(".row")
+                        .parent()
+                        .parent();
+
+                    updateDocumentLink($container, fileUrl);
+                }
+
+
+                // --------------------------------------------------
+                // BSD / APD
+                // --------------------------------------------------
+
+                else if (
+                    subCategory === "BSD" ||
+                    subCategory === "APD"
+                ) {
+
+                    let $container = btn
+                        .closest(".row")
+                        .parent();
+
+                    updateDocumentLink($container, fileUrl);
+                }
+
+
+                // --------------------------------------------------
+                // OTHER DOCUMENT (OHD)
+                // --------------------------------------------------
+
+                else if (subCategory === "OHD") {
+
+                    let $container = btn.closest(".file_upload");
+
+                    if (!$container.length) {
+                        $container = btn.closest(".row");
+                    }
+
+                    updateDocumentLink($container, fileUrl);
+                }
+
+
+                // --------------------------------------------------
+                // SPECIMEN SIGNATURE (SS)
+                // --------------------------------------------------
+
+                else if (subCategory === "SS") {
+
+                    let $row = btn.closest("tr");
+
+                    let $container = $row
+                        .find("td")
+                        .eq(4)
+                        .find(".row");
+
+                    if (!$container.length) {
+                        $container = $row.find("td").eq(4);
+                    }
+
+                    updateDocumentLink($container, fileUrl);
+
+                    $row.find(".Doc_upload_error")
+                        .text("")
+                        .hide();
+
+                    $row.find('input[name="specimen_sign[]"]')
+                        .removeClass("is-invalid");
+                }
+
+
+                // --------------------------------------------------
+                // QC / QSC APPOINTMENT & CONSENT DOCUMENTS
+                // --------------------------------------------------
+
+                else {
+
+                    errorBox.text("").hide();
+
+                    if (documentCategory === "app_doc") {
+
+                        let $input = row.find(".app-doc-file");
+
+                        let $container = $input.siblings(".file-link").first();
+
+                        if (!$container.length) {
+
+                            $container = $('<div class="file-link mt-2"></div>');
+
+                            $input.parent().append($container);
+                        }
+
+                        updateDocumentLink($container, fileUrl);
+
+                    } else if (documentCategory === "cons_doc") {
+
+                        let $input = row.find(".cons-doc-file");
+
+                        let $container = $input.siblings(".file-link").first();
+
+                        if (!$container.length) {
+
+                            $container = $('<div class="file-link mt-2"></div>');
+
+                            $input.parent().append($container);
+                        }
+
+                        updateDocumentLink($container, fileUrl);
+                    }
+                }
+
+
+                // --------------------------------------------------
+                // CLEAR FILE INPUT
+                // --------------------------------------------------
+
+                fileInput.value = "";
+
+
+                // --------------------------------------------------
+                // SAVE UPLOADED PATH
+                // --------------------------------------------------
+
+                if (documentCategory === "app_doc") {
+
+                    row.find("input.app_doc").val(fileUrl);
+                }
+
+                if (documentCategory === "cons_doc") {
+
+                    row.find("input.cons_doc").val(fileUrl);
+                }
+
+            },
+
+
+            // --------------------------------------------------
+            // AJAX ERROR
+            // --------------------------------------------------
+
+            error: function (xhr) {
+
+                let container = btn.closest("td").length
+                    ? btn.closest("td")
+                    : btn.closest(".row");
+
+                let currentErrorBox = container.find(".Doc_upload_error");
+
+                if (documentCategory === "app_doc") {
+
+                    currentErrorBox = row.find(".app_doc_upload_error");
+
+                } else if (documentCategory === "cons_doc") {
+
+                    currentErrorBox = row.find(".cons_doc_upload_error");
+                }
+
+                let msg = "Upload failed";
+
+                if (xhr.status === 413) {
+
+                    msg = "File size must be less than 250 KB";
+
+                } else if (xhr.responseJSON?.errors) {
+
+                    msg = Object.values(xhr.responseJSON.errors)[0][0];
+
+                } else if (xhr.responseJSON?.message) {
+
+                    msg = xhr.responseJSON.message;
+                }
+
+                currentErrorBox.text(msg).show();
+            }
+
+        });
+
+    });
 
 
     // ------------------------Submit form---------------------------------------
@@ -692,109 +692,109 @@ $(document).on("click", ".upload-btn", function () {
         let district = $("#district").val()?.trim() || "";
         let pincode = $("#pincode").val()?.trim() || "";
 
-         let license_number =
+        let license_number =
             $("input[name='license_number']").val()?.trim() || "";
 
         let appl_type =
             $("input[name='appl_type']").val()?.trim() || "";
 
-                let old_application =
+        let old_application =
             $("input[name='old_application']").val()?.trim() || "";
 
 
-            // alert(appl_type);
+        // alert(appl_type);
 
         formData.append("module", $("input[name='module']").val());
         formData.append("appl_type", $("input[name='appl_type']").val());
         // formData.append("license_name", $("input[name='upload_license_name']").val());
-      
+
         let addressInvalid =
-                addressLine1 === "" ||
-                city === "" ||
-                state === "" ||
-                (state === "Tamil Nadu" && district === "") ||
-                pincode === "" ||
-                !/^\d{6}$/.test(pincode);
-        
+            addressLine1 === "" ||
+            city === "" ||
+            state === "" ||
+            (state === "Tamil Nadu" && district === "") ||
+            pincode === "" ||
+            !/^\d{6}$/.test(pincode);
 
-         if (applicantName === "" || addressInvalid) {
 
-                Swal.fire({
-                    icon: "error",
-                    width: 450,
-                    text: "Fill Applicant Name and all mandatory Address fields correctly to Save."
-                });
+        if (applicantName === "" || addressInvalid) {
 
-                if (applicantName === "") {
-                    $("#applicant_name_error").text("Name is required.");
-                }
+            Swal.fire({
+                icon: "error",
+                width: 450,
+                text: "Fill Applicant Name and all mandatory Address fields correctly to Save."
+            });
 
-                if (addressLine1 === "") {
-                    $("#address_line1_error").text("Address Line 1 is required.");
-                }
-
-                if (city === "") {
-                    $("#city_error").text("Village / Town / City is required.");
-                }
-
-                if (state === "") {
-                    $("#state_error").text("State is required.");
-                }
-
-                if (state === "Tamil Nadu" && district === "") {
-                    $("#district_error").text("District is required.");
-                }
-
-                if (pincode === "") {
-                    $("#pincode_error").text("Pincode is required.");
-                } else if (!/^\d{6}$/.test(pincode)) {
-                    $("#pincode_error").text("Enter a valid 6-digit Pincode.");
-                }
-
-                $(".nav-item").each(function () {
-                    if ($(this).text().trim() === "Basic Details") {
-                        $(this).addClass("tab-error-bg");
-                        $(this).trigger("click");
-                    }
-                });
-
-                const ownershipNotice = document.querySelector(".text-red");
-
-                if (ownershipNotice) {
-                    ownershipNotice.style.color = "red";
-                    ownershipNotice.style.fontWeight = "bold";
-                    ownershipNotice.scrollIntoView({
-                        behavior: "smooth",
-                        block: "center",
-                    });
-                }
-
-                return;
-                isValid = false;
+            if (applicantName === "") {
+                $("#applicant_name_error").text("Name is required.");
             }
 
-    // Clear errors when entering values
-    $("#applicant_name").on("keyup", function () {
-        if ($(this).val().trim() !== "") {
-            $("#applicant_name_error").text("");
+            if (addressLine1 === "") {
+                $("#address_line1_error").text("Address Line 1 is required.");
+            }
+
+            if (city === "") {
+                $("#city_error").text("Village / Town / City is required.");
+            }
+
+            if (state === "") {
+                $("#state_error").text("State is required.");
+            }
+
+            if (state === "Tamil Nadu" && district === "") {
+                $("#district_error").text("District is required.");
+            }
+
+            if (pincode === "") {
+                $("#pincode_error").text("Pincode is required.");
+            } else if (!/^\d{6}$/.test(pincode)) {
+                $("#pincode_error").text("Enter a valid 6-digit Pincode.");
+            }
+
+            $(".nav-item").each(function () {
+                if ($(this).text().trim() === "Basic Details") {
+                    $(this).addClass("tab-error-bg");
+                    $(this).trigger("click");
+                }
+            });
+
+            const ownershipNotice = document.querySelector(".text-red");
+
+            if (ownershipNotice) {
+                ownershipNotice.style.color = "red";
+                ownershipNotice.style.fontWeight = "bold";
+                ownershipNotice.scrollIntoView({
+                    behavior: "smooth",
+                    block: "center",
+                });
+            }
+
+            return;
+            isValid = false;
         }
-    });
 
-    $("#address_line1, #city, #pincode").on("input", function () {
-        if ($(this).val().trim() !== "") {
-            $("#" + this.id + "_error").text("");
-        }
-    });
+        // Clear errors when entering values
+        $("#applicant_name").on("keyup", function () {
+            if ($(this).val().trim() !== "") {
+                $("#applicant_name_error").text("");
+            }
+        });
 
-    $("#state, #district").on("change", function () {
-        if ($(this).val().trim() !== "") {
-            $("#" + this.id + "_error").text("");
-        }
-    });
+        $("#address_line1, #city, #pincode").on("input", function () {
+            if ($(this).val().trim() !== "") {
+                $("#" + this.id + "_error").text("");
+            }
+        });
 
-        
+        $("#state, #district").on("change", function () {
+            if ($(this).val().trim() !== "") {
+                $("#" + this.id + "_error").text("");
+            }
+        });
 
-       
+
+
+
 
         // -----------------------------------------
 
@@ -935,197 +935,22 @@ $(document).on("click", ".upload-btn", function () {
         // partner push-----------------
         let partners = [];
 
-// Collect all partner rows
-$("#partner-section table tbody tr").each(function () {
-
-    let $tr = $(this);
-    let $tds = $tr.find("td");
-
-    let id = $tr.data("id") || null;
-
-    partners.push({
-
-        id: id,
-
-       proprietor_name:
-            $tds.eq(0).attr("data-name") ||
-            $tds.eq(0).find("input").val() ||
-            $tds.eq(0).text().trim(),
-
-        fathers_name:
-            $tds.eq(1).text().trim(),
-
-        dob:
-            $tds.eq(2).attr("data-dob") || "",
-
-        age:
-            $tds.eq(2).attr("data-age") || "",
-
-        age_proof:
-            $tds.eq(2).attr("data-age_proof") || "",
-
-        qual_proof:
-            $tds.eq(4).attr("data-qual_proof") || "",
-
-        proprietor_address:
-            $tds.eq(3).text().trim(),
-
-        qualification:
-            $tds.eq(4).attr("data-qualification") || "",
-
-        qualification_text:
-            $tds.eq(4).attr("data-qual_text") || "",
-
-        present_business:
-            $tds.eq(5).text().trim(),
-
-        competency:
-            $tds.eq(6).attr("data-competency") || "",
-
-        competency_certno:
-            $tds.eq(6).attr("data-certno") || "",
-
-        ccfirstissue:
-            $tds.eq(6).attr("data-ccfirstissue") || "",
-
-        ccvalidityfrom:
-            $tds.eq(6).attr("data-ccvalidityfrom") || "",
-
-        ccvalidityto:
-            $tds.eq(6).attr("data-ccvalidityto") || "",
-
-        ccverify:
-            $tds.eq(6).attr("data-ccverify") ?? "",
-
-        ownership_type:
-            $tds.eq(7).find("input[name='ownership_type[]']").val() ||
-            $tds.eq(7).attr("data-ownership") ||
-            "pt",
-
-        row_index:
-            $tr.attr("data-row-index") || ""
-
-    });
-});
-
-// Append partners JSON
-formData.append(
-    "partners",
-    JSON.stringify(partners)
-);
-
-// Append individually indexed partner data
-partners.forEach((p, index) => {
-
-    formData.append(`partner_id[${index}]`, p.id ?? "");
-
-    formData.append(
-        `partner_name[${index}]`,
-        p.proprietor_name
-    );
-
-    formData.append(
-        `partner_fathers_name[${index}]`,
-        p.fathers_name
-    );
-
-    formData.append(
-        `partner_ownership_type[${index}]`,
-        p.ownership_type
-    );
-
-    formData.append(`partner_age[${index}]`, p.age);
-    formData.append(`partner_dob[${index}]`, p.dob);
-
-    formData.append(
-        `partner_proprietor_address[${index}]`,
-        p.proprietor_address
-    );
-
-    formData.append(
-        `partner_qualification[${index}]`,
-        p.qualification
-    );
-
-    formData.append(
-        `partner_qual_text[${index}]`,
-        p.qualification_text
-    );
-
-    formData.append(
-        `partner_present_business[${index}]`,
-        p.present_business
-    );
-
-    formData.append(
-        `partner_competency[${index}]`,
-        p.competency
-    );
-
-    formData.append(
-        `partner_competency_certno[${index}]`,
-        p.competency_certno
-    );
-
-    formData.append(
-        `partner_ccfirstissue[${index}]`,
-        p.ccfirstissue
-    );
-
-    formData.append(
-        `partner_ccvalidityfrom[${index}]`,
-        p.ccvalidityfrom
-    );
-
-    formData.append(
-        `partner_ccvalidityto[${index}]`,
-        p.ccvalidityto
-    );
-
-    formData.append(
-        `partner_ccverify[${index}]`,
-        p.ccverify
-    );
-
-    formData.append(
-        `partner_age_proof[${index}]`,
-        p.age_proof
-    );
-
-    formData.append(
-        `partner_qual_proof[${index}]`,
-        p.qual_proof
-    );
-
-    formData.append(
-        `partner_row_index[${index}]`,
-        p.row_index
-    );
-
-});
-        // ------------director push--------------
-
-        let directors = [];
-
-        // Collect all director rows
-        $("#director-section table tbody tr").each(function () {
+        // Collect all partner rows
+        $("#partner-section table tbody tr").each(function () {
 
             let $tr = $(this);
             let $tds = $tr.find("td");
 
             let id = $tr.data("id") || null;
 
-            directors.push({
+            partners.push({
 
                 id: id,
 
-               proprietor_name:
-                $tds.eq(0).attr("data-name") ||
-                $tds.eq(0).find("input").val() ||
-                $tds.eq(0).text().trim(),
-
-                managing_director:
-                    $tds.eq(0).attr("data-managing_director") || "no",
+                proprietor_name:
+                    $tds.eq(0).attr("data-name") ||
+                    $tds.eq(0).find("input").val() ||
+                    $tds.eq(0).text().trim(),
 
                 fathers_name:
                     $tds.eq(1).text().trim(),
@@ -1136,8 +961,11 @@ partners.forEach((p, index) => {
                 age:
                     $tds.eq(2).attr("data-age") || "",
 
-                age_proof: $tds.eq(2).attr("data-age_proof") || "",
-                qual_proof: $tds.eq(4).attr("data-qual_proof") || "",
+                age_proof:
+                    $tds.eq(2).attr("data-age_proof") || "",
+
+                qual_proof:
+                    $tds.eq(4).attr("data-qual_proof") || "",
 
                 proprietor_address:
                     $tds.eq(3).text().trim(),
@@ -1172,134 +1000,320 @@ partners.forEach((p, index) => {
                 ownership_type:
                     $tds.eq(7).find("input[name='ownership_type[]']").val() ||
                     $tds.eq(7).attr("data-ownership") ||
-                    ""
+                    "pt",
+
+                row_index:
+                    $tr.attr("data-row-index") || ""
 
             });
         });
 
-        if (directors.length > 0) {
-
-            let lastIndex = directors.length - 1;
-
-            if (
-                String(directors[lastIndex].managing_director).toLowerCase() === "yes"
-            ) {
-                directors.forEach((director, index) => {
-                    if (index !== lastIndex) {
-                        director.managing_director = "no";
-                    }
-                });
-            }
-        }
-
-        // Append directors JSON
+        // Append partners JSON
         formData.append(
-            "directors",
-            JSON.stringify(directors)
+            "partners",
+            JSON.stringify(partners)
         );
 
-        // Append individually indexed data
-        directors.forEach((p, index) => {
+        // Append individually indexed partner data
+        partners.forEach((p, index) => {
+
+            formData.append(`partner_id[${index}]`, p.id ?? "");
 
             formData.append(
-                `director_id[${index}]`,
-                p.id ?? ""
-            );
-
-            formData.append(
-                `director_name[${index}]`,
+                `partner_name[${index}]`,
                 p.proprietor_name
             );
 
-            // Managing Director - keep unchanged
             formData.append(
-                `director_managing_director[${index}]`,
-                p.managing_director
-            );
-
-            formData.append(
-                `director_fathers_name[${index}]`,
+                `partner_fathers_name[${index}]`,
                 p.fathers_name
             );
 
             formData.append(
-                `director_ownership_type[${index}]`,
+                `partner_ownership_type[${index}]`,
                 p.ownership_type
             );
 
-            formData.append(
-                `director_age[${index}]`,
-                p.age
-            );
+            formData.append(`partner_age[${index}]`, p.age);
+            formData.append(`partner_dob[${index}]`, p.dob);
 
             formData.append(
-                `director_dob[${index}]`,
-                p.dob
-            );
-
-            formData.append(
-                `director_proprietor_address[${index}]`,
+                `partner_proprietor_address[${index}]`,
                 p.proprietor_address
             );
 
             formData.append(
-                `director_qualification[${index}]`,
+                `partner_qualification[${index}]`,
                 p.qualification
             );
 
             formData.append(
-                `director_qual_text[${index}]`,
+                `partner_qual_text[${index}]`,
                 p.qualification_text
             );
 
             formData.append(
-                `director_present_business[${index}]`,
+                `partner_present_business[${index}]`,
                 p.present_business
             );
 
             formData.append(
-                `director_competency[${index}]`,
+                `partner_competency[${index}]`,
                 p.competency
             );
 
             formData.append(
-                `director_competency_certno[${index}]`,
+                `partner_competency_certno[${index}]`,
                 p.competency_certno
             );
 
             formData.append(
-                `director_ccfirstissue[${index}]`,
+                `partner_ccfirstissue[${index}]`,
                 p.ccfirstissue
             );
 
             formData.append(
-                `director_ccvalidityfrom[${index}]`,
+                `partner_ccvalidityfrom[${index}]`,
                 p.ccvalidityfrom
             );
 
             formData.append(
-                `director_ccvalidityto[${index}]`,
+                `partner_ccvalidityto[${index}]`,
                 p.ccvalidityto
             );
 
             formData.append(
-                `director_ccverify[${index}]`,
+                `partner_ccverify[${index}]`,
                 p.ccverify
             );
 
-                formData.append(
-                `director_age_proof[${index}]`,
+            formData.append(
+                `partner_age_proof[${index}]`,
                 p.age_proof
             );
 
             formData.append(
-                `director_qual_proof[${index}]`,
+                `partner_qual_proof[${index}]`,
                 p.qual_proof
             );
 
-            formData.append(`director_row_index[${index}]`, p.row_index);
+            formData.append(
+                `partner_row_index[${index}]`,
+                p.row_index
+            );
 
         });
+        // ------------director push--------------
+
+     // ------------director push--------------
+let directors = [];
+
+// Collect all director rows
+$("#director-section table tbody tr").each(function () {
+
+    let $tr = $(this);
+    let $tds = $tr.find("td");
+
+    let id = $tr.attr("data-id") || $tr.data("id") || null;
+
+    directors.push({
+
+        id: id,
+
+        proprietor_name:
+            $tds.eq(0).attr("data-name") ||
+            $tds.eq(0).find("input").val() ||
+            $tds.eq(0).text().trim(),
+
+        managing_director:
+            $tds.eq(0).attr("data-managing_director") || "NO",
+
+        fathers_name:
+            $tds.eq(1).text().trim(),
+
+        dob:
+            $tds.eq(2).attr("data-dob") || "",
+
+        age:
+            $tds.eq(2).attr("data-age") || "",
+
+        age_proof:
+            $tds.eq(2).attr("data-age_proof") || "",
+
+        qual_proof:
+            $tds.eq(4).attr("data-qual_proof") || "",
+
+        proprietor_address:
+            $tds.eq(3).text().trim(),
+
+        qualification:
+            $tds.eq(4).attr("data-qualification") || "",
+
+        qualification_text:
+            $tds.eq(4).attr("data-qual_text") || "",
+
+        present_business:
+            $tds.eq(5).text().trim(),
+
+        competency:
+            $tds.eq(6).attr("data-competency") || "no",
+
+        competency_certno:
+            $tds.eq(6).attr("data-certno") || "",
+
+        ccfirstissue:
+            $tds.eq(6).attr("data-ccfirstissue") || "",
+
+        ccvalidityfrom:
+            $tds.eq(6).attr("data-ccvalidityfrom") || "",
+
+        ccvalidityto:
+            $tds.eq(6).attr("data-ccvalidityto") || "",
+
+        ccverify:
+            $tds.eq(6).attr("data-ccverify") || "",
+
+        ownership_type:
+            $tds.eq(7).find("input[name='ownership_type[]']").val() ||
+            $tds.eq(7).attr("data-ownership") ||
+            "dr",
+
+        row_index:
+            $tr.attr("data-row-index") || ""
+
+    });
+
+});
+
+// ==========================================
+// MANAGING DIRECTOR VALIDATION
+// Keep only one Managing Director
+// ==========================================
+
+let managingDirectorFound = false;
+
+directors.forEach((director) => {
+
+    if (
+        String(director.managing_director).toLowerCase() === "yes"
+    ) {
+
+        if (managingDirectorFound) {
+            director.managing_director = "NO";
+        } else {
+            director.managing_director = "YES";
+            managingDirectorFound = true;
+        }
+
+    } else {
+        director.managing_director = "NO";
+    }
+
+});
+
+// ==========================================
+// APPEND DIRECTORS JSON
+// ==========================================
+
+formData.append(
+    "directors",
+    JSON.stringify(directors)
+);
+
+// ==========================================
+// APPEND INDIVIDUAL DIRECTOR DATA
+// ==========================================
+
+directors.forEach((p, index) => {
+
+    formData.append(`director_id[${index}]`, p.id ?? "");
+
+    formData.append(`director_name[${index}]`, p.proprietor_name);
+
+    formData.append(
+        `director_managing_director[${index}]`,
+        p.managing_director
+    );
+
+    formData.append(
+        `director_fathers_name[${index}]`,
+        p.fathers_name
+    );
+
+    formData.append(
+        `director_ownership_type[${index}]`,
+        "dr"
+    );
+
+    formData.append(`director_age[${index}]`, p.age);
+    formData.append(`director_dob[${index}]`, p.dob);
+
+    formData.append(
+        `director_proprietor_address[${index}]`,
+        p.proprietor_address
+    );
+
+    formData.append(
+        `director_qualification[${index}]`,
+        p.qualification
+    );
+
+    formData.append(
+        `director_qual_text[${index}]`,
+        p.qualification_text
+    );
+
+    formData.append(
+        `director_present_business[${index}]`,
+        p.present_business
+    );
+
+    formData.append(
+        `director_competency[${index}]`,
+        p.competency
+    );
+
+    formData.append(
+        `director_competency_certno[${index}]`,
+        p.competency_certno
+    );
+
+    formData.append(
+        `director_ccfirstissue[${index}]`,
+        p.ccfirstissue
+    );
+
+    formData.append(
+        `director_ccvalidityfrom[${index}]`,
+        p.ccvalidityfrom
+    );
+
+    formData.append(
+        `director_ccvalidityto[${index}]`,
+        p.ccvalidityto
+    );
+
+    formData.append(
+        `director_ccverify[${index}]`,
+        p.ccverify
+    );
+
+    formData.append(
+        `director_age_proof[${index}]`,
+        p.age_proof
+    );
+
+    formData.append(
+        `director_qual_proof[${index}]`,
+        p.qual_proof
+    );
+
+    formData.append(
+        `director_row_index[${index}]`,
+        p.row_index
+    );
+
+});
 
         // let directors = [];
 
@@ -1527,10 +1541,10 @@ partners.forEach((p, index) => {
         // -----------------------------------------
 
         let ownershipType = $("#ownership_type_select").val();
-// alert(ownershipType);
+        // alert(ownershipType);
         // Validate ONLY if not draft
         if (ownershipType === "1") {
-            
+
             $("#ownership_type_error").text("Please select an ownership type");
 
             $(".nav-item").each(function () {
@@ -1819,226 +1833,282 @@ partners.forEach((p, index) => {
         // QC / QSC STAFF VALIDATION
         // ======================================================
 
-        let qcStaffRecords = [];
+    let qcStaffRecords = [];
 
+    // ==========================================================
+    // FUNCTION: SHOW ERROR UNDER QC/QSC TABLE ROWS
+    // ==========================================================
 
-        // ==========================================================
-        // GET ALL QC / QSC STAFF ROWS
-        // ==========================================================
+        function showQCStaffError(staff, message) {
 
-        $("#staffqc-records tr.staffqc-record").each(function (index) {
+            // Remove previous error row
+            $("#qc_staff_error_row").remove();
 
-            let $tr = $(this);
+            let $errorRow = $("<tr>", {
+                id: "qc_staff_error_row",
+                class: "qc-staff-age-error"
+            });
 
-            // ------------------------------------------------------
-            // CATEGORY
-            // ------------------------------------------------------
+            let $errorCell = $("<td>", {
+                colspan: 8,
+                class: "text-danger fw-bold"
+            });
 
-            let category = $tr
-                .find('input[name="staffqc_category[]"]')
+            let details = `
+                <div class="mb-1 text-center">
+                    <strong>CC Number:</strong> ${escapeHtml(staff.staff_cc_no)}
+                
+                    <strong>Date of First Issue:</strong> ${escapeHtml(staff.staff_cc_first_issue)}
+               
+                    <strong>Validity From:</strong> ${escapeHtml(staff.staff_cc_validity_from)}
+                
+                    <strong>Validity To:</strong> ${escapeHtml(staff.staff_cc_validity_to)}
+                </div>
+                <div class="text-danger fw-bold mt-2 text-center">
+                    ${escapeHtml(message)}
+                </div>
+            `;
+
+            $errorCell.html(details);
+            $errorRow.append($errorCell);
+
+            $("#staffqc-records").append($errorRow);
+
+            $("#qc-staff-table").addClass("qc-table-error");
+        }
+
+        function escapeHtml(value) {
+            return $("<div>").text(value || "-").html();
+        }
+
+    // ==========================================================
+    // GET ALL QC / QSC STAFF ROWS
+    // ==========================================================
+
+    $("#staffqc-records tr.staffqc-record").each(function (index) {
+
+        let $tr = $(this);
+
+        // CATEGORY
+        let category = $tr
+            .find('input[name="staffqc_category[]"]')
+            .val();
+
+        // FALLBACK
+        if (!category) {
+            category = $tr
+                .find('input[name^="staffqc_category["]')
                 .val();
+        }
 
-            // Fallback for dynamically created rows
-            if (!category) {
-                category = $tr
-                    .find('input[name^="staffqc_category["]')
-                    .val();
+        if (!category) {
+            category = $tr
+                .find(".staffqc_category")
+                .val();
+        }
+
+        if (!category) {
+            category = $tr.find("td:eq(1)").text().trim();
+        }
+
+        category = String(category || "")
+            .trim()
+            .toUpperCase();
+
+
+        // ONLY QC / QSC
+        if (category !== "QC" && category !== "QSC") {
+            return;
+        }
+
+
+        // CREATE RECORD
+        let record = {
+
+            id:
+                $tr.attr("data-id") ||
+                $tr.data("id") ||
+                null,
+
+            staffqc_category: category,
+
+            // CERTIFICATE HOLDER NAME
+            certificate_holder_name:
+                $tr.find('input[name="certificate_holder_name[]"]').val()
+                ||
+                $tr.find('input[name^="certificate_holder_name["]').val()
+                ||
+                $tr.find(".certificate_holder_name").val()
+                ||
+                $tr.find(".certificate-holder-name").text().trim()
+                ||
+                $tr.find("td:eq(2)").text().trim()
+                ||
+                "",
+
+            // CERTIFICATE NUMBER
+            staff_cc_no:
+                $tr.find('input[name="staff_cc_no[]"]').val()
+                ||
+                $tr.find('input[name^="staff_cc_no["]').val()
+                ||
+                $tr.find(".staff_cc_no").val()
+                ||
+                $tr.find(".cc_number").val()
+                ||
+                "",
+
+            // FIRST ISSUE
+            staff_cc_first_issue:
+                $tr.find('input[name="staff_cc_first_issue[]"]').val()
+                ||
+                $tr.find('input[name^="staff_cc_first_issue["]').val()
+                ||
+                $tr.find(".staff_cc_first_issue").val()
+                ||
+                $tr.find(".cc_firstissue").val()
+                ||
+                "",
+
+            // VALIDITY FROM
+            staff_cc_validity_from:
+                $tr.find('input[name="staff_cc_validity_from[]"]').val()
+                ||
+                $tr.find('input[name^="staff_cc_validity_from["]').val()
+                ||
+                $tr.find(".staff_cc_validity_from").val()
+                ||
+                $tr.find(".cc_validity_from").val()
+                ||
+                "",
+
+            // VALIDITY TO
+            staff_cc_validity_to:
+                $tr.find('input[name="staff_cc_validity_to[]"]').val()
+                ||
+                $tr.find('input[name^="staff_cc_validity_to["]').val()
+                ||
+                $tr.find(".staff_cc_validity_to").val()
+                ||
+                $tr.find(".cc_validity_to").val()
+                ||
+                "",
+
+            // APP DOCUMENT
+            app_doc:
+                $tr.find('input[name="app_doc[]"]').val()
+                ||
+                $tr.find('input[name^="app_doc["]').val()
+                ||
+                "",
+
+            // CONSENT DOCUMENT
+            cons_doc:
+                $tr.find('input[name="cons_doc[]"]').val()
+                ||
+                $tr.find('input[name^="cons_doc["]').val()
+                ||
+                "",
+
+            // ROW INDEX
+            row_index:
+                $tr.attr("data-row-index")
+                ||
+                $tr.data("row-index")
+                ||
+                $tr.find('input[name="row_index[]"]').val()
+                ||
+                ""
+
+        };
+
+
+        // ADD RECORD
+        qcStaffRecords.push(record);
+
+    });
+
+
+    // ==========================================================
+    // MINIMUM ONE QC / QSC
+    // ==========================================================
+
+    if (qcStaffRecords.length === 0) {
+
+        isValid = false;
+
+        $("#qc-staff-table").addClass("qc-table-error");
+
+        Swal.fire({
+            icon: "warning",
+            title: "Staff Details Required",
+            text: "Please enter minimum one QC/QSC staff.",
+            confirmButtonText: "OK",
+            width: 450
+        });
+
+        $(".nav-item").each(function () {
+
+            if ($(this).text().trim().includes("Staff & Bank Details")) {
+
+                $(this).addClass("tab-error-bg");
+                $(this).trigger("click");
+
+                return false;
             }
-
-            if (!category) {
-                category = $tr
-                    .find(".staffqc_category")
-                    .val();
-            }
-
-            if (!category) {
-                category = $tr.find("td:eq(1)").text().trim();
-            }
-
-            category = String(category || "")
-                .trim()
-                .toUpperCase();
-
-
-            // ------------------------------------------------------
-            // ONLY QC / QSC
-            // ------------------------------------------------------
-
-            if (category !== "QC" && category !== "QSC") {
-                return;
-            }
-
-
-            // ------------------------------------------------------
-            // CREATE RECORD
-            // ------------------------------------------------------
-
-            let record = {
-
-                id:
-                    $tr.attr("data-id") ||
-                    $tr.data("id") ||
-                    null,
-
-                staffqc_category:
-                    category,
-
-                // ------------------------------------------------------
-                // CERTIFICATE HOLDER NAME
-                // ------------------------------------------------------
-
-                certificate_holder_name:
-                    $tr.find('input[name="certificate_holder_name[]"]').val()
-                    ||
-                    $tr.find('input[name^="certificate_holder_name["]').val()
-                    ||
-                    $tr.find(".certificate_holder_name").val()
-                    ||
-                    $tr.find(".certificate-holder-name").text().trim()
-                    ||
-                    $tr.find("td:eq(2)").text().trim()
-                    ||
-                    "",
-
-                // ------------------------------------------------------
-                // CERTIFICATE NUMBER
-                // ------------------------------------------------------
-
-                staff_cc_no:
-                    $tr.find('input[name="staff_cc_no[]"]').val()
-                    ||
-                    $tr.find('input[name^="staff_cc_no["]').val()
-                    ||
-                    $tr.find(".staff_cc_no").val()
-                    ||
-                    $tr.find(".cc_number").val()
-                    ||
-                    $tr.find("td:eq(3)").text().trim()
-                    ||
-                    "",
-
-                // ------------------------------------------------------
-                // FIRST ISSUE
-                // ------------------------------------------------------
-
-                staff_cc_first_issue:
-                    $tr.find('input[name="staff_cc_first_issue[]"]').val()
-                    ||
-                    $tr.find('input[name^="staff_cc_first_issue["]').val()
-                    ||
-                    $tr.find(".staff_cc_first_issue").val()
-                    ||
-                    $tr.find(".cc_firstissue").val()
-                    ||
-                    "",
-
-                // ------------------------------------------------------
-                // VALIDITY FROM
-                // ------------------------------------------------------
-
-                staff_cc_validity_from:
-                    $tr.find('input[name="staff_cc_validity_from[]"]').val()
-                    ||
-                    $tr.find('input[name^="staff_cc_validity_from["]').val()
-                    ||
-                    $tr.find(".staff_cc_validity_from").val()
-                    ||
-                    $tr.find(".cc_validity_from").val()
-                    ||
-                    "",
-
-                // ------------------------------------------------------
-                // VALIDITY TO
-                // ------------------------------------------------------
-
-                staff_cc_validity_to:
-                    $tr.find('input[name="staff_cc_validity_to[]"]').val()
-                    ||
-                    $tr.find('input[name^="staff_cc_validity_to["]').val()
-                    ||
-                    $tr.find(".staff_cc_validity_to").val()
-                    ||
-                    $tr.find(".cc_validity_to").val()
-                    ||
-                    "",
-
-                // ------------------------------------------------------
-                // APP DOCUMENT
-                // ------------------------------------------------------
-
-                app_doc:
-                    $tr.find('input[name="app_doc[]"]').val()
-                    ||
-                    $tr.find('input[name^="app_doc["]').val()
-                    ||
-                    "",
-
-                // ------------------------------------------------------
-                // CONSENT DOCUMENT
-                // ------------------------------------------------------
-
-                cons_doc:
-                    $tr.find('input[name="cons_doc[]"]').val()
-                    ||
-                    $tr.find('input[name^="cons_doc["]').val()
-                    ||
-                    "",
-
-                // ------------------------------------------------------
-                // ROW INDEX
-                // ------------------------------------------------------
-
-                row_index:
-                    $tr.attr("data-row-index")
-                    ||
-                    $tr.data("row-index")
-                    ||
-                    $tr.find('input[name="row_index[]"]').val()
-                    ||
-                    ""
-            };
-
-
-            // ------------------------------------------------------
-            // ADD RECORD
-            // ------------------------------------------------------
-
-            qcStaffRecords.push(record);
 
         });
 
-        // ==========================================================
-        // MINIMUM ONE QC / QSC
-        // ==========================================================
+        return false;
+    }
 
-        if (qcStaffRecords.length === 0) {
+
+    // ==========================================================
+    // QC/QSC EXISTS
+    // ==========================================================
+
+    $("#qc_staff_error_row").remove();
+
+    $("#qc-staff-table").removeClass("qc-table-error");
+
+    $(".nav-item").each(function () {
+
+        if ($(this).text().trim().includes("Staff & Bank Details")) {
+
+            $(this).removeClass("tab-error-bg");
+
+            return false;
+        }
+
+    });
+
+
+    // ==========================================================
+    // STEP 1: VALIDATE REQUIRED CERTIFICATE VALUES
+    // ==========================================================
+
+    for (let i = 0; i < qcStaffRecords.length; i++) {
+
+        let staff = qcStaffRecords[i];
+
+        if (
+            !staff.staff_cc_no ||
+            !staff.staff_cc_first_issue ||
+            !staff.staff_cc_validity_from ||
+            !staff.staff_cc_validity_to
+        ) {
 
             isValid = false;
 
-            $("#qc-staff-table").addClass("qc-table-error");
+            showQCStaffError(
+                "Please provide all certificate details for QC/QSC staff at row " + (i + 1) + "."
+            );
 
-
-            Swal.fire({
-                icon: "warning",
-                title: "Staff Details Required",
-                text: "Please enter minimum one QC/QSC staff.",
-                confirmButtonText: "OK",
-                width: 450
-            });
-
-
-            // Open Staff & Bank Details tab
             $(".nav-item").each(function () {
 
-                if (
-                    $(this)
-                        .text()
-                        .trim()
-                        .includes("Staff & Bank Details")
-                ) {
+                if ($(this).text().trim().includes("Staff & Bank Details")) {
 
                     $(this).addClass("tab-error-bg");
-
                     $(this).trigger("click");
 
                     return false;
@@ -2046,43 +2116,189 @@ partners.forEach((p, index) => {
 
             });
 
-
-            return;
+            return false;
         }
 
-
-        // ==========================================================
-        // QC/QSC EXISTS
-        // ==========================================================
-
-        $("#qc-staff-table").removeClass("qc-table-error");
+    }
 
 
-        $(".nav-item").each(function () {
+    // ==========================================================
+    // STEP 2: CHECK APPLICANT AGE FOR ALL QC / QSC STAFF
+    // ==========================================================
 
-            if (
-                $(this)
-                    .text()
-                    .trim()
-                    .includes("Staff & Bank Details")
-            ) {
+    try {
 
-                $(this).removeClass("tab-error-bg");
+        $("#qc_staff_error_row").remove();
+
+        // SEQUENTIAL CHECK - STOP IMMEDIATELY WHEN AGE >= 80
+
+        for (let i = 0; i < qcStaffRecords.length; i++) {
+
+            let staff = qcStaffRecords[i];
+
+            console.log("Checking QC/QSC Staff Row:", i + 1);
+
+            let response;
+
+            try {
+
+                response = await $.ajax({
+
+                    url: BASE_URL + "/check-qc-staff-age",
+
+                    type: "POST",
+
+                    dataType: "json",
+
+                    data: {
+
+                        _token: $('meta[name="csrf-token"]').attr("content"),
+
+                        staff_cc_no: staff.staff_cc_no,
+
+                        staffqc_category: staff.staffqc_category
+
+                    }
+
+                });
+
+            } catch (xhr) {
+
+                isValid = false;
+
+                let errorMessage =
+                    xhr.responseJSON?.message ||
+                    "Unable to verify applicant age for staff row " + (i + 1) + ".";
+
+                showQCStaffError(errorMessage);
+
+                $(".nav-item").each(function () {
+
+                    if ($(this).text().trim().includes("Staff & Bank Details")) {
+
+                        $(this).addClass("tab-error-bg");
+                        $(this).trigger("click");
+
+                        return false;
+                    }
+
+                });
+
+                Swal.fire({
+                    icon: "warning",
+                    title: "Age Verification Failed",
+                    text: errorMessage,
+                    confirmButtonText: "OK"
+                });
+
+                // STOP COMPLETE FORM SUBMISSION
+                return false;
+            }
+
+
+            // ==================================================
+            // APPLICANT AGE 80 OR ABOVE
+            // ==================================================
+
+            if (response.status === true && response.eligible === false) {
+
+                        isValid = false;
+
+                        let errorMessage = response.message ||
+                            "Applicant aged 80 or above is not eligible to apply.";
+
+                        showQCStaffError(staff, errorMessage);
+
+                          $(".nav-item").each(function () {
+
+                                if ($(this).text().trim().includes("Staff & Bank Details")) {
+
+                                    $(this).addClass("tab-error-bg");
+                                    $(this).trigger("click");
+
+                                    return false;
+                                }
+
+                            });
+
+                        // Swal.fire({
+                        //     icon: "warning",
+                        //     title: "Age Validation Failed",
+                        //     text: errorMessage,
+                        //     confirmButtonText: "OK"
+                        // });
+
+                        return false;
+                    }
+
+
+            // INVALID SERVER RESPONSE
+            if (response.status !== true || response.eligible !== true) {
+
+                isValid = false;
+
+                let errorMessage =
+                    response.message ||
+                    "Unable to verify applicant age for row " + (i + 1) + ".";
+
+                showQCStaffError(errorMessage);
+
+                Swal.fire({
+                    icon: "warning",
+                    title: "Age Verification Failed",
+                    text: errorMessage,
+                    confirmButtonText: "OK"
+                });
 
                 return false;
             }
 
-        });
+
+            // SUCCESS
+            console.log(
+                "QC/QSC Staff Row:",
+                i + 1,
+                "Applicant Age:",
+                response.age
+            );
+
+        }
 
 
         // ==========================================================
-        // ADD QC RECORDS TO FORMDATA
+        // STEP 3: ALL QC/QSC STAFF ARE ELIGIBLE
+        // ==========================================================
+
+        console.log("All QC/QSC applicants are eligible.");
+
+        $("#qc_staff_error_row").remove();
+
+        $("#qc-staff-table").removeClass("qc-table-error");
+
+
+        // ==========================================================
+        // STEP 4: ADD QC RECORDS TO FORMDATA
         // ==========================================================
 
         formData.set(
             "qc_staff_records",
             JSON.stringify(qcStaffRecords)
         );
+
+    }catch (error) {
+
+        isValid = false;
+
+        let errorMessage = "Unable to verify QC/QSC staff age. Please try again.";
+
+        showQCStaffError(errorMessage);
+
+        console.error("QC/QSC AGE CHECK ERROR:", error);
+
+      
+
+        return false;
+    }
 
 
         // ======================================================
@@ -2764,38 +2980,38 @@ partners.forEach((p, index) => {
 
 
             let holderName = (
-                    $row.find(".certificate_holder_name_others").val() || ""
-                ).trim();
+                $row.find(".certificate_holder_name_others").val() || ""
+            ).trim();
 
-                let $holderColumn = $row.find(".certificate-holder-column");
-                let $verifyButton = $row.find(".verify-otherstaff");
+            let $holderColumn = $row.find(".certificate-holder-column");
+            let $verifyButton = $row.find(".verify-otherstaff");
 
-                // If the holder name is already displayed, remove the error
-                let displayedHolderName = (
-                    $row.find(".certificate-holder").text() || ""
-                ).trim();
+            // If the holder name is already displayed, remove the error
+            let displayedHolderName = (
+                $row.find(".certificate-holder").text() || ""
+            ).trim();
 
-                if (holderName !== "" || displayedHolderName !== "") {
-                    $holderColumn.find(".holder-name-error").remove();
-                    $verifyButton.removeClass("btn-danger");
-                } else {
-                    $holderColumn.find(".holder-name-error").remove();
-
-                    staffBasicValidationPassed = false;
-
-                    $holderColumn.append(
-                        '<span class="holder-name-error text-danger d-block mt-1">' +
-                        'Certificate holder name is missing. Please verify first.' +
-                        '</span>'
-                    );
-
-                    $verifyButton.addClass("btn-danger");
-
-                    return;
-                }
-
-                    $holderColumn.find(".holder-name-error").remove();
+            if (holderName !== "" || displayedHolderName !== "") {
+                $holderColumn.find(".holder-name-error").remove();
                 $verifyButton.removeClass("btn-danger");
+            } else {
+                $holderColumn.find(".holder-name-error").remove();
+
+                staffBasicValidationPassed = false;
+
+                $holderColumn.append(
+                    '<span class="holder-name-error text-danger d-block mt-1">' +
+                    'Certificate holder name is missing. Please verify first.' +
+                    '</span>'
+                );
+
+                $verifyButton.addClass("btn-danger");
+
+                return;
+            }
+
+            $holderColumn.find(".holder-name-error").remove();
+            $verifyButton.removeClass("btn-danger");
 
             // Holder name exists: remove Verify button highlight
             $verifyButton.removeClass("btn-danger");
@@ -2817,60 +3033,15 @@ partners.forEach((p, index) => {
 
                 validityTo,
                 license_number,
-                 appl_type
+                appl_type
 
             ).then(function (response) {
 
-                    // ==================================================
-                    // CERTIFICATE VALIDATION FAILED
-                    // ==================================================
+                // ==================================================
+                // CERTIFICATE VALIDATION FAILED
+                // ==================================================
 
-                    if (response.status !== true) {
-
-                        staffValidationPassed = false;
-
-
-                        $row.find(".cc_number").after(
-
-                            '<span class="staff-validation-error error text-danger d-block">' +
-                            (
-                                response.message ||
-                                "Certificate validation failed."
-                            ) +
-                            '</span>'
-
-                        );
-
-
-                        return false;
-                    }
-
-
-                    // /check-cc-certificate confirms the certificate only.
-                    // It does not return a holder name, so keep the name
-                    // already set by Verify.
-                    let returnedHolderName = (
-                        response.certificate_holder_name_others || ""
-                    ).trim();
-
-                    if (returnedHolderName !== "") {
-
-                        $row.find(".certificate-holder")
-
-                            .text(returnedHolderName)
-
-                            .removeClass("text-danger")
-
-                            .addClass("text-success");
-
-
-                        $row.find(".certificate_holder_name_others")
-                            .val(returnedHolderName);
-
-                    }
-                    return true;
-                }).catch(function (xhr) {
-
+                if (response.status !== true) {
 
                     staffValidationPassed = false;
 
@@ -2878,15 +3049,60 @@ partners.forEach((p, index) => {
                     $row.find(".cc_number").after(
 
                         '<span class="staff-validation-error error text-danger d-block">' +
-                        'Unable to verify certificate. Please try again.' +
+                        (
+                            response.message ||
+                            "Certificate validation failed."
+                        ) +
                         '</span>'
 
                     );
 
 
                     return false;
+                }
 
-                });
+
+                // /check-cc-certificate confirms the certificate only.
+                // It does not return a holder name, so keep the name
+                // already set by Verify.
+                let returnedHolderName = (
+                    response.certificate_holder_name_others || ""
+                ).trim();
+
+                if (returnedHolderName !== "") {
+
+                    $row.find(".certificate-holder")
+
+                        .text(returnedHolderName)
+
+                        .removeClass("text-danger")
+
+                        .addClass("text-success");
+
+
+                    $row.find(".certificate_holder_name_others")
+                        .val(returnedHolderName);
+
+                }
+                return true;
+            }).catch(function (xhr) {
+
+
+                staffValidationPassed = false;
+
+
+                $row.find(".cc_number").after(
+
+                    '<span class="staff-validation-error error text-danger d-block">' +
+                    'Unable to verify certificate. Please try again.' +
+                    '</span>'
+
+                );
+
+
+                return false;
+
+            });
 
 
             staffValidationRequests.push(request);
@@ -3090,7 +3306,7 @@ partners.forEach((p, index) => {
         let bankAmount = $("#bank_amount").val().trim();
         let bankValidity = $("input[name='bank_validity']").val().trim();
 
-      
+
         function checkBankValidity(bankValidityValue) {
             // alert(bankValidityValue);
             let isValid = true;
@@ -3101,9 +3317,9 @@ partners.forEach((p, index) => {
                 async: false,
                 data: {
                     _token: $('meta[name="csrf-token"]').attr("content"),
-                        bank_validity: bankValidityValue,
-                        appl_type: appl_type,
-                        old_application: old_application
+                    bank_validity: bankValidityValue,
+                    appl_type: appl_type,
+                    old_application: old_application
                 },
                 success: function (res) {
                     if (res.status === "invalid_bank") {
@@ -3496,28 +3712,28 @@ partners.forEach((p, index) => {
         // let bankValidity = $("input[name='bank_validity']").val().trim();
         if (!checkBankValidity(bankValidity)) {
 
-                $(".nav-item").each(function () {
-                    if ($(this).text().trim() === "Staff & Bank Details") {
-                        $(this).addClass("tab-error-bg");
-                        $(this).trigger("click");
-                    }
+            $(".nav-item").each(function () {
+                if ($(this).text().trim() === "Staff & Bank Details") {
+                    $(this).addClass("tab-error-bg");
+                    $(this).trigger("click");
+                }
+            });
+
+            // Don't overwrite the Laravel error message here.
+
+            const bankValidityInput = $("input[name='bank_validity']")[0];
+
+            if (bankValidityInput) {
+                bankValidityInput.scrollIntoView({
+                    behavior: "smooth",
+                    block: "center",
                 });
 
-                // Don't overwrite the Laravel error message here.
-
-                const bankValidityInput = $("input[name='bank_validity']")[0];
-
-                if (bankValidityInput) {
-                    bankValidityInput.scrollIntoView({
-                        behavior: "smooth",
-                        block: "center",
-                    });
-
-                    bankValidityInput.focus();
-                }
-
-                return false;
+                bankValidityInput.focus();
             }
+
+            return false;
+        }
 
 
 
@@ -3646,7 +3862,7 @@ partners.forEach((p, index) => {
         if (isValid) {
             checkvaliditydatesformA(formData);
         }
-        
+
     });
 
 
@@ -3931,7 +4147,7 @@ partners.forEach((p, index) => {
                 // alert(lateFees);
 
                 let dbNow = response.dbNow || "";
-                
+
 
 
                 const qcfees = parseFloat(response.qcfees) || 0;
@@ -3972,9 +4188,12 @@ partners.forEach((p, index) => {
                         });
                     } else {
 
-                         if (response.smsMessage) {
+
+
+
+                        if (response.smsMessage) {
                             showOtpToast(response.smsMessage);
-                            }
+                        }
 
                         // Fill success modal
                         $("#ps_applicantName").text(applicantName);
@@ -3983,6 +4202,10 @@ partners.forEach((p, index) => {
                         $("#ps_transactionId").text("-");
                         $("#ps_transactionDate").text(transactionDate);
                         $("#ps_amount").text("0");
+
+
+                        // alert(loginId);
+                        historystoreAdig(loginId);
 
                         // Store application details if needed
                         window.paymentAppId = loginId;
@@ -4003,6 +4226,8 @@ partners.forEach((p, index) => {
                         return;
                     }
                 }
+
+
                 if (actionType === "draft") {
                     Swal.fire({
                         width: 450,
@@ -4014,53 +4239,53 @@ partners.forEach((p, index) => {
                     });
                 } else {
 
-                     if (parseFloat(qcfees) === 0) {
-                    // QC fee is 0 → directly show payment success
-                    if (response.smsMessage) {
-                      showOtpToast(response.smsMessage);
+                    if (parseFloat(qcfees) === 0) {
+                        // QC fee is 0 → directly show payment success
+                        if (response.smsMessage) {
+                            showOtpToast(response.smsMessage);
+                        }
+
+                        showPaymentInitiationPopupformA(
+                            application_id,
+                            loginId,
+                            transactionId,
+                            transactionDate,
+                            licence_name,
+                            form_type,
+                            basic_fees,
+                            lateFees,
+                            lateFeeRow,
+                            applicantName,
+                            amount,
+                            dbNow,
+                            licenseName,
+                            formName,
+
+                        );
+
+
+
+                    } else {
+                        showPaymentInitiationPopupformA(
+                            application_id,
+                            loginId,
+                            transactionId,
+                            transactionDate,
+                            licence_name,
+                            form_type,
+                            basic_fees,
+                            lateFees,
+                            lateFeeRow,
+                            applicantName,
+                            amount,
+                            dbNow,
+                            qcfees,
+                            licenseName,
+                            formName,
+                            lateMonths,
+                            appl_type,
+                        );
                     }
-
-                    showPaymentSuccessPopupformAalter(
-                        application_id,
-                        loginId,
-                        transactionId,
-                        transactionDate,
-                        licence_name,
-                        form_type,
-                        basic_fees,
-                        lateFees,
-                        lateFeeRow,
-                        applicantName,
-                        amount,
-                        dbNow,
-                        licenseName,
-                        formName,
-                        
-                    );
-
-
-
-                } else {
-                    showPaymentInitiationPopupformA(
-                        application_id,
-                        loginId,
-                        transactionId,
-                        transactionDate,
-                        licence_name,
-                        form_type,
-                        basic_fees,
-                        lateFees,
-                        lateFeeRow,
-                        applicantName,
-                        amount,
-                        dbNow,
-                        qcfees,
-                        licenseName,
-                        formName,
-                        lateMonths,
-                        appl_type,
-                    );
-                }
                 }
 
                 $(".save-draft, .submit-payment").prop("disabled", false);
@@ -4084,6 +4309,30 @@ partners.forEach((p, index) => {
         });
     }
 
+ function historystoreAdig(loginId) {
+
+    let url = BASE_URL + "/historystoreAdig";
+
+    console.log("History API URL:", url);
+    console.log("Application ID:", loginId);
+
+    $.ajax({
+        url: url,
+        type: "POST",
+        dataType: "json",
+        data: {
+            applicationId: loginId,
+            _token: $('meta[name="csrf-token"]').attr('content')
+        },
+        success: function (response) {
+            console.log("History stored successfully:", response);
+        },
+        error: function (xhr) {
+            console.error("Status:", xhr.status);
+            console.error("Response:", xhr.responseText);
+        }
+    });
+}
     function showPaymentInitiationPopupformA(
         application_id,
         loginId,
@@ -4103,7 +4352,7 @@ partners.forEach((p, index) => {
         lateMonths,
         appl_type
     ) {
-        // alert(appl_type);
+        alert(qcfees);
         Swal.fire({
             title: "<span style='color:#0d6efd;'>₹ Payment Details</span>",
             html: `
@@ -4206,7 +4455,7 @@ partners.forEach((p, index) => {
                         actual_fees: parseFloat(basic_fees) || 0,
                         lateFee: parseFloat(lateFees) || 0,
                         lateMonths: parseInt(lateMonths, 10) || 0,
-                         qc_fees: parseFloat(qcfees) || 0, 
+                        qc_fees: parseFloat(qcfees) || 0,
                     };
 
                     Object.keys(fields).forEach((name) => {
@@ -4270,7 +4519,7 @@ partners.forEach((p, index) => {
 
     function watchContractorPayUPaymentProgress(opts) {
 
-    
+
         opts = opts || {};
         const applicationId = opts.applicationId;
         if (!applicationId) {
@@ -4296,7 +4545,7 @@ partners.forEach((p, index) => {
                 if (opts.payuWin && !opts.payuWin.closed) {
                     opts.payuWin.close();
                 }
-            } catch (e) {}
+            } catch (e) { }
 
             Swal.close();
 
@@ -4310,10 +4559,10 @@ partners.forEach((p, index) => {
             const successLicenseName =
                 payload.licence_name || opts.licenseName;
 
-                 const appl_type =
+            const appl_type =
                 payload.appl_type || opts.appl_type;
 
-                // alert(formType);
+            // alert(formType);
 
             // Generate and display both SMS template messages
             getPaymentSuccessMessages(
@@ -4322,6 +4571,8 @@ partners.forEach((p, index) => {
                 successLicenseName,
                 appl_type
             );
+
+            historystoreA(successApplicationId);
 
             // Show payment success popup
             showPaymentSuccessPopupformA(
@@ -4345,53 +4596,78 @@ partners.forEach((p, index) => {
         // sms js----------------------
         function getPaymentSuccessMessages(applicationId, amount, licenceName, appl_type) {
 
-                $.ajax({
-                    type: "POST",
-                    url: BASE_URL + "/payment/success-messages",
+            $.ajax({
+                type: "POST",
+                url: BASE_URL + "/payment/success-messages",
 
-                    data: {
-                        _token: $('meta[name="csrf-token"]').attr('content'),
-                        application_id: applicationId,
-                        amount: amount,
-                        license_name: licenceName,
-                        appl_type : appl_type
-                    },
+                data: {
+                    _token: $('meta[name="csrf-token"]').attr('content'),
+                    application_id: applicationId,
+                    amount: amount,
+                    license_name: licenceName,
+                    appl_type: appl_type
+                },
 
-                    timeout: 15000,
+                timeout: 15000,
 
-                    success: function (response) {
+                success: function (response) {
 
-                        if (response.success && response.messages) {
+                    if (response.success && response.messages) {
 
-                            response.messages.forEach(function (message, index) {
+                        response.messages.forEach(function (message, index) {
 
-                                setTimeout(function () {
-                                    showPaymentToast(message, index);
-                                }, index * 300);
+                            setTimeout(function () {
+                                showPaymentToast(message, index);
+                            }, index * 300);
 
-                            });
-                        }
-                    },
-
-                    error: function (xhr, status, error) {
-
-                        console.error("Payment message error:", {
-                            status: xhr.status,
-                            response: xhr.responseText,
-                            error: error
                         });
                     }
-                });
-            }
+                },
+
+                error: function (xhr, status, error) {
+
+                    console.error("Payment message error:", {
+                        status: xhr.status,
+                        response: xhr.responseText,
+                        error: error
+                    });
+                }
+            });
+        }
+        function historystoreA(loginId) {
+
+            // alert(loginId);
+
+            $.ajax({
+                url: BASE_URL + "/historystoreA",
+                type: "POST",
+                data: {
+                    applicationId: loginId,
+                    _token: $('meta[name="csrf-token"]').attr('content')
+                },
+                success: function (response) {
+
+                    console.log("History stored successfully", response);
+
+                },
+                error: function (xhr) {
+
+                    console.error("History storage failed", xhr.responseText);
+
+                }
+            });
+
+        }
+        // --------------------------------
         function showPaymentToast(message, index) {
 
-                    let container = document.getElementById("payment-toast-container");
+            let container = document.getElementById("payment-toast-container");
 
-                    if (!container) {
-                        container = document.createElement("div");
-                        container.id = "payment-toast-container";
+            if (!container) {
+                container = document.createElement("div");
+                container.id = "payment-toast-container";
 
-                        container.style.cssText = `
+                container.style.cssText = `
                             position: fixed;
                             top: 20px;
                             right: 20px;
@@ -4403,12 +4679,12 @@ partners.forEach((p, index) => {
                             gap: 10px;
                         `;
 
-                        document.body.appendChild(container);
-                    }
+                document.body.appendChild(container);
+            }
 
-                    const toast = document.createElement("div");
+            const toast = document.createElement("div");
 
-                    toast.style.cssText = `
+            toast.style.cssText = `
                         background: #198754;
                         color: white;
                         padding: 15px 40px 15px 15px;
@@ -4419,19 +4695,19 @@ partners.forEach((p, index) => {
                         position: relative;
                     `;
 
-                    const title = document.createElement("strong");
-                    title.textContent = index === 0
-                        ? "Payment Successful"
-                        : "Application Submitted";
+            const title = document.createElement("strong");
+            title.textContent = index === 0
+                ? "Payment Successful"
+                : "Application Submitted";
 
-                    const text = document.createElement("div");
-                    text.textContent = message;
+            const text = document.createElement("div");
+            text.textContent = message;
 
-                    const closeButton = document.createElement("button");
-                    closeButton.type = "button";
-                    closeButton.textContent = "×";
+            const closeButton = document.createElement("button");
+            closeButton.type = "button";
+            closeButton.textContent = "×";
 
-                    closeButton.style.cssText = `
+            closeButton.style.cssText = `
                         position: absolute;
                         top: 5px;
                         right: 10px;
@@ -4442,22 +4718,22 @@ partners.forEach((p, index) => {
                         cursor: pointer;
                     `;
 
-                    closeButton.addEventListener("click", function () {
-                        toast.remove();
-                    });
+            closeButton.addEventListener("click", function () {
+                toast.remove();
+            });
 
-                    toast.appendChild(closeButton);
-                    toast.appendChild(title);
-                    toast.appendChild(text);
+            toast.appendChild(closeButton);
+            toast.appendChild(title);
+            toast.appendChild(text);
 
-                    container.appendChild(toast);
+            container.appendChild(toast);
 
-                    setTimeout(function () {
-                        toast.remove();
-                    }, 30000);
-                }
+            setTimeout(function () {
+                toast.remove();
+            }, 30000);
+        }
 
-                // -------------------------
+        // -------------------------
 
         function finishPending(message) {
             if (finished) return;
@@ -4468,7 +4744,7 @@ partners.forEach((p, index) => {
                 if (opts.payuWin && !opts.payuWin.closed) {
                     opts.payuWin.close();
                 }
-            } catch (e) {}
+            } catch (e) { }
 
             Swal.close();
             Swal.fire({
@@ -4490,7 +4766,7 @@ partners.forEach((p, index) => {
                 if (opts.payuWin && !opts.payuWin.closed) {
                     opts.payuWin.close();
                 }
-            } catch (e) {}
+            } catch (e) { }
 
             Swal.close();
             Swal.fire({
@@ -4567,7 +4843,7 @@ partners.forEach((p, index) => {
                             finishPending('Payment window was closed. If payment is still processing, check the dashboard.');
                         }
                     }
-                } catch (e) {}
+                } catch (e) { }
             }, 1500);
         }
     }
@@ -5220,7 +5496,7 @@ partners.forEach((p, index) => {
         e.preventDefault();
 
 
-          let formData = new FormData(this);
+        let formData = new FormData(this);
         let submitter = e.originalEvent?.submitter;
         let actionType = "submit";
         if ($(submitter).hasClass("save-draft")) {
@@ -5232,7 +5508,7 @@ partners.forEach((p, index) => {
 
         let isValiddraft = true;
 
-         let applicantName = $("#applicant_name").val().trim();
+        let applicantName = $("#applicant_name").val().trim();
         let addressLine1 = $("#address_line1").val()?.trim() || "";
         let addressLine2 = $("#address_line2").val()?.trim() || "";
         let city = $("#city").val()?.trim() || "";
@@ -5240,109 +5516,109 @@ partners.forEach((p, index) => {
         let district = $("#district").val()?.trim() || "";
         let pincode = $("#pincode").val()?.trim() || "";
 
-         let license_number =
+        let license_number =
             $("input[name='license_number']").val()?.trim() || "";
 
         let appl_type =
             $("input[name='appl_type']").val()?.trim() || "";
 
-                let old_application =
+        let old_application =
             $("input[name='old_application']").val()?.trim() || "";
 
 
-            // alert(appl_type);
+        // alert(appl_type);
 
         formData.append("module", $("input[name='module']").val());
         formData.append("appl_type", $("input[name='appl_type']").val());
         // formData.append("license_name", $("input[name='upload_license_name']").val());
-      
+
         let addressInvalid =
-                addressLine1 === "" ||
-                city === "" ||
-                state === "" ||
-                (state === "Tamil Nadu" && district === "") ||
-                pincode === "" ||
-                !/^\d{6}$/.test(pincode);
-        
+            addressLine1 === "" ||
+            city === "" ||
+            state === "" ||
+            (state === "Tamil Nadu" && district === "") ||
+            pincode === "" ||
+            !/^\d{6}$/.test(pincode);
 
-         if (applicantName === "" || addressInvalid) {
 
-                Swal.fire({
-                    icon: "error",
-                    width: 450,
-                    text: "Fill Applicant Name and all mandatory Address fields correctly to Save."
-                });
+        if (applicantName === "" || addressInvalid) {
 
-                if (applicantName === "") {
-                    $("#applicant_name_error").text("Name is required.");
-                }
+            Swal.fire({
+                icon: "error",
+                width: 450,
+                text: "Fill Applicant Name and all mandatory Address fields correctly to Save."
+            });
 
-                if (addressLine1 === "") {
-                    $("#address_line1_error").text("Address Line 1 is required.");
-                }
-
-                if (city === "") {
-                    $("#city_error").text("Village / Town / City is required.");
-                }
-
-                if (state === "") {
-                    $("#state_error").text("State is required.");
-                }
-
-                if (state === "Tamil Nadu" && district === "") {
-                    $("#district_error").text("District is required.");
-                }
-
-                if (pincode === "") {
-                    $("#pincode_error").text("Pincode is required.");
-                } else if (!/^\d{6}$/.test(pincode)) {
-                    $("#pincode_error").text("Enter a valid 6-digit Pincode.");
-                }
-
-                $(".nav-item").each(function () {
-                    if ($(this).text().trim() === "Basic Details") {
-                        $(this).addClass("tab-error-bg");
-                        $(this).trigger("click");
-                    }
-                });
-
-                const ownershipNotice = document.querySelector(".text-red");
-
-                if (ownershipNotice) {
-                    ownershipNotice.style.color = "red";
-                    ownershipNotice.style.fontWeight = "bold";
-                    ownershipNotice.scrollIntoView({
-                        behavior: "smooth",
-                        block: "center",
-                    });
-                }
-
-                return;
-                isValid = false;
+            if (applicantName === "") {
+                $("#applicant_name_error").text("Name is required.");
             }
 
-    // Clear errors when entering values
-    $("#applicant_name").on("keyup", function () {
-        if ($(this).val().trim() !== "") {
-            $("#applicant_name_error").text("");
-        }
-    });
+            if (addressLine1 === "") {
+                $("#address_line1_error").text("Address Line 1 is required.");
+            }
 
-    $("#address_line1, #city, #pincode").on("input", function () {
-        if ($(this).val().trim() !== "") {
-            $("#" + this.id + "_error").text("");
-        }
-    });
+            if (city === "") {
+                $("#city_error").text("Village / Town / City is required.");
+            }
 
-    $("#state, #district").on("change", function () {
-        if ($(this).val().trim() !== "") {
-            $("#" + this.id + "_error").text("");
+            if (state === "") {
+                $("#state_error").text("State is required.");
+            }
+
+            if (state === "Tamil Nadu" && district === "") {
+                $("#district_error").text("District is required.");
+            }
+
+            if (pincode === "") {
+                $("#pincode_error").text("Pincode is required.");
+            } else if (!/^\d{6}$/.test(pincode)) {
+                $("#pincode_error").text("Enter a valid 6-digit Pincode.");
+            }
+
+            $(".nav-item").each(function () {
+                if ($(this).text().trim() === "Basic Details") {
+                    $(this).addClass("tab-error-bg");
+                    $(this).trigger("click");
+                }
+            });
+
+            const ownershipNotice = document.querySelector(".text-red");
+
+            if (ownershipNotice) {
+                ownershipNotice.style.color = "red";
+                ownershipNotice.style.fontWeight = "bold";
+                ownershipNotice.scrollIntoView({
+                    behavior: "smooth",
+                    block: "center",
+                });
+            }
+
+            return;
+            isValid = false;
         }
-    });
+
+        // Clear errors when entering values
+        $("#applicant_name").on("keyup", function () {
+            if ($(this).val().trim() !== "") {
+                $("#applicant_name_error").text("");
+            }
+        });
+
+        $("#address_line1, #city, #pincode").on("input", function () {
+            if ($(this).val().trim() !== "") {
+                $("#" + this.id + "_error").text("");
+            }
+        });
+
+        $("#state, #district").on("change", function () {
+            if ($(this).val().trim() !== "") {
+                $("#" + this.id + "_error").text("");
+            }
+        });
 
         // -----------------------------------------
 
-         let proprietor = [];
+        let proprietor = [];
 
         // Collect all proprietor rows
         $("#proprietor-section tbody tr").each(function () {
@@ -5491,174 +5767,174 @@ partners.forEach((p, index) => {
         // partner push-----------------
         let partners = [];
 
-// Collect all partner rows
-$("#partner-section table tbody tr").each(function () {
+        // Collect all partner rows
+        $("#partner-section table tbody tr").each(function () {
 
-    let $tr = $(this);
-    let $tds = $tr.find("td");
+            let $tr = $(this);
+            let $tds = $tr.find("td");
 
-    let id = $tr.data("id") || null;
+            let id = $tr.data("id") || null;
 
-    partners.push({
+            partners.push({
 
-        id: id,
+                id: id,
 
-       proprietor_name:
-            $tds.eq(0).attr("data-name") ||
-            $tds.eq(0).find("input").val() ||
-            $tds.eq(0).text().trim(),
+                proprietor_name:
+                    $tds.eq(0).attr("data-name") ||
+                    $tds.eq(0).find("input").val() ||
+                    $tds.eq(0).text().trim(),
 
-        fathers_name:
-            $tds.eq(1).text().trim(),
+                fathers_name:
+                    $tds.eq(1).text().trim(),
 
-        dob:
-            $tds.eq(2).attr("data-dob") || "",
+                dob:
+                    $tds.eq(2).attr("data-dob") || "",
 
-        age:
-            $tds.eq(2).attr("data-age") || "",
+                age:
+                    $tds.eq(2).attr("data-age") || "",
 
-        age_proof:
-            $tds.eq(2).attr("data-age_proof") || "",
+                age_proof:
+                    $tds.eq(2).attr("data-age_proof") || "",
 
-        qual_proof:
-            $tds.eq(4).attr("data-qual_proof") || "",
+                qual_proof:
+                    $tds.eq(4).attr("data-qual_proof") || "",
 
-        proprietor_address:
-            $tds.eq(3).text().trim(),
+                proprietor_address:
+                    $tds.eq(3).text().trim(),
 
-        qualification:
-            $tds.eq(4).attr("data-qualification") || "",
+                qualification:
+                    $tds.eq(4).attr("data-qualification") || "",
 
-        qualification_text:
-            $tds.eq(4).attr("data-qual_text") || "",
+                qualification_text:
+                    $tds.eq(4).attr("data-qual_text") || "",
 
-        present_business:
-            $tds.eq(5).text().trim(),
+                present_business:
+                    $tds.eq(5).text().trim(),
 
-        competency:
-            $tds.eq(6).attr("data-competency") || "",
+                competency:
+                    $tds.eq(6).attr("data-competency") || "",
 
-        competency_certno:
-            $tds.eq(6).attr("data-certno") || "",
+                competency_certno:
+                    $tds.eq(6).attr("data-certno") || "",
 
-        ccfirstissue:
-            $tds.eq(6).attr("data-ccfirstissue") || "",
+                ccfirstissue:
+                    $tds.eq(6).attr("data-ccfirstissue") || "",
 
-        ccvalidityfrom:
-            $tds.eq(6).attr("data-ccvalidityfrom") || "",
+                ccvalidityfrom:
+                    $tds.eq(6).attr("data-ccvalidityfrom") || "",
 
-        ccvalidityto:
-            $tds.eq(6).attr("data-ccvalidityto") || "",
+                ccvalidityto:
+                    $tds.eq(6).attr("data-ccvalidityto") || "",
 
-        ccverify:
-            $tds.eq(6).attr("data-ccverify") ?? "",
+                ccverify:
+                    $tds.eq(6).attr("data-ccverify") ?? "",
 
-        ownership_type:
-            $tds.eq(7).find("input[name='ownership_type[]']").val() ||
-            $tds.eq(7).attr("data-ownership") ||
-            "pt",
+                ownership_type:
+                    $tds.eq(7).find("input[name='ownership_type[]']").val() ||
+                    $tds.eq(7).attr("data-ownership") ||
+                    "pt",
 
-        row_index:
-            $tr.attr("data-row-index") || ""
+                row_index:
+                    $tr.attr("data-row-index") || ""
 
-    });
-});
+            });
+        });
 
-// Append partners JSON
-formData.append(
-    "partners",
-    JSON.stringify(partners)
-);
+        // Append partners JSON
+        formData.append(
+            "partners",
+            JSON.stringify(partners)
+        );
 
-// Append individually indexed partner data
-partners.forEach((p, index) => {
+        // Append individually indexed partner data
+        partners.forEach((p, index) => {
 
-    formData.append(`partner_id[${index}]`, p.id ?? "");
+            formData.append(`partner_id[${index}]`, p.id ?? "");
 
-    formData.append(
-        `partner_name[${index}]`,
-        p.proprietor_name
-    );
+            formData.append(
+                `partner_name[${index}]`,
+                p.proprietor_name
+            );
 
-    formData.append(
-        `partner_fathers_name[${index}]`,
-        p.fathers_name
-    );
+            formData.append(
+                `partner_fathers_name[${index}]`,
+                p.fathers_name
+            );
 
-    formData.append(
-        `partner_ownership_type[${index}]`,
-        p.ownership_type
-    );
+            formData.append(
+                `partner_ownership_type[${index}]`,
+                p.ownership_type
+            );
 
-    formData.append(`partner_age[${index}]`, p.age);
-    formData.append(`partner_dob[${index}]`, p.dob);
+            formData.append(`partner_age[${index}]`, p.age);
+            formData.append(`partner_dob[${index}]`, p.dob);
 
-    formData.append(
-        `partner_proprietor_address[${index}]`,
-        p.proprietor_address
-    );
+            formData.append(
+                `partner_proprietor_address[${index}]`,
+                p.proprietor_address
+            );
 
-    formData.append(
-        `partner_qualification[${index}]`,
-        p.qualification
-    );
+            formData.append(
+                `partner_qualification[${index}]`,
+                p.qualification
+            );
 
-    formData.append(
-        `partner_qual_text[${index}]`,
-        p.qualification_text
-    );
+            formData.append(
+                `partner_qual_text[${index}]`,
+                p.qualification_text
+            );
 
-    formData.append(
-        `partner_present_business[${index}]`,
-        p.present_business
-    );
+            formData.append(
+                `partner_present_business[${index}]`,
+                p.present_business
+            );
 
-    formData.append(
-        `partner_competency[${index}]`,
-        p.competency
-    );
+            formData.append(
+                `partner_competency[${index}]`,
+                p.competency
+            );
 
-    formData.append(
-        `partner_competency_certno[${index}]`,
-        p.competency_certno
-    );
+            formData.append(
+                `partner_competency_certno[${index}]`,
+                p.competency_certno
+            );
 
-    formData.append(
-        `partner_ccfirstissue[${index}]`,
-        p.ccfirstissue
-    );
+            formData.append(
+                `partner_ccfirstissue[${index}]`,
+                p.ccfirstissue
+            );
 
-    formData.append(
-        `partner_ccvalidityfrom[${index}]`,
-        p.ccvalidityfrom
-    );
+            formData.append(
+                `partner_ccvalidityfrom[${index}]`,
+                p.ccvalidityfrom
+            );
 
-    formData.append(
-        `partner_ccvalidityto[${index}]`,
-        p.ccvalidityto
-    );
+            formData.append(
+                `partner_ccvalidityto[${index}]`,
+                p.ccvalidityto
+            );
 
-    formData.append(
-        `partner_ccverify[${index}]`,
-        p.ccverify
-    );
+            formData.append(
+                `partner_ccverify[${index}]`,
+                p.ccverify
+            );
 
-    formData.append(
-        `partner_age_proof[${index}]`,
-        p.age_proof
-    );
+            formData.append(
+                `partner_age_proof[${index}]`,
+                p.age_proof
+            );
 
-    formData.append(
-        `partner_qual_proof[${index}]`,
-        p.qual_proof
-    );
+            formData.append(
+                `partner_qual_proof[${index}]`,
+                p.qual_proof
+            );
 
-    formData.append(
-        `partner_row_index[${index}]`,
-        p.row_index
-    );
+            formData.append(
+                `partner_row_index[${index}]`,
+                p.row_index
+            );
 
-});
+        });
         // ------------director push--------------
 
         // let directors = [];
@@ -5855,89 +6131,216 @@ partners.forEach((p, index) => {
 
         // });
 
-        let directors = [];
+       
+     // ------------director push--------------
+let directors = [];
 
-        $("#director-section table tbody tr").each(function () {
+// Collect all director rows
+$("#director-section table tbody tr").each(function () {
 
-            let $tr = $(this);
-            let $tds = $tr.find("td");
+    let $tr = $(this);
+    let $tds = $tr.find("td");
 
-            directors.push({
+    let id = $tr.attr("data-id") || $tr.data("id") || null;
 
-                id: $tr.data("id") || null,
+    directors.push({
 
-                proprietor_name:
-                    $tds.eq(0).attr("data-name") ||
-                    $tds.eq(0).find(".director-name").text().trim() ||
-                    $tds.eq(0).find("input").val()?.trim() ||
-                    "",
+        id: id,
 
-                managing_director:
-                    $tds.eq(0).attr("data-managing_director") || "no",
+        proprietor_name:
+            $tds.eq(0).attr("data-name") ||
+            $tds.eq(0).find("input").val() ||
+            $tds.eq(0).text().trim(),
 
-                row_index: $tr.attr("data-row-index") || "",
+        managing_director:
+            $tds.eq(0).attr("data-managing_director") || "NO",
 
-                fathers_name: $tds.eq(1).text().trim(),
+        fathers_name:
+            $tds.eq(1).text().trim(),
 
-                dob: $tds.eq(2).attr("data-dob") || "",
-                age: $tds.eq(2).attr("data-age") || "",
+        dob:
+            $tds.eq(2).attr("data-dob") || "",
 
-                age_proof: $tds.eq(2).attr("data-age_proof") || "",
-                qual_proof: $tds.eq(4).attr("data-qual_proof") || "",
+        age:
+            $tds.eq(2).attr("data-age") || "",
 
-                proprietor_address: $tds.eq(3).text().trim(),
+        age_proof:
+            $tds.eq(2).attr("data-age_proof") || "",
 
-                qualification: $tds.eq(4).attr("data-qualification") || "",
-                qualification_text: $tds.eq(4).attr("data-qual_text") || "",
+        qual_proof:
+            $tds.eq(4).attr("data-qual_proof") || "",
 
-                present_business: $tds.eq(5).text().trim(),
+        proprietor_address:
+            $tds.eq(3).text().trim(),
 
-                competency: $tds.eq(6).attr("data-competency") || "",
-                competency_certno: $tds.eq(6).attr("data-certno") || "",
-                ccfirstissue: $tds.eq(6).attr("data-ccfirstissue") || "",
-                ccvalidityfrom: $tds.eq(6).attr("data-ccvalidityfrom") || "",
-                ccvalidityto: $tds.eq(6).attr("data-ccvalidityto") || "",
-                ccverify: $tds.eq(6).attr("data-ccverify") ?? "",
+        qualification:
+            $tds.eq(4).attr("data-qualification") || "",
 
-                ownership_type:
-                    $tds.eq(7).find("input[name='ownership_type[]']").val() ||
-                    $tds.eq(7).attr("data-ownership") ||
-                    ""
-            });
-        });
+        qualification_text:
+            $tds.eq(4).attr("data-qual_text") || "",
 
-        formData.append("directors", JSON.stringify(directors));
+        present_business:
+            $tds.eq(5).text().trim(),
 
-        directors.forEach((p, index) => {
+        competency:
+            $tds.eq(6).attr("data-competency") || "no",
 
-            formData.append(`director_id[${index}]`, p.id ?? "");
-            formData.append(`director_name[${index}]`, p.proprietor_name);
-            formData.append(`director_managing_director[${index}]`, p.managing_director);
+        competency_certno:
+            $tds.eq(6).attr("data-certno") || "",
 
-            formData.append(`director_fathers_name[${index}]`, p.fathers_name);
-            formData.append(`director_ownership_type[${index}]`, p.ownership_type);
+        ccfirstissue:
+            $tds.eq(6).attr("data-ccfirstissue") || "",
 
-            formData.append(`director_age[${index}]`, p.age);
-            formData.append(`director_dob[${index}]`, p.dob);
-            formData.append(`director_proprietor_address[${index}]`, p.proprietor_address);
+        ccvalidityfrom:
+            $tds.eq(6).attr("data-ccvalidityfrom") || "",
 
-            formData.append(`director_qualification[${index}]`, p.qualification);
-            formData.append(`director_qual_text[${index}]`, p.qualification_text);
-            formData.append(`director_present_business[${index}]`, p.present_business);
+        ccvalidityto:
+            $tds.eq(6).attr("data-ccvalidityto") || "",
 
-            formData.append(`director_competency[${index}]`, p.competency);
-            formData.append(`director_competency_certno[${index}]`, p.competency_certno);
-            formData.append(`director_ccfirstissue[${index}]`, p.ccfirstissue);
-            formData.append(`director_ccvalidityfrom[${index}]`, p.ccvalidityfrom);
-            formData.append(`director_ccvalidityto[${index}]`, p.ccvalidityto);
+        ccverify:
+            $tds.eq(6).attr("data-ccverify") || "",
 
-            formData.append(`director_age_proof[${index}]`, p.age_proof);
-            formData.append(`director_qual_proof[${index}]`, p.qual_proof);
-            formData.append(`director_ccverify[${index}]`, p.ccverify);
+        ownership_type:
+            $tds.eq(7).find("input[name='ownership_type[]']").val() ||
+            $tds.eq(7).attr("data-ownership") ||
+            "dr",
 
-            formData.append(`director_row_index[${index}]`, p.row_index);
-        });
+        row_index:
+            $tr.attr("data-row-index") || ""
 
+    });
+
+});
+
+// ==========================================
+// MANAGING DIRECTOR VALIDATION
+// Keep only one Managing Director
+// ==========================================
+
+let managingDirectorFound = false;
+
+directors.forEach((director) => {
+
+    if (
+        String(director.managing_director).toLowerCase() === "yes"
+    ) {
+
+        if (managingDirectorFound) {
+            director.managing_director = "NO";
+        } else {
+            director.managing_director = "YES";
+            managingDirectorFound = true;
+        }
+
+    } else {
+        director.managing_director = "NO";
+    }
+
+});
+
+// ==========================================
+// APPEND DIRECTORS JSON
+// ==========================================
+
+formData.append(
+    "directors",
+    JSON.stringify(directors)
+);
+
+// ==========================================
+// APPEND INDIVIDUAL DIRECTOR DATA
+// ==========================================
+
+directors.forEach((p, index) => {
+
+    formData.append(`director_id[${index}]`, p.id ?? "");
+
+    formData.append(`director_name[${index}]`, p.proprietor_name);
+
+    formData.append(
+        `director_managing_director[${index}]`,
+        p.managing_director
+    );
+
+    formData.append(
+        `director_fathers_name[${index}]`,
+        p.fathers_name
+    );
+
+    formData.append(
+        `director_ownership_type[${index}]`,
+        "dr"
+    );
+
+    formData.append(`director_age[${index}]`, p.age);
+    formData.append(`director_dob[${index}]`, p.dob);
+
+    formData.append(
+        `director_proprietor_address[${index}]`,
+        p.proprietor_address
+    );
+
+    formData.append(
+        `director_qualification[${index}]`,
+        p.qualification
+    );
+
+    formData.append(
+        `director_qual_text[${index}]`,
+        p.qualification_text
+    );
+
+    formData.append(
+        `director_present_business[${index}]`,
+        p.present_business
+    );
+
+    formData.append(
+        `director_competency[${index}]`,
+        p.competency
+    );
+
+    formData.append(
+        `director_competency_certno[${index}]`,
+        p.competency_certno
+    );
+
+    formData.append(
+        `director_ccfirstissue[${index}]`,
+        p.ccfirstissue
+    );
+
+    formData.append(
+        `director_ccvalidityfrom[${index}]`,
+        p.ccvalidityfrom
+    );
+
+    formData.append(
+        `director_ccvalidityto[${index}]`,
+        p.ccvalidityto
+    );
+
+    formData.append(
+        `director_ccverify[${index}]`,
+        p.ccverify
+    );
+
+    formData.append(
+        `director_age_proof[${index}]`,
+        p.age_proof
+    );
+
+    formData.append(
+        `director_qual_proof[${index}]`,
+        p.qual_proof
+    );
+
+    formData.append(
+        `director_row_index[${index}]`,
+        p.row_index
+    );
+
+});
         // If draft and basic checks failed → stop right here
         if (actionType === "draft" && !isValid) {
             return false;
@@ -6073,12 +6476,12 @@ partners.forEach((p, index) => {
             $("#gst_doc_error").text("");
         });
 
-       if (isValiddraft) {
-        if (actionType === "draft") {
-            submitFormAFinal_return(formData, actionType);
-            return;
+        if (isValiddraft) {
+            if (actionType === "draft") {
+                submitFormAFinal_return(formData, actionType);
+                return;
+            }
         }
-    }
         // -----------------------------------------
 
         let ownershipType = $("#ownership_type_select").val();
@@ -6371,226 +6774,283 @@ partners.forEach((p, index) => {
         // QC / QSC STAFF VALIDATION
         // ======================================================
 
-        let qcStaffRecords = [];
+      
+    let qcStaffRecords = [];
 
+    // ==========================================================
+    // FUNCTION: SHOW ERROR UNDER QC/QSC TABLE ROWS
+    // ==========================================================
 
-        // ==========================================================
-        // GET ALL QC / QSC STAFF ROWS
-        // ==========================================================
+        function showQCStaffError(staff, message) {
 
-        $("#staffqc-records tr.staffqc-record").each(function (index) {
+            // Remove previous error row
+            $("#qc_staff_error_row").remove();
 
-            let $tr = $(this);
+            let $errorRow = $("<tr>", {
+                id: "qc_staff_error_row",
+                class: "qc-staff-age-error"
+            });
 
-            // ------------------------------------------------------
-            // CATEGORY
-            // ------------------------------------------------------
+            let $errorCell = $("<td>", {
+                colspan: 8,
+                class: "text-danger fw-bold"
+            });
 
-            let category = $tr
-                .find('input[name="staffqc_category[]"]')
+            let details = `
+                <div class="mb-1 text-center">
+                    <strong>CC Number:</strong> ${escapeHtml(staff.staff_cc_no)}
+                
+                    <strong>Date of First Issue:</strong> ${escapeHtml(staff.staff_cc_first_issue)}
+               
+                    <strong>Validity From:</strong> ${escapeHtml(staff.staff_cc_validity_from)}
+                
+                    <strong>Validity To:</strong> ${escapeHtml(staff.staff_cc_validity_to)}
+                </div>
+                <div class="text-danger fw-bold mt-2 text-center">
+                    ${escapeHtml(message)}
+                </div>
+            `;
+
+            $errorCell.html(details);
+            $errorRow.append($errorCell);
+
+            $("#staffqc-records").append($errorRow);
+
+            $("#qc-staff-table").addClass("qc-table-error");
+        }
+
+        function escapeHtml(value) {
+            return $("<div>").text(value || "-").html();
+        }
+
+    // ==========================================================
+    // GET ALL QC / QSC STAFF ROWS
+    // ==========================================================
+
+    $("#staffqc-records tr.staffqc-record").each(function (index) {
+
+        let $tr = $(this);
+
+        // CATEGORY
+        let category = $tr
+            .find('input[name="staffqc_category[]"]')
+            .val();
+
+        // FALLBACK
+        if (!category) {
+            category = $tr
+                .find('input[name^="staffqc_category["]')
                 .val();
+        }
 
-            // Fallback for dynamically created rows
-            if (!category) {
-                category = $tr
-                    .find('input[name^="staffqc_category["]')
-                    .val();
+        if (!category) {
+            category = $tr
+                .find(".staffqc_category")
+                .val();
+        }
+
+        if (!category) {
+            category = $tr.find("td:eq(1)").text().trim();
+        }
+
+        category = String(category || "")
+            .trim()
+            .toUpperCase();
+
+
+        // ONLY QC / QSC
+        if (category !== "QC" && category !== "QSC") {
+            return;
+        }
+
+
+        // CREATE RECORD
+        let record = {
+
+            id:
+                $tr.attr("data-id") ||
+                $tr.data("id") ||
+                null,
+
+            staffqc_category: category,
+
+            // CERTIFICATE HOLDER NAME
+            certificate_holder_name:
+                $tr.find('input[name="certificate_holder_name[]"]').val()
+                ||
+                $tr.find('input[name^="certificate_holder_name["]').val()
+                ||
+                $tr.find(".certificate_holder_name").val()
+                ||
+                $tr.find(".certificate-holder-name").text().trim()
+                ||
+                $tr.find("td:eq(2)").text().trim()
+                ||
+                "",
+
+            // CERTIFICATE NUMBER
+            staff_cc_no:
+                $tr.find('input[name="staff_cc_no[]"]').val()
+                ||
+                $tr.find('input[name^="staff_cc_no["]').val()
+                ||
+                $tr.find(".staff_cc_no").val()
+                ||
+                $tr.find(".cc_number").val()
+                ||
+                "",
+
+            // FIRST ISSUE
+            staff_cc_first_issue:
+                $tr.find('input[name="staff_cc_first_issue[]"]').val()
+                ||
+                $tr.find('input[name^="staff_cc_first_issue["]').val()
+                ||
+                $tr.find(".staff_cc_first_issue").val()
+                ||
+                $tr.find(".cc_firstissue").val()
+                ||
+                "",
+
+            // VALIDITY FROM
+            staff_cc_validity_from:
+                $tr.find('input[name="staff_cc_validity_from[]"]').val()
+                ||
+                $tr.find('input[name^="staff_cc_validity_from["]').val()
+                ||
+                $tr.find(".staff_cc_validity_from").val()
+                ||
+                $tr.find(".cc_validity_from").val()
+                ||
+                "",
+
+            // VALIDITY TO
+            staff_cc_validity_to:
+                $tr.find('input[name="staff_cc_validity_to[]"]').val()
+                ||
+                $tr.find('input[name^="staff_cc_validity_to["]').val()
+                ||
+                $tr.find(".staff_cc_validity_to").val()
+                ||
+                $tr.find(".cc_validity_to").val()
+                ||
+                "",
+
+            // APP DOCUMENT
+            app_doc:
+                $tr.find('input[name="app_doc[]"]').val()
+                ||
+                $tr.find('input[name^="app_doc["]').val()
+                ||
+                "",
+
+            // CONSENT DOCUMENT
+            cons_doc:
+                $tr.find('input[name="cons_doc[]"]').val()
+                ||
+                $tr.find('input[name^="cons_doc["]').val()
+                ||
+                "",
+
+            // ROW INDEX
+            row_index:
+                $tr.attr("data-row-index")
+                ||
+                $tr.data("row-index")
+                ||
+                $tr.find('input[name="row_index[]"]').val()
+                ||
+                ""
+
+        };
+
+
+        // ADD RECORD
+        qcStaffRecords.push(record);
+
+    });
+
+
+    // ==========================================================
+    // MINIMUM ONE QC / QSC
+    // ==========================================================
+
+    if (qcStaffRecords.length === 0) {
+
+        isValid = false;
+
+        $("#qc-staff-table").addClass("qc-table-error");
+
+        Swal.fire({
+            icon: "warning",
+            title: "Staff Details Required",
+            text: "Please enter minimum one QC/QSC staff.",
+            confirmButtonText: "OK",
+            width: 450
+        });
+
+        $(".nav-item").each(function () {
+
+            if ($(this).text().trim().includes("Staff & Bank Details")) {
+
+                $(this).addClass("tab-error-bg");
+                $(this).trigger("click");
+
+                return false;
             }
-
-            if (!category) {
-                category = $tr
-                    .find(".staffqc_category")
-                    .val();
-            }
-
-            if (!category) {
-                category = $tr.find("td:eq(1)").text().trim();
-            }
-
-            category = String(category || "")
-                .trim()
-                .toUpperCase();
-
-
-            // ------------------------------------------------------
-            // ONLY QC / QSC
-            // ------------------------------------------------------
-
-            if (category !== "QC" && category !== "QSC") {
-                return;
-            }
-
-
-            // ------------------------------------------------------
-            // CREATE RECORD
-            // ------------------------------------------------------
-
-            let record = {
-
-                id:
-                    $tr.attr("data-id") ||
-                    $tr.data("id") ||
-                    null,
-
-                staffqc_category:
-                    category,
-
-                // ------------------------------------------------------
-                // CERTIFICATE HOLDER NAME
-                // ------------------------------------------------------
-
-                certificate_holder_name:
-                    $tr.find('input[name="certificate_holder_name[]"]').val()
-                    ||
-                    $tr.find('input[name^="certificate_holder_name["]').val()
-                    ||
-                    $tr.find(".certificate_holder_name").val()
-                    ||
-                    $tr.find(".certificate-holder-name").text().trim()
-                    ||
-                    $tr.find("td:eq(2)").text().trim()
-                    ||
-                    "",
-
-                // ------------------------------------------------------
-                // CERTIFICATE NUMBER
-                // ------------------------------------------------------
-
-                staff_cc_no:
-                    $tr.find('input[name="staff_cc_no[]"]').val()
-                    ||
-                    $tr.find('input[name^="staff_cc_no["]').val()
-                    ||
-                    $tr.find(".staff_cc_no").val()
-                    ||
-                    $tr.find(".cc_number").val()
-                    ||
-                    $tr.find("td:eq(3)").text().trim()
-                    ||
-                    "",
-
-                // ------------------------------------------------------
-                // FIRST ISSUE
-                // ------------------------------------------------------
-
-                staff_cc_first_issue:
-                    $tr.find('input[name="staff_cc_first_issue[]"]').val()
-                    ||
-                    $tr.find('input[name^="staff_cc_first_issue["]').val()
-                    ||
-                    $tr.find(".staff_cc_first_issue").val()
-                    ||
-                    $tr.find(".cc_firstissue").val()
-                    ||
-                    "",
-
-                // ------------------------------------------------------
-                // VALIDITY FROM
-                // ------------------------------------------------------
-
-                staff_cc_validity_from:
-                    $tr.find('input[name="staff_cc_validity_from[]"]').val()
-                    ||
-                    $tr.find('input[name^="staff_cc_validity_from["]').val()
-                    ||
-                    $tr.find(".staff_cc_validity_from").val()
-                    ||
-                    $tr.find(".cc_validity_from").val()
-                    ||
-                    "",
-
-                // ------------------------------------------------------
-                // VALIDITY TO
-                // ------------------------------------------------------
-
-                staff_cc_validity_to:
-                    $tr.find('input[name="staff_cc_validity_to[]"]').val()
-                    ||
-                    $tr.find('input[name^="staff_cc_validity_to["]').val()
-                    ||
-                    $tr.find(".staff_cc_validity_to").val()
-                    ||
-                    $tr.find(".cc_validity_to").val()
-                    ||
-                    "",
-
-                // ------------------------------------------------------
-                // APP DOCUMENT
-                // ------------------------------------------------------
-
-                app_doc:
-                    $tr.find('input[name="app_doc[]"]').val()
-                    ||
-                    $tr.find('input[name^="app_doc["]').val()
-                    ||
-                    "",
-
-                // ------------------------------------------------------
-                // CONSENT DOCUMENT
-                // ------------------------------------------------------
-
-                cons_doc:
-                    $tr.find('input[name="cons_doc[]"]').val()
-                    ||
-                    $tr.find('input[name^="cons_doc["]').val()
-                    ||
-                    "",
-
-                // ------------------------------------------------------
-                // ROW INDEX
-                // ------------------------------------------------------
-
-                row_index:
-                    $tr.attr("data-row-index")
-                    ||
-                    $tr.data("row-index")
-                    ||
-                    $tr.find('input[name="row_index[]"]').val()
-                    ||
-                    ""
-            };
-
-
-            // ------------------------------------------------------
-            // ADD RECORD
-            // ------------------------------------------------------
-
-            qcStaffRecords.push(record);
 
         });
 
-        // ==========================================================
-        // MINIMUM ONE QC / QSC
-        // ==========================================================
+        return false;
+    }
 
-        if (qcStaffRecords.length === 0) {
+
+    // ==========================================================
+    // QC/QSC EXISTS
+    // ==========================================================
+
+    $("#qc_staff_error_row").remove();
+
+    $("#qc-staff-table").removeClass("qc-table-error");
+
+    $(".nav-item").each(function () {
+
+        if ($(this).text().trim().includes("Staff & Bank Details")) {
+
+            $(this).removeClass("tab-error-bg");
+
+            return false;
+        }
+
+    });
+
+
+    // ==========================================================
+    // STEP 1: VALIDATE REQUIRED CERTIFICATE VALUES
+    // ==========================================================
+
+    for (let i = 0; i < qcStaffRecords.length; i++) {
+
+        let staff = qcStaffRecords[i];
+
+        if (
+            !staff.staff_cc_no ||
+            !staff.staff_cc_first_issue ||
+            !staff.staff_cc_validity_from ||
+            !staff.staff_cc_validity_to
+        ) {
 
             isValid = false;
 
-            $("#qc-staff-table").addClass("qc-table-error");
+            showQCStaffError(
+                "Please provide all certificate details for QC/QSC staff at row " + (i + 1) + "."
+            );
 
-
-            Swal.fire({
-                icon: "warning",
-                title: "Staff Details Required",
-                text: "Please enter minimum one QC/QSC staff.",
-                confirmButtonText: "OK",
-                width: 450
-            });
-
-
-            // Open Staff & Bank Details tab
             $(".nav-item").each(function () {
 
-                if (
-                    $(this)
-                        .text()
-                        .trim()
-                        .includes("Staff & Bank Details")
-                ) {
+                if ($(this).text().trim().includes("Staff & Bank Details")) {
 
                     $(this).addClass("tab-error-bg");
-
                     $(this).trigger("click");
 
                     return false;
@@ -6598,37 +7058,168 @@ partners.forEach((p, index) => {
 
             });
 
-
-            return;
+            return false;
         }
 
-
-        // ==========================================================
-        // QC/QSC EXISTS
-        // ==========================================================
-
-        $("#qc-staff-table").removeClass("qc-table-error");
+    }
 
 
-        $(".nav-item").each(function () {
+    // ==========================================================
+    // STEP 2: CHECK APPLICANT AGE FOR ALL QC / QSC STAFF
+    // ==========================================================
 
-            if (
-                $(this)
-                    .text()
-                    .trim()
-                    .includes("Staff & Bank Details")
-            ) {
+    try {
 
-                $(this).removeClass("tab-error-bg");
+        $("#qc_staff_error_row").remove();
+
+        // SEQUENTIAL CHECK - STOP IMMEDIATELY WHEN AGE >= 80
+
+        for (let i = 0; i < qcStaffRecords.length; i++) {
+
+            let staff = qcStaffRecords[i];
+
+            console.log("Checking QC/QSC Staff Row:", i + 1);
+
+            let response;
+
+            try {
+
+                response = await $.ajax({
+
+                    url: BASE_URL + "/check-qc-staff-age",
+
+                    type: "POST",
+
+                    dataType: "json",
+
+                    data: {
+
+                        _token: $('meta[name="csrf-token"]').attr("content"),
+
+                        staff_cc_no: staff.staff_cc_no,
+
+                        staffqc_category: staff.staffqc_category
+
+                    }
+
+                });
+
+            } catch (xhr) {
+
+                isValid = false;
+
+                let errorMessage =
+                    xhr.responseJSON?.message ||
+                    "Unable to verify applicant age for staff row " + (i + 1) + ".";
+
+                showQCStaffError(errorMessage);
+
+                $(".nav-item").each(function () {
+
+                    if ($(this).text().trim().includes("Staff & Bank Details")) {
+
+                        $(this).addClass("tab-error-bg");
+                        $(this).trigger("click");
+
+                        return false;
+                    }
+
+                });
+
+                Swal.fire({
+                    icon: "warning",
+                    title: "Age Verification Failed",
+                    text: errorMessage,
+                    confirmButtonText: "OK"
+                });
+
+                // STOP COMPLETE FORM SUBMISSION
+                return false;
+            }
+
+
+            // ==================================================
+            // APPLICANT AGE 80 OR ABOVE
+            // ==================================================
+
+            if (response.status === true && response.eligible === false) {
+
+                        isValid = false;
+
+                        let errorMessage = response.message ||
+                            "Applicant aged 80 or above is not eligible to apply.";
+
+                        showQCStaffError(staff, errorMessage);
+
+                          $(".nav-item").each(function () {
+
+                                if ($(this).text().trim().includes("Staff & Bank Details")) {
+
+                                    $(this).addClass("tab-error-bg");
+                                    $(this).trigger("click");
+
+                                    return false;
+                                }
+
+                            });
+
+                        // Swal.fire({
+                        //     icon: "warning",
+                        //     title: "Age Validation Failed",
+                        //     text: errorMessage,
+                        //     confirmButtonText: "OK"
+                        // });
+
+                        return false;
+                    }
+
+
+            // INVALID SERVER RESPONSE
+            if (response.status !== true || response.eligible !== true) {
+
+                isValid = false;
+
+                let errorMessage =
+                    response.message ||
+                    "Unable to verify applicant age for row " + (i + 1) + ".";
+
+                showQCStaffError(errorMessage);
+
+                Swal.fire({
+                    icon: "warning",
+                    title: "Age Verification Failed",
+                    text: errorMessage,
+                    confirmButtonText: "OK"
+                });
 
                 return false;
             }
 
-        });
+
+            // SUCCESS
+            console.log(
+                "QC/QSC Staff Row:",
+                i + 1,
+                "Applicant Age:",
+                response.age
+            );
+
+        }
 
 
         // ==========================================================
-        // ADD QC RECORDS TO FORMDATA
+        // STEP 3: ALL QC/QSC STAFF ARE ELIGIBLE
+        // ==========================================================
+
+        console.log("All QC/QSC applicants are eligible.");
+
+        $("#qc_staff_error_row").remove();
+
+        $("#qc-staff-table").removeClass("qc-table-error");
+
+
+        // ==========================================================
+        // STEP 4: ADD QC RECORDS TO FORMDATA
         // ==========================================================
 
         formData.set(
@@ -6636,7 +7227,20 @@ partners.forEach((p, index) => {
             JSON.stringify(qcStaffRecords)
         );
 
+    }catch (error) {
 
+        isValid = false;
+
+        let errorMessage = "Unable to verify QC/QSC staff age. Please try again.";
+
+        showQCStaffError(errorMessage);
+
+        console.error("QC/QSC AGE CHECK ERROR:", error);
+
+      
+
+        return false;
+    }
         // ======================================================
         // STAFF B VALIDATION - SECOND PRIORITY
         // FIRST 2 STAFF MUST BE CATEGORY B
@@ -7316,38 +7920,38 @@ partners.forEach((p, index) => {
 
 
             let holderName = (
-                    $row.find(".certificate_holder_name_others").val() || ""
-                ).trim();
+                $row.find(".certificate_holder_name_others").val() || ""
+            ).trim();
 
-                let $holderColumn = $row.find(".certificate-holder-column");
-                let $verifyButton = $row.find(".verify-otherstaff");
+            let $holderColumn = $row.find(".certificate-holder-column");
+            let $verifyButton = $row.find(".verify-otherstaff");
 
-                // If the holder name is already displayed, remove the error
-                let displayedHolderName = (
-                    $row.find(".certificate-holder").text() || ""
-                ).trim();
+            // If the holder name is already displayed, remove the error
+            let displayedHolderName = (
+                $row.find(".certificate-holder").text() || ""
+            ).trim();
 
-                if (holderName !== "" || displayedHolderName !== "") {
-                    $holderColumn.find(".holder-name-error").remove();
-                    $verifyButton.removeClass("btn-danger");
-                } else {
-                    $holderColumn.find(".holder-name-error").remove();
-
-                    staffBasicValidationPassed = false;
-
-                    $holderColumn.append(
-                        '<span class="holder-name-error text-danger d-block mt-1">' +
-                        'Certificate holder name is missing. Please verify first.' +
-                        '</span>'
-                    );
-
-                    $verifyButton.addClass("btn-danger");
-
-                    return;
-                }
-
-                    $holderColumn.find(".holder-name-error").remove();
+            if (holderName !== "" || displayedHolderName !== "") {
+                $holderColumn.find(".holder-name-error").remove();
                 $verifyButton.removeClass("btn-danger");
+            } else {
+                $holderColumn.find(".holder-name-error").remove();
+
+                staffBasicValidationPassed = false;
+
+                $holderColumn.append(
+                    '<span class="holder-name-error text-danger d-block mt-1">' +
+                    'Certificate holder name is missing. Please verify first.' +
+                    '</span>'
+                );
+
+                $verifyButton.addClass("btn-danger");
+
+                return;
+            }
+
+            $holderColumn.find(".holder-name-error").remove();
+            $verifyButton.removeClass("btn-danger");
 
             // Holder name exists: remove Verify button highlight
             $verifyButton.removeClass("btn-danger");
@@ -7368,61 +7972,16 @@ partners.forEach((p, index) => {
                 validityFrom,
 
                 validityTo,
-                 license_number,
-                 appl_type
+                license_number,
+                appl_type
 
             ).then(function (response) {
 
-                    // ==================================================
-                    // CERTIFICATE VALIDATION FAILED
-                    // ==================================================
+                // ==================================================
+                // CERTIFICATE VALIDATION FAILED
+                // ==================================================
 
-                    if (response.status !== true) {
-
-                        staffValidationPassed = false;
-
-
-                        $row.find(".cc_number").after(
-
-                            '<span class="staff-validation-error error text-danger d-block">' +
-                            (
-                                response.message ||
-                                "Certificate validation failed."
-                            ) +
-                            '</span>'
-
-                        );
-
-
-                        return false;
-                    }
-
-
-                    // /check-cc-certificate confirms the certificate only.
-                    // It does not return a holder name, so keep the name
-                    // already set by Verify.
-                    let returnedHolderName = (
-                        response.certificate_holder_name_others || ""
-                    ).trim();
-
-                    if (returnedHolderName !== "") {
-
-                        $row.find(".certificate-holder")
-
-                            .text(returnedHolderName)
-
-                            .removeClass("text-danger")
-
-                            .addClass("text-success");
-
-
-                        $row.find(".certificate_holder_name_others")
-                            .val(returnedHolderName);
-
-                    }
-                    return true;
-                }).catch(function (xhr) {
-
+                if (response.status !== true) {
 
                     staffValidationPassed = false;
 
@@ -7430,15 +7989,60 @@ partners.forEach((p, index) => {
                     $row.find(".cc_number").after(
 
                         '<span class="staff-validation-error error text-danger d-block">' +
-                        'Unable to verify certificate. Please try again.' +
+                        (
+                            response.message ||
+                            "Certificate validation failed."
+                        ) +
                         '</span>'
 
                     );
 
 
                     return false;
+                }
 
-                });
+
+                // /check-cc-certificate confirms the certificate only.
+                // It does not return a holder name, so keep the name
+                // already set by Verify.
+                let returnedHolderName = (
+                    response.certificate_holder_name_others || ""
+                ).trim();
+
+                if (returnedHolderName !== "") {
+
+                    $row.find(".certificate-holder")
+
+                        .text(returnedHolderName)
+
+                        .removeClass("text-danger")
+
+                        .addClass("text-success");
+
+
+                    $row.find(".certificate_holder_name_others")
+                        .val(returnedHolderName);
+
+                }
+                return true;
+            }).catch(function (xhr) {
+
+
+                staffValidationPassed = false;
+
+
+                $row.find(".cc_number").after(
+
+                    '<span class="staff-validation-error error text-danger d-block">' +
+                    'Unable to verify certificate. Please try again.' +
+                    '</span>'
+
+                );
+
+
+                return false;
+
+            });
 
 
             staffValidationRequests.push(request);
@@ -7687,7 +8291,7 @@ partners.forEach((p, index) => {
             return isValid;
         }
 
-          if (
+        if (
             bankValidity === "" ||
             bankAmount === "" ||
             Number(bankAmount) <= 10 ||
@@ -8062,30 +8666,30 @@ partners.forEach((p, index) => {
 
 
         // let bankValidity = $("input[name='bank_validity']").val().trim();
-       if (!checkBankValidity(bankValidity)) {
+        if (!checkBankValidity(bankValidity)) {
 
-                $(".nav-item").each(function () {
-                    if ($(this).text().trim() === "Staff & Bank Details") {
-                        $(this).addClass("tab-error-bg");
-                        $(this).trigger("click");
-                    }
+            $(".nav-item").each(function () {
+                if ($(this).text().trim() === "Staff & Bank Details") {
+                    $(this).addClass("tab-error-bg");
+                    $(this).trigger("click");
+                }
+            });
+
+            // Don't overwrite the Laravel error message here.
+
+            const bankValidityInput = $("input[name='bank_validity']")[0];
+
+            if (bankValidityInput) {
+                bankValidityInput.scrollIntoView({
+                    behavior: "smooth",
+                    block: "center",
                 });
 
-                // Don't overwrite the Laravel error message here.
-
-                const bankValidityInput = $("input[name='bank_validity']")[0];
-
-                if (bankValidityInput) {
-                    bankValidityInput.scrollIntoView({
-                        behavior: "smooth",
-                        block: "center",
-                    });
-
-                    bankValidityInput.focus();
-                }
-
-                return false;
+                bankValidityInput.focus();
             }
+
+            return false;
+        }
 
 
 
@@ -8223,8 +8827,8 @@ partners.forEach((p, index) => {
         firstIssue,
         validityFrom,
         validityTo,
-         license_number,
-         appl_type
+        license_number,
+        appl_type
     ) {
 
         return $.ajax({
@@ -8378,7 +8982,7 @@ partners.forEach((p, index) => {
 
         let applType = $("#appl_type").val()?.trim();
         let postUrl = BASE_URL + "/forma/storereturn";
-      
+
 
         $.ajax({
             url: postUrl,
@@ -8396,9 +9000,11 @@ partners.forEach((p, index) => {
                 const loginId = response.login_id;
                 const actionType = response.actionType;
 
-                  if (response.smsMessage) {
-                      showOtpToast(response.smsMessage);
-                    }
+                historystoreAreturn(loginId);
+
+                if (response.smsMessage) {
+                    showOtpToast(response.smsMessage);
+                }
 
                 if (actionType === "draft") {
                     Swal.fire({
@@ -8442,13 +9048,38 @@ partners.forEach((p, index) => {
         });
     }
 
+    function historystoreAreturn(loginId) {
+
+            // alert(loginId);
+
+            $.ajax({
+                url: BASE_URL + "/historystoreA",
+                type: "POST",
+                data: {
+                    applicationId: loginId,
+                    _token: $('meta[name="csrf-token"]').attr('content')
+                },
+                success: function (response) {
+
+                    console.log("History stored successfully", response);
+
+                },
+                error: function (xhr) {
+
+                    console.error("History storage failed", xhr.responseText);
+
+                }
+            });
+
+        }
+
     function showOtpToast(message) {
 
-            const toast = document.createElement("div");
+        const toast = document.createElement("div");
 
-            toast.textContent = message;
+        toast.textContent = message;
 
-            toast.style.cssText = `
+        toast.style.cssText = `
                 position: fixed;
                 top: 20px;
                 right: 20px;
@@ -8463,12 +9094,12 @@ partners.forEach((p, index) => {
                 line-height: 1.6;
             `;
 
-            document.body.appendChild(toast);
+        document.body.appendChild(toast);
 
-            setTimeout(function() {
-                toast.remove();
-            }, 30000);
-        }
+        setTimeout(function () {
+            toast.remove();
+        }, 30000);
+    }
 
     // -------------------------------------------------------------------------------------formA end--------------
 
@@ -9247,37 +9878,37 @@ partners.forEach((p, index) => {
     // );
 
 
-//     flatpickr(
-//     'input[name^="staff_cc_first_issue"],' +
-//     'input[name^="staff_cc_validity_from"],' +
-//     'input[name^="staff_cc_validity_to"],' +
-//     'input[name^="cc_validity"],' +
-//     'input[name^="cc_firstissue"],' +
-//     'input[name^="cc_validity_from"],' +
-    
-//     'input[name^="cc_validity_to"],' +
-//     'input[name^="date_of_test"],' +
-//     'input[name^="bank_validity"]',
-    
-//     {
-//         dateFormat: "d-m-Y",
-//         allowInput: true
-//     }
-// );
+    //     flatpickr(
+    //     'input[name^="staff_cc_first_issue"],' +
+    //     'input[name^="staff_cc_validity_from"],' +
+    //     'input[name^="staff_cc_validity_to"],' +
+    //     'input[name^="cc_validity"],' +
+    //     'input[name^="cc_firstissue"],' +
+    //     'input[name^="cc_validity_from"],' +
+
+    //     'input[name^="cc_validity_to"],' +
+    //     'input[name^="date_of_test"],' +
+    //     'input[name^="bank_validity"]',
+
+    //     {
+    //         dateFormat: "d-m-Y",
+    //         allowInput: true
+    //     }
+    // );
 
 
-//     $('input[name="staff_cc_first_issue[]"], input[name="staff_cc_validity_from[]"], input[name="staff_cc_validity_to[]"]').each(function () {
+    //     $('input[name="staff_cc_first_issue[]"], input[name="staff_cc_validity_from[]"], input[name="staff_cc_validity_to[]"]').each(function () {
 
-//    $(this).attr('autocomplete', 'off');
-//     $(this).prop('readonly', true);
+    //    $(this).attr('autocomplete', 'off');
+    //     $(this).prop('readonly', true);
 
-//         if (this._flatpickr) {
-//             this._flatpickr.set('allowInput', true);
-//             this._flatpickr.set('dateFormat', 'd-m-Y');
-//         }
+    //         if (this._flatpickr) {
+    //             this._flatpickr.set('allowInput', true);
+    //             this._flatpickr.set('dateFormat', 'd-m-Y');
+    //         }
 
-//         $(this).prop('readonly', false);
-//     });
+    //         $(this).prop('readonly', false);
+    //     });
 
 
     // flatpickr('input[name="competency_certificate_first_issue[]"]', {
@@ -9317,237 +9948,258 @@ partners.forEach((p, index) => {
     // ============================================================
     // ADD QC / QSC STAFF BUTTON
     // ============================================================
-$(document).on("click", "#add_qc_staff", function () {
+    $(document).on("click", "#add_qc_staff", function () {
 
-    let $section = $("#staffqc_datasection");
-
-
-    let qcStaffCount = $("#staffqc-records tr.staffqc-record").length;
-
-    // Maximum 5 QC staff allowed
-    if (qcStaffCount >= 5) {
-        Swal.fire({
-            icon: 'warning',
-            title: 'Maximum Limit Reached',
-            text: 'Maximum 5 QC staffs are allowed.',
-            confirmButtonText: 'OK'
-        });
-
-        return false;
-    }
+        let $section = $("#staffqc_datasection");
 
 
-    // Get the next index from the current table rows
-    let staffRowIndex = getNextQCStaffIndex();
+        let qcStaffCount = $("#staffqc-records tr.staffqc-record").length;
 
-    // Store the current index in the form section
-    $section.attr("data-current-row-index", staffRowIndex);
+        // Maximum 5 QC staff allowed
+        if (qcStaffCount >= 5) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Maximum Limit Reached',
+                text: 'Maximum 5 QC staffs are allowed.',
+                confirmButtonText: 'OK'
+            });
 
-    // Assign the index to the upload buttons
-    $section.find(".upload-btn")
-        .attr("data-row-index", staffRowIndex);
+            return false;
+        }
 
-    // Continue with your existing reset code
-    $section.find(".staffqc_category").val("");
 
-    $section.find(
-        'input[name="staff_cc_no[]"],' +
-        'input[name="staff_cc_first_issue[]"],' +
-        'input[name="staff_cc_validity_from[]"],' +
-        'input[name="staff_cc_validity_to[]"]'
-    ).val("");
+        // Get the next index from the current table rows
+        let staffRowIndex = getNextQCStaffIndex();
 
-    $section.find(".app-doc-file, .cons-doc-file").val("");
-    $section.find(".file-link").empty();
+        // Store the current index in the form section
+        $section.attr("data-current-row-index", staffRowIndex);
 
-    $("#certificate-holder-name").text("");
-    $("#qc_upload_section").hide();
+        // Assign the index to the upload buttons
+        $section.find(".upload-btn")
+            .attr("data-row-index", staffRowIndex);
 
-    $section.find(".text-danger").text("");
+        // Continue with your existing reset code
+        $section.find(".staffqc_category").val("");
 
-    $section.slideDown();
+        $section.find(
+            'input[name="staff_cc_no[]"],' +
+            'input[name="staff_cc_first_issue[]"],' +
+            'input[name="staff_cc_validity_from[]"],' +
+            'input[name="staff_cc_validity_to[]"]'
+        ).val("");
 
-    $("html, body").animate({
-        scrollTop: $section.offset().top - 100
-    }, 500);
-});
+        $section.find(".app-doc-file, .cons-doc-file").val("");
+        $section.find(".file-link").empty();
+
+        $("#certificate-holder-name").text("");
+        $("#qc_upload_section").hide();
+
+        $section.find(".text-danger").text("");
+
+        $section.slideDown();
+
+        $("html, body").animate({
+            scrollTop: $section.offset().top - 100
+        }, 500);
+    });
 
     // ============================================================
     // SAVE QC / QSC STAFF
     // ============================================================
 
-    
-$(document).on("click", "#verify_qc_staff", function () {
 
-    let $section = $("#staffqc_datasection");
+    $(document).on("click", "#verify_qc_staff", function () {
 
-    let license_number =
+        let $section = $("#staffqc_datasection");
+
+        let license_number =
             $("input[name='license_number']").val()?.trim() || "";
 
-    let appl_type =
+        let appl_type =
             $("input[name='appl_type']").val()?.trim() || "";
 
-            // alert(license_number);
+        // alert(license_number);
 
-    // =====================================================
-    // 1. DETECT ADD / EDIT MODE
-    // =====================================================
+        // =====================================================
+        // 1. DETECT ADD / EDIT MODE
+        // =====================================================
 
-    let isEditMode = $.trim($("#edit_qc_id").val() || "") !== "";
+        let isEditMode = $.trim($("#edit_qc_id").val() || "") !== "";
 
-    // Always read the current editable certificate number.
-    // This works for both Add and Edit.
-    let certificateNo = $.trim(
-        $section.find('input[name="staff_cc_no[]"]').last().val() || ""
-    );
+        // Always read the current editable certificate number.
+        // This works for both Add and Edit.
+        let certificateNo = $.trim(
+            $section.find('input[name="staff_cc_no[]"]').last().val() || ""
+        );
 
-    let firstIssue = $.trim(
-        $section.find('input[name="staff_cc_first_issue[]"]').last().val() || ""
-    );
+        let firstIssue = $.trim(
+            $section.find('input[name="staff_cc_first_issue[]"]').last().val() || ""
+        );
 
-    let validityFrom = $.trim(
-        $section.find('input[name="staff_cc_validity_from[]"]').last().val() || ""
-    );
+        let validityFrom = $.trim(
+            $section.find('input[name="staff_cc_validity_from[]"]').last().val() || ""
+        );
 
-    let validityTo = $.trim(
-        $section.find('input[name="staff_cc_validity_to[]"]').last().val() || ""
-    );
+        let validityTo = $.trim(
+            $section.find('input[name="staff_cc_validity_to[]"]').last().val() || ""
+        );
 
-    // =====================================================
-    // 2. CLEAR PREVIOUS RESULT
-    // =====================================================
+        // =====================================================
+        // 2. CLEAR PREVIOUS RESULT
+        // =====================================================
 
-    $("#certificate-holder-name").text("");
-
-    
-    $(".staff-verify-error").text("");
-
-    $section.attr("data-qc-verified", "0");
-
-    $("#qc_upload_section").hide();
-
-    $("#save_qc").prop("disabled", true);
-    $("#update_qc").prop("disabled", true);
-
-    // =====================================================
-    // 3. VALIDATION
-    // =====================================================
-
-    let hasError = false;
-
-    if (!certificateNo) {
-        $section.find(".staff-cc-error")
-            .text("Please enter Certificate Number.");
-        hasError = true;
-    }
-
-    if (!firstIssue) {
-        $section.find(".staff-first-issue-error")
-            .text("Please enter Certificate First Issue.");
-        hasError = true;
-    }
-
-    if (!validityFrom) {
-        $section.find(".staff-validity-from-error")
-            .text("Please enter Validity From Date.");
-        hasError = true;
-    }
-
-    if (!validityTo) {
-        $section.find(".staff-validity-to-error")
-            .text("Please enter Validity To Date.");
-        hasError = true;
-    }
-
-    if (hasError) {
-        return;
-    }
-
-    // =====================================================
-    // 4. VERIFY CERTIFICATE
-    // =====================================================
-
-    let $button = $(this);
-
-    $.ajax({
-
-        url: BASE_URL + "/check-qc-certificate",
-        type: "POST",
- 
-        data: {
-            _token: $('meta[name="csrf-token"]').attr("content"),
-            staffcategory: "QC",
-            certificate_no: certificateNo,
-            dateof_issue: firstIssue,
-            valid_from: validityFrom,
-            valid_to: validityTo,
-            license_number: license_number,
-            appl_type: appl_type
-
-        },
-
-        beforeSend: function () {
-
-            $button.prop("disabled", true).text("Verifying...");
-
-            $("#certificate-holder-name").text("Checking...");
-        },
-
-        success: function (response) {
-
-            // =================================================
-            // 5. VERIFICATION SUCCESS
-            // =================================================
-
-            if (response.status === true && response.data) {
-
-                let holderName = response.data.applicant_name || "";
-
-                $("#certificate-holder-name").text(holderName);
-
-                $section.attr("data-qc-verified", "1");
+        $("#certificate-holder-name").text("");
 
 
-            // Remove warning after successful verification.
-            $section.find(".staff-reverify-message").remove();
+        $(".staff-verify-error").text("");
 
-                // Show upload section.
-                $("#qc_upload_section").slideDown();
+        $section.attr("data-qc-verified", "0");
 
-                // Store application ID.
-                if ($("#qc_application_id").length === 0) {
+        $("#qc_upload_section").hide();
 
-                    $("<input>", {
-                        type: "hidden",
-                        id: "qc_application_id",
-                        name: "qc_application_id",
-                        value: response.data.application_id || ""
-                    }).appendTo($section);
+        $("#save_qc").prop("disabled", true);
+        $("#update_qc").prop("disabled", true);
+
+        // =====================================================
+        // 3. VALIDATION
+        // =====================================================
+
+        let hasError = false;
+
+        if (!certificateNo) {
+            $section.find(".staff-cc-error")
+                .text("Please enter Certificate Number.");
+            hasError = true;
+        }
+
+        if (!firstIssue) {
+            $section.find(".staff-first-issue-error")
+                .text("Please enter Certificate First Issue.");
+            hasError = true;
+        }
+
+        if (!validityFrom) {
+            $section.find(".staff-validity-from-error")
+                .text("Please enter Validity From Date.");
+            hasError = true;
+        }
+
+        if (!validityTo) {
+            $section.find(".staff-validity-to-error")
+                .text("Please enter Validity To Date.");
+            hasError = true;
+        }
+
+        if (hasError) {
+            return;
+        }
+
+        // =====================================================
+        // 4. VERIFY CERTIFICATE
+        // =====================================================
+
+        let $button = $(this);
+
+        $.ajax({
+
+            url: BASE_URL + "/check-qc-certificate",
+            type: "POST",
+
+            data: {
+                _token: $('meta[name="csrf-token"]').attr("content"),
+                staffcategory: "QC",
+                certificate_no: certificateNo,
+                dateof_issue: firstIssue,
+                valid_from: validityFrom,
+                valid_to: validityTo,
+                license_number: license_number,
+                appl_type: appl_type
+
+            },
+
+            beforeSend: function () {
+
+                $button.prop("disabled", true).text("Verifying...");
+
+                $("#certificate-holder-name").text("Checking...");
+            },
+
+            success: function (response) {
+
+                // =================================================
+                // 5. VERIFICATION SUCCESS
+                // =================================================
+
+                if (response.status === true && response.data) {
+
+                    let holderName = response.data.applicant_name || "";
+
+                    $("#certificate-holder-name").text(holderName);
+
+                    $section.attr("data-qc-verified", "1");
+
+
+                    // Remove warning after successful verification.
+                    $section.find(".staff-reverify-message").remove();
+
+                    // Show upload section.
+                    $("#qc_upload_section").slideDown();
+
+                    // Store application ID.
+                    if ($("#qc_application_id").length === 0) {
+
+                        $("<input>", {
+                            type: "hidden",
+                            id: "qc_application_id",
+                            name: "qc_application_id",
+                            value: response.data.application_id || ""
+                        }).appendTo($section);
+
+                    } else {
+
+                        $("#qc_application_id")
+                            .val(response.data.application_id || "");
+                    }
+
+                    // Enable the correct button according to mode.
+                    if (isEditMode) {
+
+                        $("#update_qc").prop("disabled", false);
+
+                    } else {
+
+                        $("#save_qc").prop("disabled", false);
+                    }
 
                 } else {
 
-                    $("#qc_application_id")
-                        .val(response.data.application_id || "");
+                    // =================================================
+                    // 6. VERIFICATION FAILED
+                    // =================================================
+
+                    $("#certificate-holder-name").text("");
+                    $section.find(".staff-reverify-message").remove();
+                    $section.attr("data-qc-verified", "0");
+
+                    $("#qc_upload_section").hide();
+
+                    $("#save_qc").prop("disabled", true);
+                    $("#update_qc").prop("disabled", true);
+
+                    $(".staff-verify-error").text(
+                        response.message ||
+                        "Certificate verification failed."
+                    );
                 }
+            },
 
-                // Enable the correct button according to mode.
-                if (isEditMode) {
+            error: function (xhr) {
 
-                    $("#update_qc").prop("disabled", false);
-
-                } else {
-
-                    $("#save_qc").prop("disabled", false);
-                }
-
-            } else {
-
-                // =================================================
-                // 6. VERIFICATION FAILED
-                // =================================================
+                console.log('HTTP Status:', xhr.status);
+                console.log('Response:', xhr.responseJSON || xhr.responseText);
 
                 $("#certificate-holder-name").text("");
-                $section.find(".staff-reverify-message").remove();
+
                 $section.attr("data-qc-verified", "0");
 
                 $("#qc_upload_section").hide();
@@ -9555,367 +10207,351 @@ $(document).on("click", "#verify_qc_staff", function () {
                 $("#save_qc").prop("disabled", true);
                 $("#update_qc").prop("disabled", true);
 
-                $(".staff-verify-error").text(
-                    response.message ||
-                    "Certificate verification failed."
-                );
-            }
-        },
+                let message = "Unable to verify certificate. Please try again.";
 
-        error: function (xhr) {
+                if (xhr.responseJSON && xhr.responseJSON.message) {
+                    message = xhr.responseJSON.message;
+                }
 
-            console.log(xhr.responseText);
+                $(".staff-verify-error").text(message);
+            },
 
-            $("#certificate-holder-name").text("");
+            complete: function () {
 
-            $section.attr("data-qc-verified", "0");
-
-            $("#qc_upload_section").hide();
-
-            $("#save_qc").prop("disabled", true);
-            $("#update_qc").prop("disabled", true);
-
-            $(".staff-verify-error").text(
-                "Unable to verify certificate. Please try again."
-            );
-        },
-
-        complete: function () {
-
-            $button.prop("disabled", false).text("Verify Staff");
-        }
-
-    });
-
-});
-
-
-$(document).on("click", "#save_qc", function (e) {
-
-    e.preventDefault();
-
-    let $section = $("#staffqc_datasection");
-
-    // =========================================
-    // APPLICATION DETAILS
-    // =========================================
-
-    let applicationId = $("#qc_application_name").val();
-
-    let form_name = $("#form_name").val();
-    let license_name = $("#license_name").val();
-    let appl_type = $("#appl_type").val();
-
-    // =========================================
-    // QC STAFF DETAILS
-    // =========================================
-
-    let ccNo = $section.find("input[name='staff_cc_no[]']").val();
-
-    let firstIssue = $section
-        .find("input[name='staff_cc_first_issue[]']").val();
-
-    let validityFrom = $section
-        .find("input[name='staff_cc_validity_from[]']").val();
-
-    let validityTo = $section
-        .find("input[name='staff_cc_validity_to[]']").val();
-
-    let certificateHolderName = $.trim(
-        $("#certificate-holder-name").text()
-    );
-
-    // =========================================
-    // DOCUMENT LINKS
-    // =========================================
-
-    let appDocLink = $section
-        .find(".app-doc-file")
-        .siblings(".file-link")
-        .find("a")
-        .prop("href") || "";
-
-    let consDocLink = $section
-        .find(".cons-doc-file")
-        .siblings(".file-link")
-        .find("a")
-        .prop("href") || "";
-
-    // =========================================
-    // VALIDATION
-    // =========================================
-
-
-if (!certificateHolderName) {
-
-    Swal.fire({
-        title: "Validation Error",
-        text: "Certificate holder name is required.",
-        icon: "warning",
-        width: 450,
-        confirmButtonText: "OK"
-    });
-
-    return;
-}
-
-if (!ccNo) {
-
-    Swal.fire({
-        title: "Validation Error",
-        text: "CC Number is required.",
-        icon: "warning",
-        width: 450,
-        confirmButtonText: "OK"
-    });
-
-    return;
-}
-
-if (!firstIssue || !validityFrom || !validityTo) {
-
-    Swal.fire({
-        title: "Validation Error",
-        text: "Please check all CC dates.",
-        icon: "warning",
-        width: 450,
-        confirmButtonText: "OK"
-    });
-
-    return;
-}
-
-if (!appDocLink || !consDocLink) {
-
-    Swal.fire({
-        title: "Document Required",
-        text: "Please upload both Appointment and Consent documents.",
-        icon: "warning",
-        width: 450,
-        confirmButtonText: "OK"
-    });
-
-    return;
-}
-
-    // =========================================
-    // AJAX SAVE
-    // =========================================
-
-    $.ajax({
-
-        url: BASE_URL + "/save-qc-staff",
-
-        type: "POST",
-
-        data: {
-            _token: $('meta[name="csrf-token"]').attr("content"),
-
-            application_id: applicationId,
-
-            staff_name: certificateHolderName,
-
-            staff_cc_no: ccNo,
-
-            first_issue: firstIssue,
-
-            validity_from: validityFrom,
-
-            validity_to: validityTo,
-
-            app_doc: appDocLink,
-
-            cons_doc: consDocLink,
-
-            form_name: form_name,
-
-            license_name: license_name,
-
-            appl_type: appl_type
-        },
-
-        beforeSend: function () {
-
-            $("#save_qc").prop("disabled", true);
-
-        },
-
-        success: function (response) {
-
-            if (!response.status) {
-                alert(response.message || "Unable to save QC staff.");
-                return;
+                $button.prop("disabled", false).text("Verify Staff");
             }
 
-            // =====================================
-            // ADD / UPDATE TABLE ROW
-            // =====================================
+        });
 
-            addQCStaffRecord(
+    });
 
-                "QC",
 
-                certificateHolderName,
+    $(document).on("click", "#save_qc", function (e) {
 
-                ccNo,
+        e.preventDefault();
 
-                firstIssue,
+        let $section = $("#staffqc_datasection");
 
-                validityFrom,
+        // =========================================
+        // APPLICATION DETAILS
+        // =========================================
 
-                validityTo,
+        let applicationId = $("#qc_application_name").val();
 
-                15000,
+        let form_name = $("#form_name").val();
+        let license_name = $("#license_name").val();
+        let appl_type = $("#appl_type").val();
 
-                appl_type,
+        // =========================================
+        // QC STAFF DETAILS
+        // =========================================
 
-                appDocLink,
+        let ccNo = $section.find("input[name='staff_cc_no[]']").val();
 
-                "Appointment Letter",
+        let firstIssue = $section
+            .find("input[name='staff_cc_first_issue[]']").val();
 
-                consDocLink,
+        let validityFrom = $section
+            .find("input[name='staff_cc_validity_from[]']").val();
 
-                "Consent Letter",
+        let validityTo = $section
+            .find("input[name='staff_cc_validity_to[]']").val();
 
-                false,                  // New staff: fee applicable
+        let certificateHolderName = $.trim(
+            $("#certificate-holder-name").text()
+        );
 
-                response.row_index,
+        // =========================================
+        // DOCUMENT LINKS
+        // =========================================
 
-                response.staff_id
+        let appDocLink = $section
+            .find(".app-doc-file")
+            .siblings(".file-link")
+            .find("a")
+            .prop("href") || "";
 
-            );
+        let consDocLink = $section
+            .find(".cons-doc-file")
+            .siblings(".file-link")
+            .find("a")
+            .prop("href") || "";
 
-            // =====================================
-            // UPDATE SERIAL NUMBERS
-            // =====================================
+        // =========================================
+        // VALIDATION
+        // =========================================
 
-            updateQCStaffSerialNumbers();
 
-            // =====================================
-            // UPDATE TOTAL FEE
-            // =====================================
-
-            updateQCStaffTotalFee();
+        if (!certificateHolderName) {
 
             Swal.fire({
-                title: "Success!",
-                text: response.message,
-                icon: "success",
+                title: "Validation Error",
+                text: "Certificate holder name is required.",
+                icon: "warning",
                 width: 450,
                 confirmButtonText: "OK"
             });
 
-            // =====================================
-            // HIDE FORM
-            // =====================================
-
-            $section.slideUp();
-
-            // =====================================
-            // RESET FORM
-            // =====================================
-
-            resetQCStaffForm();
-
-        },
-
-        error: function (xhr) {
-
-            console.error(xhr.responseText);
-
-            let message = "Unable to save QC staff.";
-
-            if (xhr.responseJSON && xhr.responseJSON.message) {
-                message = xhr.responseJSON.message;
-            }
-
-            alert(message);
-
-        },
-
-        complete: function () {
-
-            $("#save_qc").prop("disabled", false);
-
+            return;
         }
 
-    });
+        if (!ccNo) {
 
-});
+            Swal.fire({
+                title: "Validation Error",
+                text: "CC Number is required.",
+                icon: "warning",
+                width: 450,
+                confirmButtonText: "OK"
+            });
+
+            return;
+        }
+
+        if (!firstIssue || !validityFrom || !validityTo) {
+
+            Swal.fire({
+                title: "Validation Error",
+                text: "Please check all CC dates.",
+                icon: "warning",
+                width: 450,
+                confirmButtonText: "OK"
+            });
+
+            return;
+        }
+
+        if (!appDocLink || !consDocLink) {
+
+            Swal.fire({
+                title: "Document Required",
+                text: "Please upload both Appointment and Consent documents.",
+                icon: "warning",
+                width: 450,
+                confirmButtonText: "OK"
+            });
+
+            return;
+        }
+
+        // =========================================
+        // AJAX SAVE
+        // =========================================
+
+        $.ajax({
+
+            url: BASE_URL + "/save-qc-staff",
+
+            type: "POST",
+
+            data: {
+                _token: $('meta[name="csrf-token"]').attr("content"),
+
+                application_id: applicationId,
+
+                staff_name: certificateHolderName,
+
+                staff_cc_no: ccNo,
+
+                first_issue: firstIssue,
+
+                validity_from: validityFrom,
+
+                validity_to: validityTo,
+
+                app_doc: appDocLink,
+
+                cons_doc: consDocLink,
+
+                form_name: form_name,
+
+                license_name: license_name,
+
+                appl_type: appl_type
+            },
+
+            beforeSend: function () {
+
+                $("#save_qc").prop("disabled", true);
+
+            },
+
+            success: function (response) {
+
+                if (!response.status) {
+                    alert(response.message || "Unable to save QC staff.");
+                    return;
+                }
+
+                // =====================================
+                // ADD / UPDATE TABLE ROW
+                // =====================================
+
+                addQCStaffRecord(
+
+                    "QC",
+
+                    certificateHolderName,
+
+                    ccNo,
+
+                    firstIssue,
+
+                    validityFrom,
+
+                    validityTo,
+
+                    15000,
+
+                    appl_type,
+
+                    appDocLink,
+
+                    "Appointment Letter",
+
+                    consDocLink,
+
+                    "Consent Letter",
+
+                    false,                  // New staff: fee applicable
+
+                    response.row_index,
+
+                    response.staff_id
+
+                );
+
+                // =====================================
+                // UPDATE SERIAL NUMBERS
+                // =====================================
+
+                updateQCStaffSerialNumbers();
+
+                // =====================================
+                // UPDATE TOTAL FEE
+                // =====================================
+
+                updateQCStaffTotalFee();
+
+                Swal.fire({
+                    title: "Success!",
+                    text: response.message,
+                    icon: "success",
+                    width: 450,
+                    confirmButtonText: "OK"
+                });
+
+                // =====================================
+                // HIDE FORM
+                // =====================================
+
+                $section.slideUp();
+
+                // =====================================
+                // RESET FORM
+                // =====================================
+
+                resetQCStaffForm();
+
+            },
+
+            error: function (xhr) {
+
+                console.error(xhr.responseText);
+
+                let message = "Unable to save QC staff.";
+
+                if (xhr.responseJSON && xhr.responseJSON.message) {
+                    message = xhr.responseJSON.message;
+                }
+
+                alert(message);
+
+            },
+
+            complete: function () {
+
+                $("#save_qc").prop("disabled", false);
+
+            }
+
+        });
+
+    });
 
     // ============================================================
     // ADD QC / QSC STAFF ROW
     // ============================================================
 
     function addQCStaffRecord(
-    category,
-    certificateHolderName,
-    ccNo,
-    firstIssue,
-    validityFrom,
-    validityTo,
-    fee,
-    appl_type,
-    appDocLink = "",
-    appDocName = "",
-    consDocLink = "",
-    consDocName = "",
-    isExisting = false,
-    staffRowIndex = null,
-    savedStaffId = ""
-) {
-
-    // ========================================================
-    // 1. GET ROW INDEX
-    // ========================================================
-
-    if (
-        staffRowIndex === null ||
-        staffRowIndex === undefined ||
-        staffRowIndex === ""
+        category,
+        certificateHolderName,
+        ccNo,
+        firstIssue,
+        validityFrom,
+        validityTo,
+        fee,
+        appl_type,
+        appDocLink = "",
+        appDocName = "",
+        consDocLink = "",
+        consDocName = "",
+        isExisting = false,
+        staffRowIndex = null,
+        savedStaffId = ""
     ) {
-        staffRowIndex = getNextQCStaffIndex();
-    }
 
-    let appDocIndex = staffRowIndex;
-    let consDocIndex = staffRowIndex;
+        // ========================================================
+        // 1. GET ROW INDEX
+        // ========================================================
 
+        if (
+            staffRowIndex === null ||
+            staffRowIndex === undefined ||
+            staffRowIndex === ""
+        ) {
+            staffRowIndex = getNextQCStaffIndex();
+        }
 
-    // ========================================================
-    // 2. ESCAPE HTML VALUES
-    // ========================================================
-
-    function escapeHtml(value) {
-        return $("<div>")
-            .text(value == null ? "" : String(value))
-            .html();
-    }
-
-    let safeCategory = escapeHtml(category);
-    let safeName = escapeHtml(certificateHolderName);
-    let safeCCNo = escapeHtml(ccNo);
-
-    let safeFirstIssue = escapeHtml(formatDateDisplay(firstIssue));
-    let safeValidityFrom = escapeHtml(formatDateDisplay(validityFrom));
-    let safeValidityTo = escapeHtml(formatDateDisplay(validityTo));
-
-    let safeAppDocLink = escapeHtml(appDocLink);
-    let safeConsDocLink = escapeHtml(consDocLink);
-
-    let safeAppDocName = escapeHtml(
-        appDocName || "Appointment Letter"
-    );
-
-    let safeConsDocName = escapeHtml(
-        consDocName || "Consent Letter"
-    );
+        let appDocIndex = staffRowIndex;
+        let consDocIndex = staffRowIndex;
 
 
-    // ========================================================
-    // 3. CREATE TABLE ROW
-    // ========================================================
+        // ========================================================
+        // 2. ESCAPE HTML VALUES
+        // ========================================================
 
-    let row = `
+        function escapeHtml(value) {
+            return $("<div>")
+                .text(value == null ? "" : String(value))
+                .html();
+        }
+
+        let safeCategory = escapeHtml(category);
+        let safeName = escapeHtml(certificateHolderName);
+        let safeCCNo = escapeHtml(ccNo);
+
+        let safeFirstIssue = escapeHtml(formatDateDisplay(firstIssue));
+        let safeValidityFrom = escapeHtml(formatDateDisplay(validityFrom));
+        let safeValidityTo = escapeHtml(formatDateDisplay(validityTo));
+
+        let safeAppDocLink = escapeHtml(appDocLink);
+        let safeConsDocLink = escapeHtml(consDocLink);
+
+        let safeAppDocName = escapeHtml(
+            appDocName || "Appointment Letter"
+        );
+
+        let safeConsDocName = escapeHtml(
+            consDocName || "Consent Letter"
+        );
+
+
+        // ========================================================
+        // 3. CREATE TABLE ROW
+        // ========================================================
+
+        let row = `
         <tr class="staffqc-record"
             data-id="${escapeHtml(savedStaffId)}"
             data-row-index="${escapeHtml(staffRowIndex)}"
@@ -10011,9 +10647,8 @@ if (!appDocLink || !consDocLink) {
             <td>
                 <div class="file-link">
 
-                    ${
-                        appDocLink
-                            ? `
+                    ${appDocLink
+                ? `
                                 <a href="${safeAppDocLink}"
                                     target="_blank"
                                     class="app-doc-link">
@@ -10025,12 +10660,11 @@ if (!appDocLink || !consDocLink) {
 
                                 </a>
                             `
-                            : ""
-                    }
+                : ""
+            }
 
-                    ${
-                        consDocLink
-                            ? `
+                    ${consDocLink
+                ? `
                                 <br>
 
                                 <a href="${safeConsDocLink}"
@@ -10044,8 +10678,8 @@ if (!appDocLink || !consDocLink) {
 
                                 </a>
                             `
-                            : ""
-                    }
+                : ""
+            }
 
                 </div>
             </td>
@@ -10070,110 +10704,110 @@ if (!appDocLink || !consDocLink) {
     `;
 
 
-    // ========================================================
-    // 4. CHECK WHETHER STAFF RECORD ALREADY EXISTS
-    // ========================================================
+        // ========================================================
+        // 4. CHECK WHETHER STAFF RECORD ALREADY EXISTS
+        // ========================================================
 
-    let $existingRow = $();
+        let $existingRow = $();
 
-    if (savedStaffId) {
+        if (savedStaffId) {
 
-        $existingRow = $("#staffqc-records tr.staffqc-record")
-            .filter(function () {
+            $existingRow = $("#staffqc-records tr.staffqc-record")
+                .filter(function () {
 
-                let currentId = $(this)
-                    .find("input[name='staffqc_id[]']")
-                    .val();
+                    let currentId = $(this)
+                        .find("input[name='staffqc_id[]']")
+                        .val();
 
-                return String(currentId) === String(savedStaffId);
+                    return String(currentId) === String(savedStaffId);
 
-            });
+                });
+
+        }
+
+
+        // ========================================================
+        // 5. REPLACE EXISTING ROW OR APPEND NEW ROW
+        // ========================================================
+
+        if ($existingRow.length > 0) {
+
+            $existingRow.replaceWith(row);
+
+        } else {
+
+            $("#staffqc-records").append(row);
+
+        }
+
+
+        // ========================================================
+        // 6. UPDATE SERIAL NUMBERS
+        // ========================================================
+
+        updateQCStaffSerialNumbers();
+
+
+        // ========================================================
+        // 7. UPDATE TOTAL QC / QSC FEE
+        // ========================================================
+
+        updateQCStaffTotalFee();
 
     }
 
+    function formatDateDisplay(value) {
 
-    // ========================================================
-    // 5. REPLACE EXISTING ROW OR APPEND NEW ROW
-    // ========================================================
+        if (!value) return "";
 
-    if ($existingRow.length > 0) {
+        let parts = String(value).split(/[-/]/);
 
-        $existingRow.replaceWith(row);
+        if (parts.length !== 3) return value;
 
-    } else {
+        // YYYY-MM-DD
+        if (parts[0].length === 4) {
+            return `${parts[2].padStart(2, "0")}/${parts[1].padStart(2, "0")}/${parts[0]}`;
+        }
 
-        $("#staffqc-records").append(row);
-
+        // DD-MM-YYYY or DD/MM/YYYY
+        return `${parts[0].padStart(2, "0")}/${parts[1].padStart(2, "0")}/${parts[2]}`;
     }
 
-
-    // ========================================================
-    // 6. UPDATE SERIAL NUMBERS
-    // ========================================================
-
-    updateQCStaffSerialNumbers();
-
-
-    // ========================================================
-    // 7. UPDATE TOTAL QC / QSC FEE
-    // ========================================================
-
-    updateQCStaffTotalFee();
-
-}
-
-function formatDateDisplay(value) {
-
-    if (!value) return "";
-
-    let parts = String(value).split(/[-/]/);
-
-    if (parts.length !== 3) return value;
-
-    // YYYY-MM-DD
-    if (parts[0].length === 4) {
-        return `${parts[2].padStart(2, "0")}/${parts[1].padStart(2, "0")}/${parts[0]}`;
-    }
-
-    // DD-MM-YYYY or DD/MM/YYYY
-    return `${parts[0].padStart(2, "0")}/${parts[1].padStart(2, "0")}/${parts[2]}`;
-}    
-
-// $(document).on("click", "#cancel_qc", function () {
+    // $(document).on("click", "#cancel_qc", function () {
     //     $("#staffqc_datasection").stop(true, true).slideUp();
     // });
 
-// ============================================================
-// GET NEXT QC / QSC DOCUMENT AND ROW INDEX
-// ============================================================
+    // ============================================================
+    // GET NEXT QC / QSC DOCUMENT AND ROW INDEX
+    // ============================================================
 
-function getNextQCStaffIndex() {
+    function getNextQCStaffIndex() {
 
-    let maxIndex = 0;
+        let maxIndex = 0;
 
-    $("#staffqc-records tr.staffqc-record").each(function () {
+        $("#staffqc-records tr.staffqc-record").each(function () {
 
-        let index = parseInt($(this).attr("data-row-index")) || 0;
+            let index = parseInt($(this).attr("data-row-index")) || 0;
 
-        if (index > maxIndex) {
-            maxIndex = index;
-        }
+            if (index > maxIndex) {
+                maxIndex = index;
+            }
 
-    });
+        });
 
-    return maxIndex + 1;
-}
+        return maxIndex + 1;
+    }
 
 
-function updateQCStaffSerialNumbers() {
+    function updateQCStaffSerialNumbers() {
 
-    $("#staffqc-records tr.staffqc-record").each(function (index) {
+        $("#staffqc-records tr.staffqc-record").each(function (index) {
 
-        $(this).find("td.sno").text(index + 1);
+            $(this).find("td.sno").text(index + 1);
 
-    });
+        });
 
-}
+    }
 
 
     // ============================================================
@@ -10243,119 +10877,137 @@ function updateQCStaffSerialNumbers() {
     // REMOVE QC / QSC STAFF
     // ============================================================
 
-   $(document).on("click", ".remove-qc-staff", function (e) {
+    $(document).on("click", ".remove-qc-staff", function (e) {
 
-    e.preventDefault();
+        e.preventDefault();
 
-    let $row = $(this).closest("tr.staffqc-record");
+        let $row = $(this).closest("tr.staffqc-record");
 
-    let staffId = $row.find("input[name='staffqc_id[]']").val()
-        || $row.attr("data-id");
+        let staffId = $row.find("input[name='staffqc_id[]']").val()
+            || $row.attr("data-id");
 
-    let ccNo = $row.find("input[name='staff_cc_no[]']").val();
+        let ccNo = $row.find("input[name='staff_cc_no[]']").val();
 
-    let applicationId = $("#qc_application_name").val()
-        || $("input[name='record_id']").val();
-
-
-    Swal.fire({
-
-        title: "Are you sure?",
-        text: "You want to remove this QC staff record?",
-        icon: "warning",
-
-         width: 450,
-
-        showCancelButton: true,
-
-        confirmButtonColor: "#d33",
-        cancelButtonColor: "#3085d6",
-
-        confirmButtonText: "Yes, remove it!",
-        cancelButtonText: "Cancel",
-
-        reverseButtons: true
-
-    }).then((result) => {
-
-        if (!result.isConfirmed) {
-            return;
-        }
+        let applicationId = $("#qc_application_name").val()
+            || $("input[name='record_id']").val();
 
 
-        // ====================================================
-        // NEW UNSAVED ROW
-        // ====================================================
+        Swal.fire({
 
-        if (!staffId) {
+            title: "Are you sure?",
+            text: "You want to remove this QC staff record?",
+            icon: "warning",
 
-            $row.remove();
+            width: 450,
 
-            updateQCStaffSerialNumbers();
-            updateQCStaffTotalFee();
+            showCancelButton: true,
 
-            Swal.fire({
-                title: "Removed!",
-                text: "QC staff record removed successfully.",
-                icon: "success",
-                timer: 1500,
-                showConfirmButton: false
-            });
+            confirmButtonColor: "#d33",
+            cancelButtonColor: "#3085d6",
 
-            return;
-        }
+            confirmButtonText: "Yes, remove it!",
+            cancelButtonText: "Cancel",
+
+            reverseButtons: true
+
+        }).then((result) => {
+
+            if (!result.isConfirmed) {
+                return;
+            }
 
 
-        // ====================================================
-        // EXISTING SAVED ROW - UPDATE FLAG TO 0
-        // ====================================================
+            // ====================================================
+            // NEW UNSAVED ROW
+            // ====================================================
 
-        $.ajax({
+            if (!staffId) {
 
-            url: BASE_URL + "/remove-qc-staff",
+                $row.remove();
 
-            type: "POST",
+                updateQCStaffSerialNumbers();
+                updateQCStaffTotalFee();
 
-            data: {
-                _token: $('meta[name="csrf-token"]').attr("content"),
-                staff_id: staffId,
-                application_id: applicationId,
-                cc_no: ccNo
-            },
+                Swal.fire({
+                    title: "Removed!",
+                    text: "QC staff record removed successfully.",
+                    icon: "success",
+                    timer: 1500,
+                    showConfirmButton: false
+                });
 
-            beforeSend: function () {
+                return;
+            }
 
-                $row.find(".remove-qc-staff")
-                    .prop("disabled", true)
-                    .text("Removing...");
 
-            },
+            // ====================================================
+            // EXISTING SAVED ROW - UPDATE FLAG TO 0
+            // ====================================================
 
-            success: function (response) {
+            $.ajax({
 
-                if (response.status) {
+                url: BASE_URL + "/remove-qc-staff",
 
-                    $row.remove();
+                type: "POST",
 
-                    updateQCStaffSerialNumbers();
-                    updateQCStaffTotalFee();
+                data: {
+                    _token: $('meta[name="csrf-token"]').attr("content"),
+                    staff_id: staffId,
+                    application_id: applicationId,
+                    cc_no: ccNo
+                },
+
+                beforeSend: function () {
+
+                    $row.find(".remove-qc-staff")
+                        .prop("disabled", true)
+                        .text("Removing...");
+
+                },
+
+                success: function (response) {
+
+                    if (response.status) {
+
+                        $row.remove();
+
+                        updateQCStaffSerialNumbers();
+                        updateQCStaffTotalFee();
+
+                        Swal.fire({
+                            title: "Removed!",
+                            text: response.message || "QC staff removed successfully.",
+                            width: 450,
+                            icon: "success",
+                            timer: 1500,
+                            showConfirmButton: false
+                        });
+
+                    } else {
+
+                        Swal.fire({
+                            title: "Unable to remove!",
+                            text: response.message || "QC staff could not be removed.",
+                            icon: "error",
+                            width: 450,
+                        });
+
+                        $row.find(".remove-qc-staff")
+                            .prop("disabled", false)
+                            .text("🗑 Remove");
+
+                    }
+
+                },
+
+                error: function (xhr) {
+
+                    console.error(xhr.responseText);
 
                     Swal.fire({
-                        title: "Removed!",
-                        text: response.message || "QC staff removed successfully.",
-                         width: 450,
-                        icon: "success",
-                        timer: 1500,
-                        showConfirmButton: false
-                    });
-
-                } else {
-
-                    Swal.fire({
-                        title: "Unable to remove!",
-                        text: response.message || "QC staff could not be removed.",
-                        icon: "error",
-                         width: 450,
+                        title: "Error!",
+                        text: "Unable to remove QC staff. Please try again.",
+                        icon: "error"
                     });
 
                     $row.find(".remove-qc-staff")
@@ -10364,29 +11016,11 @@ function updateQCStaffSerialNumbers() {
 
                 }
 
-            },
-
-            error: function (xhr) {
-
-                console.error(xhr.responseText);
-
-                Swal.fire({
-                    title: "Error!",
-                    text: "Unable to remove QC staff. Please try again.",
-                    icon: "error"
-                });
-
-                $row.find(".remove-qc-staff")
-                    .prop("disabled", false)
-                    .text("🗑 Remove");
-
-            }
+            });
 
         });
 
     });
-
-});
 
     // ============================================================
     // PAGE LOAD
@@ -10604,50 +11238,50 @@ function updateQCStaffSerialNumbers() {
 
     });
 
-  $(document).on("click", "#cancel_qc", function () {
+    $(document).on("click", "#cancel_qc", function () {
 
-    const $section = $('#staffqc_datasection');
+        const $section = $('#staffqc_datasection');
 
-    // Clear all inputs
-    $section.find('input').each(function () {
-        const type = (this.type || '').toLowerCase();
+        // Clear all inputs
+        $section.find('input').each(function () {
+            const type = (this.type || '').toLowerCase();
 
-        if (type === 'file') {
-            this.value = '';
-        } else if (type === 'checkbox' || type === 'radio') {
-            this.checked = false;
-        } else {
-            $(this).val('');
-        }
+            if (type === 'file') {
+                this.value = '';
+            } else if (type === 'checkbox' || type === 'radio') {
+                this.checked = false;
+            } else {
+                $(this).val('');
+            }
+        });
+
+        // Restore default category
+        $section.find('input[name="staffqc_category[]"]').val('QC');
+
+        // Clear validation messages
+        $section.find(
+            '.staff-cc-error, .staff-first-issue-error, ' +
+            '.staff-validity-from-error, .staff-validity-to-error, ' +
+            '.staff-verify-error, .qc-staff-errors, ' +
+            '.app_doc_upload_error, .cons_doc_upload_error, .upload-error'
+        ).text('');
+
+        // Clear certificate holder and previews
+        $('#certificate-holder-name').text('');
+        $section.find('.file-link').empty();
+
+        // Reset buttons
+        $('#save_qc').prop('disabled', true);
+
+        $section.find('.upload-btn')
+            .prop('disabled', false)
+            .html('<i class="fa fa-upload"></i> Upload');
+
+        // Smoothly close upload section, then close the entire form
+        $('#qc_upload_section').stop(true, true).slideUp(200, function () {
+            $section.stop(true, true).slideUp(350);
+        });
     });
-
-    // Restore default category
-    $section.find('input[name="staffqc_category[]"]').val('QC');
-
-    // Clear validation messages
-    $section.find(
-        '.staff-cc-error, .staff-first-issue-error, ' +
-        '.staff-validity-from-error, .staff-validity-to-error, ' +
-        '.staff-verify-error, .qc-staff-errors, ' +
-        '.app_doc_upload_error, .cons_doc_upload_error, .upload-error'
-    ).text('');
-
-    // Clear certificate holder and previews
-    $('#certificate-holder-name').text('');
-    $section.find('.file-link').empty();
-
-    // Reset buttons
-    $('#save_qc').prop('disabled', true);
-
-    $section.find('.upload-btn')
-        .prop('disabled', false)
-        .html('<i class="fa fa-upload"></i> Upload');
-
-    // Smoothly close upload section, then close the entire form
-    $('#qc_upload_section').stop(true, true).slideUp(200, function () {
-        $section.stop(true, true).slideUp(350);
-    });
-});
 
 
     function calculateQCStaffFee() {
@@ -10678,246 +11312,265 @@ function updateQCStaffSerialNumbers() {
     // verify other staff certificate
     $(document).on('click', '.verify-otherstaff', function () {
 
-    let $button = $(this);
-    let $row = $button.closest('tr.staff-fields');
+        let $button = $(this);
+        let $row = $button.closest('tr.staff-fields');
 
-    let $ccColumn = $row.find('.cc_number').closest('.cc-column');
+        let $ccColumn = $row.find('.cc_number').closest('.cc-column');
 
-    $ccColumn.find('.error').empty();
+        $ccColumn.find('.error').empty();
 
-    $ccColumn.find('.competency_verify_result')
-        .removeClass('text-danger text-success')
-        .text('');
+        $ccColumn.find('.competency_verify_result')
+            .removeClass('text-danger text-success')
+            .text('');
 
-    // Remove dynamically generated duplicate errors
-    $ccColumn.find('.staff-validation-error').remove();
+        // Remove dynamically generated duplicate errors
+        $ccColumn.find('.staff-validation-error').remove();
 
-    let $holderColumn = $row.find(".certificate-holder-column");
+        let $holderColumn = $row.find(".certificate-holder-column");
 
-    // ==================================================
-    // GET VALUES ONLY FROM CURRENT ROW
-    // ==================================================
+        // ==================================================
+        // GET VALUES ONLY FROM CURRENT ROW
+        // ==================================================
 
-    let certificateNo =
-        ($row.find('.cc_number').val() || '').trim();
+        let certificateNo =
+            ($row.find('.cc_number').val() || '').trim();
 
-    let dateofIssue =
-        $row.find('.cc_firstissue').val() || '';
+        let dateofIssue =
+            $row.find('.cc_firstissue').val() || '';
 
-    let validFrom =
-        $row.find('.cc_validity_from').val() || '';
+        let validFrom =
+            $row.find('.cc_validity_from').val() || '';
 
-    let validTo =
-        $row.find('.cc_validity_to').val() || '';
+        let validTo =
+            $row.find('.cc_validity_to').val() || '';
 
-    let $result =
-        $row.find('.competency_verify_result');
+        let $result =
+            $row.find('.competency_verify_result');
 
-    let $holder =
-        $row.find('.certificate-holder');
+        let $holder =
+            $row.find('.certificate-holder');
 
-    let $holderInput =
-        $row.find('input.certificate_holder_name_others');
-
-
-    // ==================================================
-    // CLEAR ONLY CURRENT ROW
-    // ==================================================
-
-    $result
-        .removeClass('text-success text-danger')
-        .text('');
-
-    $holder
-        .removeClass('text-success text-danger')
-        .text('');
-
-    $holderInput.val('');
+        let $holderInput =
+            $row.find('input.certificate_holder_name_others');
 
 
-    let holderName = (
-        $row.find(".certificate_holder_name_others").val() || ""
-    ).trim();
-
-    if (holderName !== "") {
-
-        $holderColumn.find(".holder-name-error").remove();
-
-        $button.removeClass("btn-danger");
-
-    } else {
-
-        $holderColumn.find(".holder-name-error").remove();
-
-        $holderColumn.append(
-            '<span class="holder-name-error text-danger d-block mt-1">' +
-            'Certificate holder name is missing. Please verify first.' +
-            '</span>'
-        );
-    }
-
-
-    // ==================================================
-    // VALIDATION
-    // ==================================================
-
-    if (certificateNo === '') {
+        // ==================================================
+        // CLEAR ONLY CURRENT ROW
+        // ==================================================
 
         $result
-            .addClass('text-danger')
-            .text('Please enter Competency Certificate Number.');
+            .removeClass('text-success text-danger')
+            .text('');
 
-        $row.find('.cc_number').focus();
+        $holder
+            .removeClass('text-success text-danger')
+            .text('');
 
-        return;
-    }
-
-
-    if (dateofIssue === '') {
-
-        $result
-            .addClass('text-danger')
-            .text('Please select Certificate First Issue date.');
-
-        $row.find('.cc_firstissue').focus();
-
-        return;
-    }
+        $holderInput.val('');
 
 
-    if (validFrom === '') {
+        let holderName = (
+            $row.find(".certificate_holder_name_others").val() || ""
+        ).trim();
 
-        $result
-            .addClass('text-danger')
-            .text('Please select Certificate Validity From date.');
+        if (holderName !== "") {
 
-        $row.find('.cc_validity_from').focus();
+            $holderColumn.find(".holder-name-error").remove();
 
-        return;
-    }
+            $button.removeClass("btn-danger");
 
+        } else {
 
-    if (validTo === '') {
+            $holderColumn.find(".holder-name-error").remove();
 
-        $result
-            .addClass('text-danger')
-            .text('Please select Certificate Validity To date.');
-
-        $row.find('.cc_validity_to').focus();
-
-        return;
-    }
+            $holderColumn.append(
+                '<span class="holder-name-error text-danger d-block mt-1">' +
+                'Certificate holder name is missing. Please verify first.' +
+                '</span>'
+            );
+        }
 
 
-    let originalText = $button.text();
+        // ==================================================
+        // VALIDATION
+        // ==================================================
 
-    $button
-        .prop('disabled', true)
-        .text('Verifying...');
+        if (certificateNo === '') {
 
+            $result
+                .addClass('text-danger')
+                .text('Please enter Competency Certificate Number.');
 
-    $.ajax({
+            $row.find('.cc_number').focus();
 
-        url: BASE_URL + "/otherstaffcheck",
-
-        type: "POST",
-
-        data: {
-
-            _token:
-                $('meta[name="csrf-token"]').attr("content"),
-
-            certificate_no:
-                certificateNo,
-
-            dateof_issue:
-                dateofIssue,
-
-            valid_from:
-                validFrom,
-
-            valid_to:
-                validTo
-        },
+            return;
+        }
 
 
-        success: function (response) {
+        if (dateofIssue === '') {
 
-            if (response.status === true) {
+            $result
+                .addClass('text-danger')
+                .text('Please select Certificate First Issue date.');
 
-                let holderName =
-                    (response.certificate_holder_name_others || '').trim();
+            $row.find('.cc_firstissue').focus();
+
+            return;
+        }
 
 
-                // ==================================================
-                // UPDATE ONLY CURRENT ROW HOLDER NAME
-                // SHOW GREEN ONLY AFTER SUCCESS
-                // ==================================================
+        if (validFrom === '') {
 
-                if (holderName !== '') {
+            $result
+                .addClass('text-danger')
+                .text('Please select Certificate Validity From date.');
 
-                    $holder
-                        .text(holderName)
+            $row.find('.cc_validity_from').focus();
+
+            return;
+        }
+
+
+        if (validTo === '') {
+
+            $result
+                .addClass('text-danger')
+                .text('Please select Certificate Validity To date.');
+
+            $row.find('.cc_validity_to').focus();
+
+            return;
+        }
+
+
+        let originalText = $button.text();
+
+        $button
+            .prop('disabled', true)
+            .text('Verifying...');
+
+
+        $.ajax({
+
+            url: BASE_URL + "/otherstaffcheck",
+
+            type: "POST",
+
+            data: {
+
+                _token:
+                    $('meta[name="csrf-token"]').attr("content"),
+
+                certificate_no:
+                    certificateNo,
+
+                dateof_issue:
+                    dateofIssue,
+
+                valid_from:
+                    validFrom,
+
+                valid_to:
+                    validTo
+            },
+
+
+            success: function (response) {
+
+                if (response.status === true) {
+
+                    let holderName =
+                        (response.certificate_holder_name_others || '').trim();
+
+
+                    // ==================================================
+                    // UPDATE ONLY CURRENT ROW HOLDER NAME
+                    // SHOW GREEN ONLY AFTER SUCCESS
+                    // ==================================================
+
+                    if (holderName !== '') {
+
+                        $holder
+                            .text(holderName)
+                            .removeClass('text-danger')
+                            .addClass('text-success');
+
+                        $holderInput.val(holderName);
+
+                        $holderColumn.find('.holder-name-error').remove();
+
+                        $button.removeClass('btn-danger');
+
+                    } else {
+
+                        $holder
+                            .removeClass('text-success text-danger')
+                            .text('');
+
+                        $holderInput.val('');
+                    }
+
+
+                    // ==================================================
+                    // UPDATE ONLY CURRENT ROW RESULT
+                    // ==================================================
+
+                    $result
                         .removeClass('text-danger')
-                        .addClass('text-success');
+                        .addClass('text-success')
+                        .text(response.message);
 
-                    $holderInput.val(holderName);
 
-                    $holderColumn.find('.holder-name-error').remove();
+                    // ==================================================
+                    // APPLICATION ID HANDLING
+                    // ==================================================
 
-                    $button.removeClass('btn-danger');
+                    let $applicationId =
+                        $row.find('.certificate_application_id');
+
+                    if ($applicationId.length === 0) {
+
+                        $row.append(
+                            '<input type="hidden" ' +
+                            'class="certificate_application_id" ' +
+                            'name="certificate_application_id[]" ' +
+                            'value="' +
+                            (response.application_id || '') +
+                            '">'
+                        );
+
+                    } else {
+
+                        $applicationId.val(
+                            response.application_id || ''
+                        );
+                    }
+
 
                 } else {
+
+                    // ==================================================
+                    // VERIFICATION FAILED
+                    // ==================================================
 
                     $holder
                         .removeClass('text-success text-danger')
                         .text('');
 
                     $holderInput.val('');
+
+                    $result
+                        .removeClass('text-success')
+                        .addClass('text-danger')
+                        .text(
+                            response.message ||
+                            'Staff Certificate details are not valid.'
+                        );
                 }
+            },
 
 
-                // ==================================================
-                // UPDATE ONLY CURRENT ROW RESULT
-                // ==================================================
-
-                $result
-                    .removeClass('text-danger')
-                    .addClass('text-success')
-                    .text(response.message);
-
-
-                // ==================================================
-                // APPLICATION ID HANDLING
-                // ==================================================
-
-                let $applicationId =
-                    $row.find('.certificate_application_id');
-
-                if ($applicationId.length === 0) {
-
-                    $row.append(
-                        '<input type="hidden" ' +
-                        'class="certificate_application_id" ' +
-                        'name="certificate_application_id[]" ' +
-                        'value="' +
-                        (response.application_id || '') +
-                        '">'
-                    );
-
-                } else {
-
-                    $applicationId.val(
-                        response.application_id || ''
-                    );
-                }
-
-
-            } else {
-
-                // ==================================================
-                // VERIFICATION FAILED
-                // ==================================================
+            error: function (xhr) {
 
                 $holder
                     .removeClass('text-success text-danger')
@@ -10925,53 +11578,34 @@ function updateQCStaffSerialNumbers() {
 
                 $holderInput.val('');
 
+                let message =
+                    'Unable to verify certificate.';
+
+                if (
+                    xhr.responseJSON &&
+                    xhr.responseJSON.message
+                ) {
+                    message =
+                        xhr.responseJSON.message;
+                }
+
                 $result
                     .removeClass('text-success')
                     .addClass('text-danger')
-                    .text(
-                        response.message ||
-                        'Staff Certificate details are not valid.'
-                    );
-            }
-        },
+                    .text(message);
+            },
 
 
-        error: function (xhr) {
+            complete: function () {
 
-            $holder
-                .removeClass('text-success text-danger')
-                .text('');
-
-            $holderInput.val('');
-
-            let message =
-                'Unable to verify certificate.';
-
-            if (
-                xhr.responseJSON &&
-                xhr.responseJSON.message
-            ) {
-                message =
-                    xhr.responseJSON.message;
+                $button
+                    .prop('disabled', false)
+                    .text(originalText);
             }
 
-            $result
-                .removeClass('text-success')
-                .addClass('text-danger')
-                .text(message);
-        },
-
-
-        complete: function () {
-
-            $button
-                .prop('disabled', false)
-                .text(originalText);
-        }
+        });
 
     });
-
-});
     $(document).on('click', '.verify-otherstaff_old', function () {
 
         let $button = $(this);
@@ -11143,16 +11777,16 @@ function updateQCStaffSerialNumbers() {
                     // UPDATE ONLY CURRENT ROW <p>
                     // ==================================================
 
-                  $holder
-                    .text(holderName)
-                    .removeClass('text-danger')
-                    .addClass('text-success');
+                    $holder
+                        .text(holderName)
+                        .removeClass('text-danger')
+                        .addClass('text-success');
 
-                // Hide the missing-holder-name error once the name is displayed
-                if (holderName !== '') {
-                    $holderColumn.find('.holder-name-error').remove();
-                    $row.find('.verify-otherstaff').removeClass('btn-danger');
-                }
+                    // Hide the missing-holder-name error once the name is displayed
+                    if (holderName !== '') {
+                        $holderColumn.find('.holder-name-error').remove();
+                        $row.find('.verify-otherstaff').removeClass('btn-danger');
+                    }
 
                     // ==================================================
                     // UPDATE ONLY CURRENT ROW HIDDEN INPUT
@@ -11234,42 +11868,42 @@ function updateQCStaffSerialNumbers() {
 
 
     function showStaffCertificateError($row, message) {
-    // Remove errors generated dynamically by JavaScript
-    $row.find('.staff-validation-error').remove();
+        // Remove errors generated dynamically by JavaScript
+        $row.find('.staff-validation-error').remove();
 
-    // Use only the existing verification message element
-    $row.find('.competency_verify_result')
-        .removeClass('text-success')
-        .addClass('text-danger')
-        .text(message);
-}
-
-
-$(document).on("keydown", "#bank_amount", function (e) {
-
-    // Allow control keys
-    if (
-        ["Backspace", "Delete", "Tab", "ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key) ||
-        e.ctrlKey || e.metaKey
-    ) {
-        return;
+        // Use only the existing verification message element
+        $row.find('.competency_verify_result')
+            .removeClass('text-success')
+            .addClass('text-danger')
+            .text(message);
     }
 
-    // Allow only digits
-    if (!/^[0-9]$/.test(e.key)) {
-        e.preventDefault();
-        return;
-    }
 
-    // Maximum 5 digits
-    if (this.value.length >= 5 && this.selectionStart === this.selectionEnd) {
-        e.preventDefault();
-    }
-});
-// ----------------------date function for all-----------
-// ========================================================
-// DATE VALIDATION - MINIMUM 01-01-1952
-// ========================================================
+    $(document).on("keydown", "#bank_amount", function (e) {
+
+        // Allow control keys
+        if (
+            ["Backspace", "Delete", "Tab", "ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key) ||
+            e.ctrlKey || e.metaKey
+        ) {
+            return;
+        }
+
+        // Allow only digits
+        if (!/^[0-9]$/.test(e.key)) {
+            e.preventDefault();
+            return;
+        }
+
+        // Maximum 5 digits
+        if (this.value.length >= 5 && this.selectionStart === this.selectionEnd) {
+            e.preventDefault();
+        }
+    });
+    // ----------------------date function for all-----------
+    // ========================================================
+    // DATE VALIDATION - MINIMUM 01-01-1952
+    // ========================================================
 
 
 });

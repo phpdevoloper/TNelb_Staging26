@@ -117,6 +117,28 @@
     padding: 0 1rem 1rem;
 }
 
+.corner-ribbon-extension {
+    position: absolute;
+    top: 17px;
+    left: -24px;
+    width: 99px;
+    padding: 5px 0 4px;
+    box-sizing: content-box;
+    background: #bf42c1;
+    color: #fff;
+    font-size: 0.52rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    line-height: 1.1;
+    text-transform: uppercase;
+    text-align: center;
+    white-space: nowrap;
+    transform: rotate(-45deg);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+    pointer-events: none;
+    z-index: 2;
+}
+
 </style>
 
 <div id="content" class="main-content">
@@ -193,13 +215,17 @@
                                         {{ $key + 1 }}
                                         @if($application->return_flag == '1' )
                                                <span class="corner-ribbon corner-ribbon-resubmitted">Resubmitted</span>
-                                             @endif
+                                        @elseif($application->extension == '1' )
+                                                 <span class="corner-ribbon corner-ribbon-extension">Extension</span>
+                                        @endif
 
                                        <!--   @if($application->return_flag == '1')
                                             <div class="return-ribbon-wrapper">
                                                 <span class="return-ribbon">Resubmitted</span>
                                             </div>
                                         @endif  -->
+
+                                        
                                     </td>
 
                                    

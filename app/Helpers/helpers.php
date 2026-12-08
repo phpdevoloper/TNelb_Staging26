@@ -78,7 +78,15 @@ if (!function_exists('format_date_input')) {
 if (!function_exists('format_date')) {
     function format_date($date)
     {
-        return Carbon::parse($date)->format('d-m-Y');
+        if (empty($date)) {
+            return '';
+        }
+
+        try {
+            return \Carbon\Carbon::parse($date)->format('d-m-Y');
+        } catch (\Throwable $e) {
+            return $date; // Return original value if it is not a date.
+        }
     }
 }
 

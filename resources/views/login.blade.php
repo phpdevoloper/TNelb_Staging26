@@ -101,6 +101,8 @@
                                     <label>Enter Date Of Birth <span class="text-danger">*</span></label>
                                     <input type="date" id="dob" name="dob" value=""
                                         class="form-control" placeholder="Enter Date Of Birth">
+
+                                        <h6 class="text text-danger">If your User data is not existing Use this DOB : 01-01-2000  </h6>
                                     <span id="dobError" class="text-danger"></span>
                                 </div>
 

@@ -1202,7 +1202,7 @@ $(document).ready(function() {
     let $wrapper = $section.find(".qualTextWrapper");
     let $input   = $wrapper.find("input[name='qual_text[]']");
 
-    if (qualification && qualification !== '8TH PASS') {
+    if (qualification && qualification !== '8TH PASS/SSLC/HSC') {
 
         if (!$wrapper.is(":visible")) {
             $wrapper.stop(true, true).slideDown(250);
@@ -2988,8 +2988,6 @@ const dateFieldNames = [
     "date_of_test[]"
 ];$(document).on("change blur", "input[type='date']", function () {
 
-    
-
     let $input = $(this);
     let value = $input.val();
 
@@ -3006,23 +3004,22 @@ const dateFieldNames = [
     if (!value) return;
 
     let parts = value.split("-");
-    let year = parseInt(parts[0], 10);
+    let year = parts[0];
 
-    if (!/^\d{4}$/.test(parts[0])) {
+    if (!/^\d{4}$/.test(year)) {
         $error.text("Please enter a valid 4-digit year.");
         $input.addClass("is-invalid");
+        $input.val("");
         return;
     }
 
-    if (year < 1952) {
-        $error.text("Year must be 1952 or later.");
+    if (parseInt(year, 10) < 1935) {
+        $error.text("Year must be 1935 or later.");
         $input.addClass("is-invalid");
+        // $input.val("");
         return;
     }
 
-    // Valid date
-    $error.text("");
-    $input.removeClass("is-invalid");
 });
 </script>
 

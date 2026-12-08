@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\Admin\BankSolvency;
 use App\Models\Admin\Mst_equipment_tbl;
 use App\Models\EA_Application_model;
 use App\Models\MstLicence;
@@ -245,16 +246,20 @@ class FormAAlteration extends BaseController
 
         $isAlterDraft = 1;
 
+        $banksolvency_cms = BankSolvency::where('status', '1')->first();
+
         // dd($application->old_application); exit;
         // return view('user_login.apply-form-a', compact('application', 'proprietors', 'draftCount', 'staffs', 'document', 'banksolvency' , 'equipmentlist', 'equiplist', 'form_code', 'attachment_doc', 'Address_proof', 'equipmentDetails','Qcstaffs'));
 
-        return view('user_login.alteration.EA.form_ea', compact('application', 'proprietors', 'draftCount', 'staffs', 'document', 'banksolvency', 'equipmentlist', 'equiplist', 'form_code', 'attachment_doc', 'Address_proof', 'equipmentDetails', 'QCstaffs', 'draftCounts', 'ownershipType', 'authoritysignatory', 'isAlterDraft'));
+        return view('user_login.alteration.EA.form_ea', compact('application', 'proprietors', 'draftCount', 'staffs', 'document', 'banksolvency', 'equipmentlist', 'equiplist', 'form_code', 'attachment_doc', 'Address_proof', 'equipmentDetails', 'QCstaffs', 'draftCounts', 'ownershipType', 'authoritysignatory', 'isAlterDraft','banksolvency_cms'));
     }
 
 
 
     public function forma_alter(Request $request)
     {
+// dd($request->all()); exit;
+    
         // =====================================================
         // 1. OLD APPLICATION DETAILS
         // =====================================================
@@ -290,6 +295,8 @@ class FormAAlteration extends BaseController
                 })
                 ->orderByDesc('id')
                 ->first();
+
+                // dd($existingAlterApplication); exit;
 
            if ($existingAlterApplication) {
                 return redirect()->route('dashboard')->with(
@@ -378,6 +385,10 @@ class FormAAlteration extends BaseController
                 $metaData['return_reason'] = null;
 
                 $metaData['dt_submit'] = null;
+
+                if($request->extension =='1'){
+                    $metaData['extension'] = '1';
+                }
 
 
                 DB::table('ccl_forma_meta')->insert($metaData);
@@ -747,6 +758,8 @@ class FormAAlteration extends BaseController
                 ->get();
         }
 
+        $banksolvency_cms = BankSolvency::where('status', '1')->first();
+
         // =====================================================
         // 8. RETURN VIEW
         // =====================================================
@@ -777,7 +790,8 @@ class FormAAlteration extends BaseController
                 'old_application_id',
                 'license_number',
                 'authoritysignatory',
-                'isAlterDraft'
+                'isAlterDraft',
+                'banksolvency_cms'
             )
         );
     }
@@ -3726,7 +3740,7 @@ class FormAAlteration extends BaseController
             }
         });
 
-        $transactionId = 'TXN' . rand(100000, 999999);
+        // $transactionId = 'TXN' . rand(100000, 999999);
 
         $payment = $isDraft ? 'draft' : 'success';
         if (!$isDraft) {
@@ -3900,29 +3914,29 @@ class FormAAlteration extends BaseController
             // exit;
 
 
-            if ($qcFee != 0) {
-                Payment::create([
-                    'login_id'          => $request->login_id_store,
-                    'application_id'    => $applicationId,
-                    'transaction_id'    => $transactionId,
-                    'payment_status'    => $payment,
-                    'payment_mode'      => 'UPI',
-                    'amount'            => $fees_details['total_fees'],
-                    'late_fee'          => $fees_details['lateFees'] ?? 0,
-                    'late_months'       => $fees_details['late_months'] ?? 0,
-                    'application_fee'   => $fees_details['basic_fees'],
-                    'qc_fees'           => $qcFee,
-                    'dbNow'              => $dbNow,
-                    'form_name'         => $request->form_name,
-                    'license_name'      => $request->license_name,
-                ]);
-            }
+            // if ($qcFee != 0) {
+            //     Payment::create([
+            //         'login_id'          => $request->login_id_store,
+            //         'application_id'    => $applicationId,
+            //         'transaction_id'    => $transactionId??,
+            //         'payment_status'    => $payment,
+            //         'payment_mode'      => 'UPI',
+            //         'amount'            => $fees_details['total_fees'],
+            //         'late_fee'          => $fees_details['lateFees'] ?? 0,
+            //         'late_months'       => $fees_details['late_months'] ?? 0,
+            //         'application_fee'   => $fees_details['basic_fees'],
+            //         'qc_fees'           => $qcFee,
+            //         'dbNow'              => $dbNow,
+            //         'form_name'         => $request->form_name,
+            //         'license_name'      => $request->license_name,
+            //     ]);
+            // }
         
 
             mst_workflow::create([
                 'login_id' => $request->login_id_store,
                 'application_id' => $applicationId,
-                'transaction_id' => $transactionId,
+                'transaction_id' => $transactionId ?? '',
                 'payment_status' => $payment,
 
                 'formname_appliedfor' => $request->form_name,
@@ -3946,7 +3960,7 @@ class FormAAlteration extends BaseController
                         'draft_status' => $isDraft,
                         'message' => 'Payment Processed!',
                         'login_id' => $applicationId,
-                        'transaction_id' => $transactionId,
+                        'transaction_id' => $transactionId ?? '',
                         'qcfees'     => $qcFee,
                         'dbNow' => $dbNow,
                         'smsMessage' => $smsMessage

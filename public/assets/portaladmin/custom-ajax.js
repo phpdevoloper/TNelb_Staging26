@@ -1351,6 +1351,63 @@ $(document).ready(function () {
         });
     });
 
+
+ 
+   $('#bankSolvencyForm').on('submit', function(e) {
+            e.preventDefault();
+
+            
+
+            $.ajax({
+                
+                 url: BASE_URL + "/admin/banksolvency_store",
+                type: "POST",
+                data: $(this).serialize(),
+                dataType: "json",
+
+                success: function(response) {
+                    if (response.status) {
+
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Success!',
+                            text: response.message,
+                            confirmButtonText: 'OK',
+                            confirmButtonColor: '#3085d6'
+                        });
+
+                        $('#bankSolvencyForm')[0].reset();
+
+                    } else {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error!',
+                            text: response.message
+                        });
+                    }
+                },
+
+                error: function(xhr) {
+                    if (xhr.status === 422) {
+                        let errors = xhr.responseJSON.errors;
+
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Validation Error',
+                            text: errors.banksolvency
+                                ? errors.banksolvency[0]
+                                : 'Please check the entered amount.'
+                        });
+                    } else {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error!',
+                            text: 'Something went wrong. Please try again.'
+                        });
+                    }
+                }
+            });
+        });
     function getFeesValidationRules() {
         const type = $("#fees_type").val();
 

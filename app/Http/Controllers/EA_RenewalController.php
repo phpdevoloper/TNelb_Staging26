@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-
+use App\Models\Admin\BankSolvency;
 use App\Models\Admin\Mst_equipment_tbl;
 use App\Models\CC_Education;
 use App\Models\CC_Experience;
@@ -663,6 +663,8 @@ public function renew_form_ea($application_id)
 
     $isAlterDraft = 0;
 
+    $banksolvency_cms = BankSolvency::where('status', '1')->first();
+
     return view(
         'user_login.renew-form_ea',
         compact(
@@ -687,7 +689,8 @@ public function renew_form_ea($application_id)
             'old_application_id',
             'license_number',
             'authoritysignatory',
-            'isAlterDraft'
+            'isAlterDraft',
+            'banksolvency_cms'
         )
     );
 }
@@ -880,6 +883,8 @@ public function renew_form_ea($application_id)
 
     $isAlterDraft = 0;
 
+     $banksolvency_cms = BankSolvency::where('status', '1')->first();
+
     return view(
         'user_login.renew-form_ea',
         compact(
@@ -904,7 +909,9 @@ public function renew_form_ea($application_id)
             'old_application_id',
             'license_number',
             'authoritysignatory',
-            'isAlterDraft'
+            'isAlterDraft',
+            'banksolvency_cms',
+            'banksolvency'
         )
     );
 }
@@ -1657,9 +1664,10 @@ public function renew_form_ea($application_id)
                 ->where('flag', 1)
                 ->orderBy('row_index', 'asc')
                 ->get();
+            $banksolvency_cms = BankSolvency::where('status', '1')->first();
         }
 
-        return view('user_login.apply-form-a', compact('application', 'proprietors', 'draftCount', 'staffs', 'document', 'banksolvency', 'equipmentlist', 'equiplist', 'form_code', 'attachment_doc', 'Address_proof', 'equipmentDetails', 'QCstaffs', 'draftCounts', 'ownershipType', 'authoritysignatory'));
+        return view('user_login.apply-form-a', compact('application', 'proprietors', 'draftCount', 'staffs', 'document', 'banksolvency_cms', 'equipmentlist', 'equiplist', 'form_code', 'attachment_doc', 'Address_proof', 'equipmentDetails', 'QCstaffs', 'draftCounts', 'ownershipType', 'authoritysignatory', 'banksolvency'));
     }
 
 

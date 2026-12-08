@@ -739,7 +739,7 @@ exit; -->
                                         <div class="col-12 col-md-4">
                                             <select class="form-control qualification" name="qualification[]">
                                                 <option value="">Select Qualification</option>
-                                                <option value="8TH PASS">8TH PASS</option>
+                                                <option value="8TH PASS/SSLC/HSC">8TH PASS/SSLC/HSC</option>
                                                 <option value="DEGREE">DEGREE</option>
                                                 <option value="DIPLOMA">DIPLOMA</option>
                                                 <option value="MASTER DEGREE">MASTER DEGREE</option>
@@ -1292,7 +1292,7 @@ exit; -->
                                             <div class="col-12 col-md-4">
                                                 <select class="form-control qualification" name="qualification[]">
                                                     <option value="">Select Qualification</option>
-                                                    <option value="8TH PASS">8TH PASS</option>
+                                                    <option value="8TH PASS/SSLC/HSC">8TH PASS/SSLC/HSC</option>
                                                     <option value="DEGREE">DEGREE</option>
                                                     <option value="DIPLOMA">DIPLOMA</option>
                                                     <option value="MASTER DEGREE">MASTER DEGREE</option>
@@ -1879,7 +1879,7 @@ exit; -->
                                             <div class="col-12 col-md-4">
                                                 <select class="form-control qualification" name="qualification[]">
                                                     <option value="">Select Qualification</option>
-                                                    <option value="8TH PASS">8th PASS</option>
+                                                    <option value="8TH PASS/SSLC/HSC">8TH PASS/SSLC/HSC</option>
                                                     <option value="DEGREE">DEGREE</option>
                                                     <option value="DIPLOMA">DIPLOMA</option>
                                                     <option value="MASTER DEGREE">MASTER DEGREE</option>
@@ -3268,8 +3268,8 @@ exit; -->
                                             <input type="number" class="form-control" id="bank_amount"
                                                 max="99999"
                                                 oninput="if(this.value.length > 5) this.value = this.value.slice(0, 5);"
-                                                name="bank_amount" value="{{ $banksolvency->bank_amount ?? '' }}"
-                                                placeholder="Amount Rs">
+                                                name="bank_amount" value="{{ $banksolvency_cms->amount ?? '' }}"
+                                                placeholder="Amount Rs" readonly>
                                             <span class="error text-danger" id="bank_amount_error"></span>
                                         </div>
 
@@ -6241,7 +6241,7 @@ function toggleCompetencyFields(type, show) {
 
             }
 
-            if (qualification && qualification !== '8TH PASS') {
+            if (qualification && qualification !== '8TH PASS/SSLC/HSC') {
                 // alert(qual_text);
 
                 if (!qual_text) {
@@ -6447,7 +6447,7 @@ function toggleCompetencyFields(type, show) {
                         "data-qual_proof": finalFileUrl
                     })
                     .html(
-                        (qualification === '8TH PASS' ?
+                        (qualification === '8TH PASS/SSLC/HSC' ?
                             qualification :
                             `${qualification}, ${qual_text}`) +
                         " " +
@@ -6561,7 +6561,7 @@ function toggleCompetencyFields(type, show) {
                             data-qual_text="${qual_text}"
                             data-qual_proof="${finalFileUrl}">
 
-                            ${qualification === '8TH PASS'
+                            ${qualification === '8TH PASS/SSLC/HSC'
                         ? qualification
                         : `${qualification}, ${qual_text}`}
 
@@ -6797,7 +6797,7 @@ function toggleCompetencyFields(type, show) {
             $qualTextInput.val(qualTextValue);
 
             // If qualification is not 8TH PASS AND text exists → show wrapper
-            if (qualificationValue && qualificationValue !== '8TH PASS') {
+            if (qualificationValue && qualificationValue !== '8TH PASS/SSLC/HSC') {
                 $wrapper.show();
             }
             // let $tr = $(this).closest("tr");
@@ -7265,7 +7265,7 @@ function toggleCompetencyFields(type, show) {
             }
 
 
-            if (qualification && qualification !== '8TH PASS') {
+            if (qualification && qualification !== '8TH PASS/SSLC/HSC') {
 
                 if (!qual_text) {
                     setError(
@@ -7549,7 +7549,7 @@ function toggleCompetencyFields(type, show) {
                         "data-qual_proof": finalFileUrl
                     })
                     .html(
-                        (qualification === '8TH PASS' ?
+                        (qualification === '8TH PASS/SSLC/HSC' ?
                             qualification :
                             `${qualification}, ${qual_text}`) +
                         " " +
@@ -7634,7 +7634,7 @@ function toggleCompetencyFields(type, show) {
                     data-qual_text="${qual_text}"
                     data-qual_proof="${finalFileUrl}">
 
-                    ${qualification === '8TH PASS'
+                    ${qualification === '8TH PASS/SSLC/HSC'
                         ? qualification
                         : `${qualification}, ${qual_text}`}
 
@@ -7870,7 +7870,7 @@ function toggleCompetencyFields(type, show) {
 
             if (
                 qualification &&
-                qualification.toUpperCase() !== "8TH PASS"
+                qualification.toUpperCase() !== "8TH PASS/SSLC/HSC"
             ) {
                 $wrapper.show();
             } else {
@@ -8467,7 +8467,7 @@ if (qual_proof) {
 
             }
 
-            if (qualification && qualification !== "8TH PASS") {
+            if (qualification && qualification !== "8TH PASS/SSLC/HSC") {
 
                 if (!qual_text) {
 
@@ -8779,7 +8779,7 @@ if (qual_proof) {
                     })
                     .html(
                         (
-                            qualification === "8TH PASS" ?
+                            qualification === "8TH PASS/SSLC/HSC" ?
                             qualification :
                             `${qualification}, ${qual_text}`
                         ) +
@@ -8900,7 +8900,7 @@ if (qual_proof) {
                     data-qual_proof="${finalFileUrl}"
                 >
                     ${
-                        qualification === "8TH PASS"
+                        qualification === "8TH PASS/SSLC/HSC"
                             ? qualification
                             : `${qualification}, ${qual_text}`
                     }
@@ -9203,7 +9203,7 @@ if (qual_proof) {
             // Show/hide qualification text field
             if (
                 qualification &&
-                qualification.trim().toUpperCase() !== "8TH PASS"
+                qualification.trim().toUpperCase() !== "8TH PASS/SSLC/HSC"
             ) {
                 $wrapper.show();
             } else {
@@ -9705,9 +9705,9 @@ $("#bank_solvency_edit").on("click", function () {
         });
 
     // Enable text / number / date inputs
-    bankSection.find("input[type=text], input[type=number], input[type=date]")
-        .prop("readonly", false)
-        .prop("disabled", false)
+    bankSection.find('input[type="text"], input[type="number"]:not(#bank_amount), input[type="date"]')
+        .prop('readonly', false)
+        .prop('disabled', false)
         .css({
             "background": "",
             "cursor": ""

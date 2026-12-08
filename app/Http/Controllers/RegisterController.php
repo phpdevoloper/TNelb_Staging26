@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Admin\BankSolvency;
 use App\Models\Admin\Mst_equipment_tbl;
 use App\Models\Admin\TnelbFee;
 use App\Models\CC_Education;
@@ -860,13 +861,15 @@ public function verifyOtp(Request $request)
             $previousValidityTo = $activeLicense->valid_to;
         }
 
+         $banksolvency_cms = BankSolvency::where('status', '1')->first();
+
         return view('user_login.apply-form-a', compact(
             'equiplist',
             'form_code',
             'previousLicenceNo',
             'previousValidityFirstIssue',
             'previousValidityFrom',
-            'previousValidityTo'
+            'previousValidityTo', 'banksolvency_cms'
         ));
     }
 

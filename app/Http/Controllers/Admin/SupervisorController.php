@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
 use App\Helpers\RoleHelper;
 use App\Http\Controllers\SMSTemplateController;
+use App\Models\Admin\cl_officers_digi_detail_lic;
 use App\Models\Admin\WorkflowA;
 use App\Models\CC_Forms_cert;
 use App\Models\CC_Forms_Meta;
@@ -37,6 +38,7 @@ use Illuminate\Support\Facades\Schema;
 
 
 use Carbon\Carbon;
+use Illuminate\Validation\Rules\Exists;
 
 use function PHPUnit\Framework\isNull;
 
@@ -1323,7 +1325,6 @@ class SupervisorController extends Controller
 
         if ($role == 'assistantsecretary') {
 
-
             $role = 'Assistant Secretary';
         }
 
@@ -1520,6 +1521,48 @@ class SupervisorController extends Controller
         }
 
 
+       if ($request->applicationType == 'D') {
+
+    //    dd('111'); exit;
+
+                $digi_officer_check = cl_officers_digi_detail_lic::where(
+                    'application_id',
+                    $request->application_id
+                )
+                ->orderBy('id', 'desc')
+                ->first();
+
+                // dd($digi_officer_check); exit;
+
+                if (!$digi_officer_check) {
+
+                    // Insert new digitization details
+                    $insertdigi = DB::table('cl_officers_digi_detail_lic')->insert([
+                        'application_id' => $request->application_id,
+                        'dateof_issue'   => $request->date_of_issue,
+                        'valid_from'  => $request->validity_from,
+                        'valid_to'    => $request->validity_to,
+                        'license_type'   => $request->license_type,
+                        'appl_type' =>       $request->applicationType,
+                        'ipaddress'      => $request->ip(),
+                        'processed_by'  =>$processed_by,
+                        'lic_status'     => 1,
+                        'created_at'     => now(),
+                        'updated_at'     => now(),
+                    ]);
+
+                } else {
+
+                    DB::table('cl_officers_digi_detail_lic')
+                        ->where('application_id', $request->application_id)
+                        ->update([
+                            'processed_by'  =>$processed_by,
+                            'updated_at' => now(),
+                        ]);
+                }
+            }
+
+
 
 
         $status = match ($staff->name) {
@@ -1615,6 +1658,7 @@ class SupervisorController extends Controller
                     ]
                 );
         }
+        
         $checklistData = $this->checklistRowsFromRequest($request);
         // dd($applicant->certificate_name); exit;
         // dd(([
@@ -1709,7 +1753,7 @@ class SupervisorController extends Controller
     public function approveApplicationForma(Request $request, SMSTemplateService $smsTemplateService)
     {
 
-    // dd($request->all()); exit;
+        // dd($request->all()); exit;
         $request->validate([
             'application_id'    => 'required|string',
             'processed_by'      => 'required|string',
@@ -1797,7 +1841,7 @@ class SupervisorController extends Controller
                     ->first();
 
 
-                    // dd($validity); exit;
+                // dd($validity); exit;
 
                 if (!$validity) {
                     throw new \Exception(
@@ -1927,8 +1971,8 @@ class SupervisorController extends Controller
             // ======================================================
 
             // ======================================================
-// R = RENEWAL
-// ======================================================
+            // R = RENEWAL
+            // ======================================================
 
             if ($appl_type === 'R') {
 
@@ -1961,13 +2005,13 @@ class SupervisorController extends Controller
                 //     ->subDay();
 
                 $configuredExpiry = Carbon::today()
-                 ->addMonths((int) $monthsToAdd)
-                 ->subDay();
+                    ->addMonths((int) $monthsToAdd)
+                    ->subDay();
 
                 // ==============================================
                 // COLLECT ALL VALIDITY DATES
                 // ==============================================
-// dd($configuredExpiry); exit;
+                // dd($configuredExpiry); exit;
                 $expiryDates = collect();
 
                 // Licence configured validity
@@ -2051,6 +2095,8 @@ class SupervisorController extends Controller
 
                         'cert_status' => 'A',
 
+                         'actual_validityto' => $configuredExpiry,
+
                         'cert_pdf' => '',
 
                         'created_at' => $now,
@@ -2064,6 +2110,13 @@ class SupervisorController extends Controller
                             'license_number' => $application->license_number,
                         ]);
                 }
+
+                    $Validfrom     = $now->format('Y-m-d');
+
+                // else {
+                //             $expiresAt = $expiresAt;
+                //                  $newSerial = $application->license_number; 
+                // }
             }
 
             // ======================================================
@@ -2072,13 +2125,15 @@ class SupervisorController extends Controller
 
             elseif ($appl_type === 'D') {
 
+            // dd($request->all()); exit;
+
                 $newSerial = $generateSerial($application->license_name);
 
                 $digitisationCL = DB::table('mapping_digi_cls')
                     ->where('application_id', $request->application_id)
                     ->first();
 
-                    // dd($digitisationCL); exit;
+                // dd($digitisationCL); exit;
 
                 if (!$digitisationCL) {
                     throw new \Exception(
@@ -2105,34 +2160,90 @@ class SupervisorController extends Controller
                         'new_cl_no' => $newSerial,
                     ];
                 }
+
+                  $digi_officer_check = cl_officers_digi_detail_lic::where(
+                    'application_id',
+                    $request->application_id
+                )
+                ->orderBy('id', 'desc')
+                ->first();
+
+                // dd($digi_officer_check); exit;
+
+                if (!$digi_officer_check) {
+
+                    // Insert new digitization details
+                    $insertdigi = DB::table('cl_officers_digi_detail_lic')->insert([
+                        'application_id' => $request->application_id,
+                        'license_number' => $newSerial,
+                        'dateof_issue'   => $request->date_of_issue,
+                        'valid_from'  => $request->validity_from,
+                        'valid_to'    => $request->validity_to,
+                        'license_type'   => $request->license_type,
+                        'appl_type' =>       $request->applicationType,
+                        'ipaddress'      => $request->ip(),
+                        'processed_by'  =>'PR',
+                        'lic_status'     => 1,
+                        'created_at'     => now(),
+                        'updated_at'     => now(),
+                    ]);
+
+                } else {
+
+                    DB::table('cl_officers_digi_detail_lic')
+                        ->where('application_id', $request->application_id)
+                        ->update([
+                            'processed_by'  =>'PR',
+                            'license_number' => $newSerial,
+                            'updated_at' => now(),
+                        ]);
+                }
                 $expiresAt = $digitisationCL->to_date;
-                DB::table('cl_forma_lic')->insert([
+                // DB::table('cl_forma_lic')->insert([
+
+                //     'application_id' => $request->application_id,
+                //     'license_number' => $newSerial,
+                //     'issued_by'      => Auth::user()->roles_id,
+                //     'dateof_issue'   => $digitisationCL->fissue,
+                //     'valid_from'     => $digitisationCL->from_date,
+                //     'valid_to'       => $expiresAt,
+                //     'cert_status'   => 'A',
+                //     'cert_pdf'      => '',
+                //     'created_at'    => $now,
+                //     'updated_at'    => $now,
+                // ]);
+
+                  DB::table('cl_forma_lic')->insert([
 
                     'application_id' => $request->application_id,
                     'license_number' => $newSerial,
                     'issued_by'      => Auth::user()->roles_id,
-                    'dateof_issue'   => $digitisationCL->fissue,
-                    'valid_from'     => $digitisationCL->from_date,
-                    'valid_to'       => $expiresAt,
+                    'dateof_issue'   => $request->date_of_issue,
+                    'valid_from'  => $request->validity_from,
+                    'valid_to'    => $request->validity_to,
                     'cert_status'   => 'A',
                     'cert_pdf'      => '',
                     'created_at'    => $now,
                     'updated_at'    => $now,
                 ]);
 
-                          DB::table('ccl_forma_meta')
-                            ->where('application_id', $request->application_id)
-                            ->update([
-                                'license_number' => $newSerial,
+                DB::table('ccl_forma_meta')
+                    ->where('application_id', $request->application_id)
+                    ->update([
+                        'license_number' => $newSerial,
 
-                            ]);
+                    ]);
+
+                    $issuedAt = $request->date_of_issue;
+
+                    $Validfrom = $request->validity_from;
             }
 
             // ======================================================
             // D = DIGITISATION
             // ======================================================
 
-            
+
             // elseif ($appl_type === 'D') {
 
             //     $newSerial = $generateSerial($application->license_name);
@@ -2234,11 +2345,8 @@ class SupervisorController extends Controller
                     ->addMonths($monthsToAdd)
                     ->subDay();
 
-
-
                 // Collect all expiry dates.
                 $expiryDates = collect();
-
                 $expiryDates->push($configuredExpiry);
 
                 // QC validity.
@@ -2246,6 +2354,61 @@ class SupervisorController extends Controller
                     $expiryDates->push(
                         Carbon::parse($request->qc_validity_date)
                     );
+                }
+
+                // =====================================
+                // QC CERTIFICATE HOLDER'S 80TH BIRTHDAY
+                // =====================================
+
+                if (!empty($request->staff_cc_no)) {
+
+                    $certificate = DB::table('cc_forms_cert')
+                        ->where('certificate_no', trim($request->staff_cc_no))
+                        ->where('cert_status', 'A')
+                        ->orderByDesc('cc_id')
+                        ->first();
+
+                    if (!$certificate) {
+                        throw new \Exception('QC/QSC certificate not found.');
+                    }
+
+                    // Get applicant details.
+                    $applicant = DB::table('cc_form_s_meta')
+                        ->where('application_id', $certificate->application_id)
+                        ->first();
+
+                    if (!$applicant) {
+                        throw new \Exception('Applicant details not available.');
+                    }
+
+                    // Get applicant DOB.
+                    $dob = DB::table('tnelb_registers')
+                        ->where('login_id', $applicant->login_id)
+                        ->value('date_of_birth');
+
+                    if (empty($dob)) {
+                        throw new \Exception('Applicant date of birth not available.');
+                    }
+
+                    // Calculate 80th birthday.
+                    $eightiethBirthday = Carbon::parse($dob)
+                        ->addYears(80)
+                        ->startOfDay();
+
+                    // Licence must expire one day before 80th birthday.
+                    $ageExpiryDate = $eightiethBirthday
+                        ->copy()
+                        ->subDay();
+
+                    // Applicant already reached 80 years.
+                    if ($eightiethBirthday->lessThanOrEqualTo($now->copy()->startOfDay())) {
+                        throw new \Exception(
+                            'Applicant has already attained 80 years of age.'
+                        );
+                    }
+
+                    // Add 80th birthday expiry limit.
+                    $expiryDates->push($ageExpiryDate);
                 }
 
                 // Bank validity.
@@ -2271,115 +2434,121 @@ class SupervisorController extends Controller
                 $alreadyExists = DB::table('cl_forma_lic')
                     ->where('application_id', $request->application_id)
                     ->exists();
-                    // dd($alreadyExists); exit;
 
                 if (!$alreadyExists) {
 
                     DB::table('cl_forma_lic')->insert([
-
                         'application_id' => $request->application_id,
-
                         'license_number' => $newSerial,
-
-                        'issued_by' => Auth::user()->roles_id,
-
-                        'dateof_issue' => $issuedAt,
-
-                        'valid_from' => $now->format('Y-m-d'),
-
-                        'valid_to' => $expiresAt,
-
-                        'cert_status' => 'A',
-
-                        'cert_pdf' => '',
-
-                        'created_at' => $now,
-
-                        'updated_at' => $now,
+                        'issued_by'      => Auth::user()->roles_id,
+                        'dateof_issue'   => $issuedAt,
+                        'valid_from'     => $now->format('Y-m-d'),
+                        'valid_to'       => $expiresAt,
+                        'actual_validityto' => $configuredExpiry,
+                        'cert_status'    => 'A',
+                        'cert_pdf'       => '',
+                        'created_at'     => $now,
+                        'updated_at'     => $now,
                     ]);
 
                     DB::table('ccl_forma_meta')
                         ->where('application_id', $request->application_id)
                         ->update([
                             'license_number' => $newSerial,
-
                         ]);
                 }
-            }
 
+                $Validfrom     = $now->format('Y-m-d');
+            }
             // ======================================================
             // A = ALTERATION
             // ======================================================
 
-           elseif ($appl_type === 'A') {
+            elseif ($appl_type === 'A') {
 
-                    $previousLicense = DB::table('cl_forma_lic')
-                        ->where('application_id', $request->oldapplicationId)
-                        ->orderByDesc('id')
-                        ->first();
+                //    dd('alteration'); exit;
 
-                    $oldExpiry = $previousLicense->valid_to ?? null;
+                $previousLicense = DB::table('cl_forma_lic')
+                    ->where('application_id', $request->oldapplicationId)
+                    ->orderByDesc('id')
+                    ->first();
+                    
 
-                    $validityDates = collect();
+                $oldExpiry = $previousLicense->valid_to ?? null;
 
-                    // QC Validity Date
-                    if (!empty($request->qc_validity_date)) {
-                        $validityDates->push(
-                            Carbon::parse($request->qc_validity_date)->startOfDay()
-                        );
-                    }
+                // dd($oldExpiry); exit;
 
-                    // Bank Validity Date
-                    if (!empty($request->bank_validity)) {
-                        $validityDates->push(
-                            Carbon::parse($request->bank_validity)->startOfDay()
-                        );
-                    }
+                $validityDates = collect();
 
-                    if ($validityDates->isNotEmpty() && !empty($oldExpiry)) {
+                // QC Validity Date
+                if (!empty($request->qc_validity_date)) {
+                    $validityDates->push(
+                        Carbon::parse($request->qc_validity_date)->startOfDay()
+                    );
+                }
 
-                        // Minimum of QC and Bank validity dates
-                        $minimumValidityDate = $validityDates->min();
+                // Bank Validity Date
+                if (!empty($request->bank_validity)) {
+                    $validityDates->push(
+                        Carbon::parse($request->bank_validity)->startOfDay()
+                    );
+                }
 
-                        // Existing licence expiry date
-                        $existingExpiry = Carbon::parse($oldExpiry)->startOfDay();
+                if ($validityDates->isNotEmpty() && !empty($oldExpiry)) {
 
-                        // Compare both dates and select the greater date
-                        $newValidTo = $minimumValidityDate->gt($existingExpiry)
-                            ? $minimumValidityDate->toDateString()
-                            : $existingExpiry->toDateString();
+                    // Add existing licence expiry date
+                    $validityDates->push(
+                        Carbon::parse($oldExpiry)->startOfDay()
+                    );
 
-                        // dd($newValidTo); exit;
+                    // Get minimum date among Licence, QC and Bank
+                    $newValidTo = $validityDates
+                        ->min()
+                        ->toDateString();
 
-                        $alreadyExists = DB::table('cl_forma_lic')
+                    // dd($newValidTo); exit;
+
+                    // Check whether licence already exists
+                    $alreadyExists = DB::table('cl_forma_lic')
+                        ->where('application_id', $request->application_id)
+                        ->exists();
+
+
+
+                    if (!$alreadyExists) {
+
+                        DB::table('cl_forma_lic')->insert([
+                            'application_id' => $request->application_id,
+                            'license_number' => $previousLicense->license_number,
+                            'issued_by'      => Auth::user()->roles_id,
+                            'dateof_issue'   => $previousLicense->dateof_issue ?? $issuedAt,
+                            'valid_from'     => $previousLicense->valid_from,
+                            'valid_to'       => $newValidTo,
+                            'actual_validityto' => $previousLicense->actual_validityto,
+                            'cert_status'    => 'A',
+                            'cert_pdf'       => '',
+                            'created_at'     => $now,
+                            'updated_at'     => $now,
+                        ]);
+
+                        DB::table('ccl_forma_meta')
                             ->where('application_id', $request->application_id)
-                            ->exists();
-
-                        if (!$alreadyExists) {
-
-                            DB::table('cl_forma_lic')->insert([
-                                'application_id' => $request->application_id,
+                            ->update([
                                 'license_number' => $application->license_number,
-                                'issued_by'      => Auth::user()->roles_id,
-                                'dateof_issue'   => $previousLicense->dateof_issue ?? $issuedAt,
-                                'valid_from'     => $previousLicense->valid_from,
-                                'valid_to'       => $newValidTo,
-                                'cert_status'    => 'A',
-                                'cert_pdf'       => '',
-                                'created_at'     => $now,
-                                'updated_at'     => $now,
                             ]);
 
-                            DB::table('ccl_forma_meta')
-                                ->where('application_id', $request->application_id)
-                                ->update([
-                                    'license_number' => $application->license_number,
-                                ]);
+                        $expiresAt = $newValidTo;
+                        $newSerial = $previousLicense->license_number;
 
-                            $expiresAt = $newValidTo;
-                        }
+                        // --need to change--------
+                        $Validfrom     = $previousLicense->valid_from;
+                        //  dd($expiresAt, $newSerial); exit;
+                    } else {
+                        $expiresAt = $newValidTo;
+                        $newSerial = $previousLicense->license_number;
                     }
                 }
+            }
 
             // ======================================================
             // WORKFLOW INSERT
@@ -2418,24 +2587,24 @@ class SupervisorController extends Controller
 
             DB::commit();
 
-            if($appl_type =='A'){
+            if ($appl_type == 'A') {
                 $type = 'Alteration Application';
-            } elseif($appl_type =='N'){
-                 $type = 'New Application';
-            } elseif($appl_type=='R'){
-                 $type = 'Renewal Application';
-            }else{
-                 $type = 'Digitisation Application';
+            } elseif ($appl_type == 'N') {
+                $type = 'New Application';
+            } elseif ($appl_type == 'R') {
+                $type = 'Renewal Application';
+            } else {
+                $type = 'Digitisation Application';
             }
 
-              $smsMessage = $smsTemplateService->generateMessage(7, [
+            $smsMessage = $smsTemplateService->generateMessage(7, [
                 'var1' => $type,
                 'var2' => $newSerial
             ]);
-               $applicationIdForPdf = $request->application_id;
+            $applicationIdForPdf = $request->application_id;
 
-                $this->storeFormALicencePdfs($applicationIdForPdf);
-// dd($$applicationIdForPdf); exit;
+            $this->storeFormALicencePdfs($applicationIdForPdf);
+            // dd($$applicationIdForPdf); exit;
             // ======================================================
             // SUCCESS RESPONSE
             // ======================================================
@@ -2457,6 +2626,7 @@ class SupervisorController extends Controller
                 'expires_at'     => $expiresAt,
                 'digitisation'   => $digitisationMapping,
                 'smsMessage'     => $smsMessage,
+                'valid_from'     => $Validfrom
 
             ], 200);
         } catch (\Exception $e) {
@@ -3421,120 +3591,117 @@ class SupervisorController extends Controller
      * on the latest cl_forma_lic row. Runs after the approval response is sent,
      * so a slow or failing PDF never delays or breaks the approval.
      */
-  private function storeFormALicencePdfs(string $applicationId): bool
-        {
+    private function storeFormALicencePdfs(string $applicationId): bool
+    {
 
         // dd($applicationId); exit;
-            @set_time_limit(180);
+        @set_time_limit(180);
 
-            try {
+        try {
 
-                Log::info('Form A PDF generation started', [
+            Log::info('Form A PDF generation started', [
+                'application_id' => $applicationId,
+            ]);
+
+            // Get the latest licence record for this application.
+            $licenceRecord = DB::table('cl_forma_lic')
+                ->where('application_id', $applicationId)
+                ->orderByDesc('id')
+                ->first();
+
+            if (!$licenceRecord) {
+
+                Log::error('Form A licence record not found for PDF generation', [
                     'application_id' => $applicationId,
-                ]);
-
-                // Get the latest licence record for this application.
-                $licenceRecord = DB::table('cl_forma_lic')
-                    ->where('application_id', $applicationId)
-                    ->orderByDesc('id')
-                    ->first();
-
-                if (!$licenceRecord) {
-
-                    Log::error('Form A licence record not found for PDF generation', [
-                        'application_id' => $applicationId,
-                    ]);
-
-                    return false;
-                }
-
-                $licence = app(generateLicencepdfController::class);
-
-                $columns = [];
-
-                // English and Tamil PDF generation.
-                $pdfMethods = [
-                    'cert_pdf' => 'licencepdf_cl',
-                    'lic_pdf'  => 'licencepdf_cl_tamil',
-                ];
-
-                foreach ($pdfMethods as $column => $method) {
-
-                    try {
-
-                        Log::info('Generating licence PDF', [
-                            'application_id' => $applicationId,
-                            'method'         => $method,
-                        ]);
-
-                        $binary = $licence->{$method}($applicationId, true);
-
-                        if (!empty($binary)) {
-
-                            $columns[$column] = Crypt::encryptString($binary);
-
-                            Log::info('Licence PDF generated successfully', [
-                                'application_id' => $applicationId,
-                                'method'         => $method,
-                                'column'         => $column,
-                            ]);
-
-                        } else {
-
-                            Log::warning('Licence PDF generation returned empty data', [
-                                'application_id' => $applicationId,
-                                'method'         => $method,
-                            ]);
-                        }
-
-                    } catch (\Throwable $e) {
-
-                        Log::error('Licence PDF generation failed', [
-                            'application_id' => $applicationId,
-                            'method'         => $method,
-                            'error'          => $e->getMessage(),
-                            'file'           => $e->getFile(),
-                            'line'           => $e->getLine(),
-                        ]);
-                    }
-                }
-
-                if (empty($columns)) {
-
-                    Log::error('No licence PDFs were generated', [
-                        'application_id' => $applicationId,
-                    ]);
-
-                    return false;
-                }
-
-                // Update only the latest licence record.
-                DB::table('cl_forma_lic')
-                    ->where('id', $licenceRecord->id)
-                    ->update($columns + [
-                        'updated_at' => now(),
-                    ]);
-
-                Log::info('Licence PDF columns updated successfully', [
-                    'application_id' => $applicationId,
-                    'licence_id'     => $licenceRecord->id,
-                    'columns'        => array_keys($columns),
-                ]);
-
-                return true;
-
-            } catch (\Throwable $e) {
-
-                Log::error('Form A PDF storage process failed', [
-                    'application_id' => $applicationId,
-                    'error'          => $e->getMessage(),
-                    'file'           => $e->getFile(),
-                    'line'           => $e->getLine(),
                 ]);
 
                 return false;
             }
+
+            $licence = app(generateLicencepdfController::class);
+
+            $columns = [];
+
+            // English and Tamil PDF generation.
+            $pdfMethods = [
+                'cert_pdf' => 'licencepdf_cl',
+                'lic_pdf'  => 'licencepdf_cl_tamil',
+            ];
+
+            foreach ($pdfMethods as $column => $method) {
+
+                try {
+
+                    Log::info('Generating licence PDF', [
+                        'application_id' => $applicationId,
+                        'method'         => $method,
+                    ]);
+
+                    $binary = $licence->{$method}($applicationId, true);
+
+                    if (!empty($binary)) {
+
+                        $columns[$column] = Crypt::encryptString($binary);
+
+                        Log::info('Licence PDF generated successfully', [
+                            'application_id' => $applicationId,
+                            'method'         => $method,
+                            'column'         => $column,
+                        ]);
+                    } else {
+
+                        Log::warning('Licence PDF generation returned empty data', [
+                            'application_id' => $applicationId,
+                            'method'         => $method,
+                        ]);
+                    }
+                } catch (\Throwable $e) {
+
+                    Log::error('Licence PDF generation failed', [
+                        'application_id' => $applicationId,
+                        'method'         => $method,
+                        'error'          => $e->getMessage(),
+                        'file'           => $e->getFile(),
+                        'line'           => $e->getLine(),
+                    ]);
+                }
+            }
+
+            if (empty($columns)) {
+
+                Log::error('No licence PDFs were generated', [
+                    'application_id' => $applicationId,
+                ]);
+
+                return false;
+            }
+
+            // Update only the latest licence record.
+            DB::table('cl_forma_lic')
+                ->where('id', $licenceRecord->id)
+                ->update($columns + [
+                    'updated_at' => now(),
+                ]);
+
+            Log::info('Licence PDF columns updated successfully', [
+                'application_id' => $applicationId,
+                'licence_id'     => $licenceRecord->id,
+                'columns'        => array_keys($columns),
+            ]);
+
+            return true;
+        } catch (\Throwable $e) {
+
+            Log::error('Form A PDF storage process failed', [
+                'application_id' => $applicationId,
+                'error'          => $e->getMessage(),
+                'file'           => $e->getFile(),
+                'line'           => $e->getLine(),
+            ]);
+
+            return false;
         }
+    }
 
     /**
      * Resolve application for secretary/president approval — CC meta first, legacy fallback.
@@ -3717,7 +3884,7 @@ class SupervisorController extends Controller
         mixed $validTo
     ): void {
 
-    
+
         $this->competencyCertificateService()->issueOrUpdate(
             (string) ($application->form_name ?? ''),
             [
@@ -3859,7 +4026,7 @@ class SupervisorController extends Controller
                 ], 422);
             }
         }
-        
+
         $login_id = $application->login_id;
 
 

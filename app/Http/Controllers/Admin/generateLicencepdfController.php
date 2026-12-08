@@ -1063,25 +1063,21 @@ class generateLicencepdfController extends Controller
 <table class="data-table">
     <tbody>
         <tr>
-            <th style="width:25%;">Bank Name</th>
-            <td>' . e($banksolvency->bank_address ?? '-') . '</td>
-        </tr>
+    <td><b class="txt_uppercase">Name of the Bank and Address</b></td>
+    <td>: ' . htmlspecialchars($bankvalidity->bank_address ?? '', ENT_QUOTES, 'UTF-8') . '</td>
+</tr>
 
-        <tr>
-            <th>Validity</th>
-            <td>' . (
-            !empty($banksolvency->bank_validity)
-            ? e(\Carbon\Carbon::parse($banksolvency->bank_validity)->format('d-m-Y'))
-            : '-'
-        ) . '
-                
-            </td>
-        </tr>
+<tr>
+    <td><b class="txt_uppercase">Bank Solvency Validity</b></td>
+    <td>: ' . (!empty($bankvalidity->bank_validity)
+        ? format_date($bankvalidity->bank_validity)
+        : '') . '</td>
+</tr>
 
-        <tr>
-            <th>Amount</th>
-            <td>' . e($banksolvency->bank_amount ?? '-') . '</td>
-        </tr>
+<tr>
+    <td><b class="txt_uppercase">Amount</b></td>
+    <td>: RS . ' . number_format((float) ($bankvalidity->bank_amount ?? 0), 2) . '</td>
+</tr>
 
         ';
 
@@ -1256,7 +1252,7 @@ class generateLicencepdfController extends Controller
 
             <td>' . e($model ?: '-') . '</td>
 
-        
+         
 
             <td>' . e($formattedDate) . '</td>
         </tr>';
@@ -1436,8 +1432,8 @@ class generateLicencepdfController extends Controller
             WHEN UPPER(TRIM(staff_category)) = 'C' THEN 2
             WHEN UPPER(TRIM(staff_category)) = 'OTHERS' THEN 3
             ELSE 4
-        END
-    ")
+                END
+            ")
             ->orderBy('id')
             ->get();
 
@@ -1639,10 +1635,20 @@ class generateLicencepdfController extends Controller
                     <td>: ' . strtoupper($applicant->name) . '</td>
                 </tr>
 
+                 <tr>
+                    <td><b class="txt_uppercase">Name of the Bank and Address</b></td>
+                    <td>: ' . format_date($bankvalidity->bank_address) . '</td>
+                </tr>
+
 
                  <tr>
                     <td><b class="txt_uppercase">Bank Solvency Validity</b></td>
                     <td>: ' . format_date($bankvalidity->bank_validity) . '</td>
+                </tr>
+
+                <tr>
+                    <td><b class="txt_uppercase">Amount</b></td>
+                    <td>: RS ' . format_date($bankvalidity->bank_amount) . '</td>
                 </tr>
 
                 <tr>
@@ -1807,23 +1813,34 @@ class generateLicencepdfController extends Controller
 
         foreach ($equiplist as $equip) {
 
-            $userEquip = $equipmentMap[$equip->id] ?? null;
+                $userEquip = $equipmentMap[$equip->id] ?? null;
 
-            $serial = $userEquip->serial_no ?? '';
-            $model  = $userEquip->model_no ?? '';
-            $date   = $userEquip->dateoftest ?? '';
+                $serial = $userEquip->serial_no ?? '';
+                $model  = $userEquip->model_no ?? '';
 
-            $html .= '
-            <tr>
-                <td align="center">' . $slno . '</td>
-                <td align="center">' . $equip->equip_name . '</td>
-                <td align="center">' . $equip->equipment_type . '</td>
-                <td align="center">' . $serial . '</td>
+                $date = '';
 
-                <td align="center">' . $date . '</td>
-            </tr>';
-            $slno++;
-        }
+                if ($userEquip && !empty($userEquip->dateoftest)) {
+                    $dateValue = $userEquip->dateoftest;
+
+                    try {
+                        $date = \Carbon\Carbon::parse($dateValue)->format('d-m-Y');
+                    } catch (\Throwable $e) {
+                        $date = '';
+                    }
+                }
+
+                $html .= '
+                    <tr>
+                        <td align="center">' . $slno . '</td>
+                        <td align="center">' . htmlspecialchars($equip->equip_name ?? '') . '</td>
+                        <td align="center">' . htmlspecialchars($equip->equipment_type ?? '') . '</td>
+                        <td align="center">' . htmlspecialchars($serial) . '</td>
+                        <td align="center">' . htmlspecialchars($date) . '</td>
+                    </tr>';
+
+                $slno++;
+            }
 
         $html .= '
     </tbody>
@@ -1874,7 +1891,12 @@ class generateLicencepdfController extends Controller
         return response($mpdf->Output('License_A_approval.pdf', 'I'))
             ->header('Content-Type', 'application/pdf');
     }
-
+function format_date($date)
+{
+    return !empty($date)
+        ? \Carbon\Carbon::parse($date)->format('d-m-Y')
+        : '';
+}
 
 
     // ----------------------Tamil-----------------------------------------

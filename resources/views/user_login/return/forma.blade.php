@@ -756,7 +756,7 @@ exit; -->
                                         <div class="col-12 col-md-4">
                                             <select class="form-control qualification" name="qualification[]">
                                                 <option value="">Select Qualification</option>
-                                                <option value="8TH PASS">8TH PASS</option>
+                                                <option value="8TH PASS/SSLC/HSC">8TH PASS/SSLC/HSC</option>
                                                 <option value="DEGREE">DEGREE</option>
                                                 <option value="DIPLOMA">DIPLOMA</option>
                                                 <option value="MASTER DEGREE">MASTER DEGREE</option>
@@ -1309,7 +1309,7 @@ exit; -->
                                             <div class="col-12 col-md-4">
                                                 <select class="form-control qualification" name="qualification[]">
                                                     <option value="">Select Qualification</option>
-                                                    <option value="8TH PASS">8TH PASS</option>
+                                                    <option value="8TH PASS/SSLC/HSC">8TH PASS/SSLC/HSC</option>
                                                     <option value="DEGREE">DEGREE</option>
                                                     <option value="DIPLOMA">DIPLOMA</option>
                                                     <option value="MASTER DEGREE">MASTER DEGREE</option>
@@ -1896,7 +1896,7 @@ exit; -->
                                             <div class="col-12 col-md-4">
                                                 <select class="form-control qualification" name="qualification[]">
                                                     <option value="">Select Qualification</option>
-                                                    <option value="8TH PASS">8th PASS</option>
+                                                    <option value="8TH PASS/SSLC/HSC">8TH PASS/SSLC/HSC</option>
                                                     <option value="DEGREE">DEGREE</option>
                                                     <option value="DIPLOMA">DIPLOMA</option>
                                                     <option value="MASTER DEGREE">MASTER DEGREE</option>
@@ -3292,8 +3292,11 @@ exit; -->
                                         </div>
 
                                         <div class="col-12 col-md-12">
-                                            <input type="number" class="form-control" id="bank_amount" max="99999"
-                                                oninput="if(this.value.length > 5) this.value = this.value.slice(0, 5);" name="bank_amount" value="{{ $banksolvency->bank_amount ?? '' }}" placeholder="Amount Rs">
+                                              <input type="number" class="form-control" id="bank_amount"
+                                                max="99999"
+                                                oninput="if(this.value.length > 5) this.value = this.value.slice(0, 5);"
+                                                name="bank_amount" value="{{ $banksolvency_cms->amount ?? '' }}"
+                                                placeholder="Amount Rs" readonly>
                                             <span class="error text-danger" id="bank_amount_error"></span>
                                         </div>
 
@@ -6172,7 +6175,7 @@ $(document).on("click", "#add-more-authority-name", function () {
 
             }
 
-            if (qualification && qualification !== '8TH PASS') {
+            if (qualification && qualification !== '8TH PASS/SSLC/HSC') {
                 // alert(qual_text);
 
                 if (!qual_text) {
@@ -6378,7 +6381,7 @@ $(document).on("click", "#add-more-authority-name", function () {
                         "data-qual_proof": finalFileUrl
                     })
                     .html(
-                        (qualification === '8TH PASS' ?
+                        (qualification === '8TH PASS/SSLC/HSC' ?
                             qualification :
                             `${qualification}, ${qual_text}`) +
                         " " +
@@ -6492,7 +6495,7 @@ $(document).on("click", "#add-more-authority-name", function () {
                             data-qual_text="${qual_text}"
                             data-qual_proof="${finalFileUrl}">
 
-                            ${qualification === '8TH PASS'
+                            ${qualification === '8TH PASS/SSLC/HSC'
                         ? qualification
                         : `${qualification}, ${qual_text}`}
 
@@ -6728,7 +6731,7 @@ $(document).on("click", "#add-more-authority-name", function () {
             $qualTextInput.val(qualTextValue);
 
             // If qualification is not 8TH PASS AND text exists → show wrapper
-            if (qualificationValue && qualificationValue !== '8TH PASS') {
+            if (qualificationValue && qualificationValue !== '8TH PASS/SSLC/HSC') {
                 $wrapper.show();
             }
             // let $tr = $(this).closest("tr");
@@ -7198,7 +7201,7 @@ $(document).on("click", "#add-more-authority-name", function () {
             }
 
 
-            if (qualification && qualification !== '8TH PASS') {
+            if (qualification && qualification !== '8TH PASS/SSLC/HSC') {
 
                 if (!qual_text) {
                     setError(
@@ -7482,7 +7485,7 @@ $(document).on("click", "#add-more-authority-name", function () {
                         "data-qual_proof": finalFileUrl
                     })
                     .html(
-                        (qualification === '8TH PASS' ?
+                        (qualification === '8TH PASS/SSLC/HSC' ?
                             qualification :
                             `${qualification}, ${qual_text}`) +
                         " " +
@@ -7567,7 +7570,7 @@ $(document).on("click", "#add-more-authority-name", function () {
                     data-qual_text="${qual_text}"
                     data-qual_proof="${finalFileUrl}">
 
-                    ${qualification === '8TH PASS'
+                    ${qualification === '8TH PASS/SSLC/HSC'
                         ? qualification
                         : `${qualification}, ${qual_text}`}
 
@@ -7803,7 +7806,7 @@ $(document).on("click", "#add-more-authority-name", function () {
 
             if (
                 qualification &&
-                qualification.toUpperCase() !== "8TH PASS"
+                qualification.toUpperCase() !== "8TH PASS/SSLC/HSC"
             ) {
                 $wrapper.show();
             } else {
@@ -8400,7 +8403,7 @@ if (qual_proof) {
 
             }
 
-            if (qualification && qualification !== "8TH PASS") {
+            if (qualification && qualification !== "8TH PASS/SSLC/HSC") {
 
                 if (!qual_text) {
 
@@ -8712,7 +8715,7 @@ if (qual_proof) {
                     })
                     .html(
                         (
-                            qualification === "8TH PASS" ?
+                            qualification === "8TH PASS/SSLC/HSC" ?
                             qualification :
                             `${qualification}, ${qual_text}`
                         ) +
