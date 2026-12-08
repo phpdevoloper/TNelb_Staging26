@@ -314,7 +314,7 @@
             <td>
                 @if ($isEditingDraft)
                     <p>-</p>
-                @elseif(in_array(strtoupper($workflow->appl_type ?? ''), ['N', 'R']))
+                @elseif(in_array(strtoupper($workflow->appl_type ?? ''), ['N', 'R']) || (strtoupper($workflow->appl_type ?? '') === 'D' && in_array(strtoupper($workflow->form_name ?? ''), ['W', 'WH'], true)))
                         <a href="{{ route('payment-receipt.pdf', ['login_id' => $workflow->application_id]) }}" target="_blank">
                             <i class="fa fa-file-pdf-o" style="font-size:14px;color:red"></i>
                             <span style="font-size: x-small;">Receipt</span>

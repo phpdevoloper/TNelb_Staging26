@@ -344,8 +344,8 @@
                                             <div class="fs-section-tamil">விண்ணப்பதாரர் முகவரி <span style="font-size:.72rem;">(தெளிவாக இருத்தல் வேண்டும்)</span></div>
                                         </div>
                                     </div>
-                                    <textarea rows="3" class="form-control" id="applicants_address" name="applicants_address" maxlength="255">{{Auth::user()->address}}</textarea>
-                                    <span id="applicants_address_error" class="text-danger error" style="font-size:.78rem;"></span>
+                                    {{-- Structured address (shared with apply-form-w); applicant_address.js composes the parts into the hidden #applicants_address. --}}
+                                    @include('user_login.partials.applicant-address-fields')
                                 </div>
                                 <div class="col-12 col-md-6">
                                     <div class="fs-dob-age-badge-row">
@@ -482,6 +482,7 @@
                             @include('user_login.partials.form-w-work-exp-7ab-body', [
                                 'exp_details' => $exp_details ?? collect(),
                                 'showContractorNotice' => false,
+                                'workFormName' => 'WH',
                                 'contractorDetails' => null,
                             ])
                         </div>
@@ -818,6 +819,9 @@
 
 <footer class="main-footer">
     @include('include.footer')
+
+    {{-- Structured applicant address (section 4); needs jQuery from the footer. --}}
+    <script src="{{ url('assets/js/applicant_address.js') }}?v={{ filemtime(public_path('assets/js/applicant_address.js')) }}"></script>
 
     {{-- Form WH serial-7 work-experience engine (same as Form W) --}}
     @include('user_login.partials.form-s-work-exp-scripts', [

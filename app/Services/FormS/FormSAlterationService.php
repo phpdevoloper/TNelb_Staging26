@@ -16,6 +16,7 @@ use App\Services\Competency\CompetencyQcQscService;
 use App\Services\Competency\FormPSchema;
 use App\Services\Competency\FormWSchema;
 use App\Services\Competency\FormWHSchema;
+use App\Services\Competency\WorkLicenceNumber;
 use App\Models\CC_Proof_doc;
 use App\Models\Payment;
 use App\Models\TnelbAppsInstitute;
@@ -973,6 +974,7 @@ class FormSAlterationService
         $alterAddress = $request->input('alter_address') === '1'
             || ($newAddress !== '' && $this->normalizeAddressForCompare($newAddress) !== $this->normalizeAddressForCompare($parentAddress));
         $alterWork = $this->requestHasWorkAlteration($request);
+        $this->assertWorkLicenceNumbers($request, $parent);
 
         if (!$alterName && !$alterAddress && !$alterWork) {
             throw new RuntimeException('Make at least one change before submitting the alteration.');
@@ -1127,6 +1129,7 @@ class FormSAlterationService
         $newName = trim((string) $request->input('applicant_name', $parent->applicant_name));
         $newAddress = $this->requestAlterationAddress($request, $parentAddress);
         $this->assertFormPAlterationApplicantName($parent, $newName);
+        $this->assertWorkLicenceNumbers($request, $parent);
         $alterAddress = $request->input('alter_address') === '1'
             || $this->normalizeAddressForCompare($newAddress) !== $this->normalizeAddressForCompare($parentAddress);
         // Draft: format checks only (required parts are enforced on submit).
@@ -1534,6 +1537,18 @@ class FormSAlterationService
             $proofName,
             FormSProofDocumentService::ALTERATION_APP_TYPE
         );
+    }
+
+    /**
+     * Form S / W / WH: posted contractor Licence No (work_licence_number[]) must be letters/digits, max 20.
+     * Blank stays allowed; Form P (no contractor rows) is unaffected.
+     */
+    protected function assertWorkLicenceNumbers(Request $request, CC_CompetencyMeta $parent): void
+    {
+        $errors = WorkLicenceNumber::errors($request->input(), (string) ($parent->form_name ?? 'S'));
+        if ($errors !== []) {
+            throw new RuntimeException(reset($errors));
+        }
     }
 
     protected function requestHasNewWorkRows(Request $request): bool
@@ -2160,7 +2175,8 @@ class FormSAlterationService
         $empCate = null;
         $memberName = null;
         $cat = trim((string) ($contractorCats[$key] ?? ''));
-        $licence = trim((string) ($licenceNos[$key] ?? ''));
+        // Letters/digits in capitals (validated up front by assertWorkLicenceNumbers()).
+        $licence = WorkLicenceNumber::normalise($licenceNos[$key] ?? '');
         $empType = strtolower(trim((string) ($empTypes[$key] ?? '')));
         if ($empType === 'board_member_tnelb') {
             $postedMember = trim((string) (((array) $request->input('work_board_member_name', []))[$key] ?? ''));

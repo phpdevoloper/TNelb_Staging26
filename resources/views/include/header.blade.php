@@ -1637,8 +1637,10 @@ use Illuminate\Support\Facades\Auth;
                                         <div class="digi-field-control">
                                             <select class="form-control" id="w_cl_type" name="cl_type" {{ !$showCl ? 'disabled' : '' }}>
                                                 <option value="0">---Select Type---</option>
-                                                <option value="EA">EA</option>
                                                 <option value="ESA">ESA</option>
+                                                <option value="EA">EA</option>
+                                                <option value="ESB">ESB</option>
+                                                <option value="EB">EB</option>
                                             </select>
                                             <span class="error text-danger" id="w_cl_type_error"></span>
                                         </div>

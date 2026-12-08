@@ -8,6 +8,7 @@ use App\Models\Admin\SupervisorModel;
 use App\Models\Tnelb_CC_Digitization;
 use App\Models\CC_Digitisation_Map;
 use App\Models\CC_Checklist_applicant;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
@@ -22,6 +23,7 @@ use App\Models\EA_Application_model;
 use App\Models\TnelbApplicantPhoto;
 use App\Models\TnelbApplicantsSign;
 use App\Models\TnelbAppsInstitute;
+use App\Services\Competency\ChecklistCompleteness;
 use App\Services\Competency\CompetencyAdminQueryService;
 use App\Services\Competency\CompetencyApplicationService;
 use App\Services\Competency\CompetencyQcQscService;
@@ -1149,6 +1151,46 @@ class SupervisorController extends Controller
         ));
     }
 
+    /**
+     * Form W / WH checklist guard for forwardApplication / approveApplication.
+     *
+     * Re-runs the checklist query used by Admin\LoginController::showApplicantDetails (the
+     * applicants_detail_supervisor view) and returns a 422 JSON response when any active item
+     * is not ticked in the posted checklists[id]. Returns null (no block) for every other form,
+     * or when the application has no active checklist items.
+     */
+    private function assertChecklistComplete(Request $request, ?object $applicant): ?JsonResponse
+    {
+        if (! $applicant || ! ChecklistCompleteness::appliesToForm($applicant->form_name ?? null)) {
+            return null;
+        }
+
+        $requiredIds = DB::table('mst_checklists as mc')
+            ->join('mst_licences as ml', 'ml.id', '=', 'mc.cert_license_id')
+            ->where('ml.cert_licence_code', $applicant->license_name ?? null)
+            ->where('mc.appl_type', $applicant->appl_type ?? null)
+            ->where('mc.status', 1)
+            ->pluck('mc.id')
+            ->all();
+
+        if ($requiredIds === []) {
+            return null;
+        }
+
+        $posted = $request->input('checklists');
+        $missing = ChecklistCompleteness::missingIds($requiredIds, is_array($posted) ? $posted : []);
+
+        if ($missing === []) {
+            return null;
+        }
+
+        return response()->json([
+            'status'  => 'error',
+            'message' => ChecklistCompleteness::message(),
+            'error'   => ChecklistCompleteness::message(),
+        ], 422);
+    }
+
     public function forwardApplication(Request $request, $role)
     {
         // dd($request->all());exit;
@@ -1186,6 +1228,12 @@ class SupervisorController extends Controller
             ], 422);
         }
         $isReturnedApplication = $applicantStatus === 'RE';
+
+        // Form W / WH only: every active checklist item must be ticked before forwarding.
+        $checklistError = $this->assertChecklistComplete($request, $applicant);
+        if ($checklistError) {
+            return $checklistError;
+        }
 
         $queryTypeJson = $request->queryType && is_array($request->queryType) && count($request->queryType) > 0
             ? json_encode($request->queryType) : null;
@@ -1228,14 +1276,23 @@ class SupervisorController extends Controller
         //     'created_at'     => now(),
         // ]);
 
+        // check_id / checklists / status are optional: callers without a checklist (or with an
+        // empty one, which jQuery does not send) must not 500 here.
+        $postedCheckIds = $request->input('check_id');
+        $hasPostedChecklist = is_array($postedCheckIds);
+        $postedChecklists = $request->input('checklists');
+        $postedChecklists = is_array($postedChecklists) ? $postedChecklists : [];
+        $postedVerify = $request->input('status');
+        $postedVerify = is_array($postedVerify) ? $postedVerify : [];
+
         $checklistData = [];
 
-        foreach ($request->check_id as $id => $checkId) {
+        foreach ($hasPostedChecklist ? $postedCheckIds : [] as $id => $checkId) {
 
             $checklistData[] = [
                 'id'      => $checkId,
-                'checked' => (int) ($request->checklists[$id] ?? 0),
-                'verify'  => (int) ($request->status[$id] ?? 0),
+                'checked' => (int) ($postedChecklists[$id] ?? 0),
+                'verify'  => (int) ($postedVerify[$id] ?? 0),
             ];
         }
         // dd($applicant->certificate_name); exit;
@@ -1250,27 +1307,30 @@ class SupervisorController extends Controller
         // exit;
 
 
-        $Existingcheck = CC_Checklist_applicant::where('applicant_id', $request->application_id)
-            ->where('certificate_name', $applicant->certificate_name)
-            ->first();
+        // Only save when the caller posted a checklist, so a forward without one keeps earlier ticks.
+        if ($hasPostedChecklist) {
+            $Existingcheck = CC_Checklist_applicant::where('applicant_id', $request->application_id)
+                ->where('certificate_name', $applicant->certificate_name)
+                ->first();
 
-        if ($Existingcheck) {
-            $Existingcheck->update([
+            if ($Existingcheck) {
+                $Existingcheck->update([
 
-                // 'certificate_name'       => $request->certificate_name,
-                'checklist_json'  => json_encode($checklistData),
-                'updated_by'      => Auth::id(),
-            ]);
-        } else {
+                    // 'certificate_name'       => $request->certificate_name,
+                    'checklist_json'  => json_encode($checklistData),
+                    'updated_by'      => Auth::id(),
+                ]);
+            } else {
 
-            CC_Checklist_applicant::create([
-                'login_id'        => Auth::id(),
-                'applicant_id'    => $request->application_id,
-                'cert_license_id' => $applicant->id,
-                'certificate_name'       => $applicant->certificate_name,
-                'checklist_json'  => json_encode($checklistData),
-                'updated_by'      => Auth::id(),
-            ]);
+                CC_Checklist_applicant::create([
+                    'login_id'        => Auth::id(),
+                    'applicant_id'    => $request->application_id,
+                    'cert_license_id' => $applicant->id,
+                    'certificate_name'       => $applicant->certificate_name,
+                    'checklist_json'  => json_encode($checklistData),
+                    'updated_by'      => Auth::id(),
+                ]);
+            }
         }
 
 
@@ -3859,7 +3919,18 @@ class SupervisorController extends Controller
                 ], 422);
             }
         }
-        
+
+        // Form W / WH only: the Secretary / President approve button posts the same checklist as the
+        // forward buttons, so every active checklist item must be ticked before approval.
+        if (ChecklistCompleteness::appliesToForm($application->form_name ?? null)) {
+            $checklistApplicant = app(CompetencyApplicationService::class)
+                ->findApplicantWithPayment((string) $request->application_id) ?? $application;
+            $checklistError = $this->assertChecklistComplete($request, $checklistApplicant);
+            if ($checklistError) {
+                return $checklistError;
+            }
+        }
+
         $login_id = $application->login_id;
 
 

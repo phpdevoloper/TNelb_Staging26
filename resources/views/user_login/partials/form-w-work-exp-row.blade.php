@@ -10,7 +10,7 @@
     ];
     $hasRow = isset($expRow) && $expRow;
     $empTypeRaw = $hasRow ? (string) ($expRow->emp_type ?? '') : '';
-    $empType = $legacyEmpMap[$empTypeRaw] ?? $empTypeRaw;
+    $empType = $empTypeRaw;
     $orgName = $hasRow ? (string) ($expRow->org_name ?? $expRow->company_name ?? '') : '';
     if ($hasRow && $orgName === '' && $empType !== 'electrical_contractor' && ! empty($expRow->emp_cate)) {
         $orgName = (string) $expRow->emp_cate;
@@ -109,6 +109,7 @@
     $hideUploadWhenDocExists = !empty($hideUploadWhenDocExists);
     $hideSupportUpload = $hideUploadWhenDocExists && $supportDoc !== '';
     $hideRelieveUpload = $hideUploadWhenDocExists && $relieveDoc !== '';
+    $rowFormName = strtoupper((string) ($workFormName ?? ($application_details->form_name ?? '')));
 @endphp
 <div class="work-entry-block">
 <div class="work-fields work-row{{ $storedRowClass }}" data-row-index="{{ $rowIndex }}">
@@ -139,6 +140,7 @@
                 @include('user_login.partials.form-s-work-exp-employment-options', [
                     'selectedEmpType' => $empType,
                     'showBoardMemberEmploymentType' => $showBoardMemberEmploymentType,
+                    'formCode' => in_array($rowFormName, ['WH', 'H'], true) ? 'WH' : 'W',
                 ])
             </select>
         </div>
@@ -156,8 +158,8 @@
         </div>
         <div class="{{ $bxCol('col-12 d-none') }} work-card-field" data-field="licence-number">
             <label class="work-card-field-label">Licence No <span class="req">*</span> <span class="lock-icon" aria-hidden="true" style="display:none;"><i class="fa fa-lock"></i></span></label>
-            <input type="text" class="form-control work-licence-number" maxlength="15" inputmode="numeric" pattern="[0-9]*" autocomplete="off" disabled placeholder="e.g. 12345" value="{{ preg_replace('/\D+/', '', (string) $licenceNo) }}" aria-label="Licence number">
-            <input type="hidden" class="work-licence-number-sync" name="work_licence_number[]" value="{{ preg_replace('/\D+/', '', (string) $licenceNo) }}" @if($alterationExistingRow) disabled @endif>
+            <input type="text" class="form-control work-licence-number" maxlength="20" inputmode="text" pattern="[A-Za-z0-9]*" autocomplete="off" autocapitalize="characters" disabled placeholder="e.g. EA12345" style="text-transform: uppercase;" value="{{ strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $licenceNo)) }}" aria-label="Licence number">
+            <input type="hidden" class="work-licence-number-sync" name="work_licence_number[]" value="{{ strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $licenceNo)) }}" @if($alterationExistingRow) disabled @endif>
             <span class="work-card-field-hint" data-hint="licence" style="display:none;"><i class="fa fa-info-circle"></i> Only for Electrical contractor</span>
         </div>
         <div class="{{ $bxCol('col-12 col-md-4') }} work-card-field" data-field="organisation">
@@ -243,7 +245,7 @@
             @endunless
         </div>
         <div class="{{ $bxCol('col-12 col-md-4') }} work-card-field" data-field="support-doc">
-            <label class="work-card-field-label">Supporting docs <span class="req">*</span></label>
+            <label class="work-card-field-label">{{ in_array($rowFormName, ['WH', 'H'], true) ? 'Supporting documents(Appointment/Experience letter etc.,)' : 'Supporting docs' }} <span class="req">*</span></label>
             @if ($supportDoc !== '')
                 <div class="work-doc-existing mb-1 text-center">
                     <a class="text-primary" href="{{ competency_document_url($supportDoc, 'experience', (int) ($expRow->id ?? $expRow->exp_id ?? 0), 'experience_doc') }}" target="_blank" rel="noopener">

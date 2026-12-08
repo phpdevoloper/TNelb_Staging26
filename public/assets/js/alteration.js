@@ -229,7 +229,8 @@
             var $row = $(this);
             var employer = ($row.find('[name="work_employer_name[]"]').val() || $row.find('[name="work_level[]"]').val() || '').trim();
             var desig = ($row.find('[name="designation[]"]').val() || '').trim();
-            if (employer && desig) hasNew = true;
+            var empType = ($row.find(".work-employment-type").val() || "").trim();
+            if ((employer && desig) || empType === "self_employed") hasNew = true;
         });
         return hasNew;
     }

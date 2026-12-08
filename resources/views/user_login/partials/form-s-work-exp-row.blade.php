@@ -130,6 +130,7 @@
                 @include('user_login.partials.form-s-work-exp-employment-options', [
                     'selectedEmpType' => $empType,
                     'showBoardMemberEmploymentType' => $showBoardMemberEmploymentType,
+                    'formCode' => 'S',
                 ])
             </select>
         </div>
@@ -147,8 +148,8 @@
         </div>
         <div class="{{ $bxCol('col-12 d-none') }} work-card-field" data-field="licence-number">
             <label class="work-card-field-label">Licence No <span class="req">*</span> <span class="lock-icon" aria-hidden="true" style="display:none;"><i class="fa fa-lock"></i></span></label>
-            <input type="text" class="form-control work-licence-number" maxlength="5" inputmode="numeric" pattern="[0-9]*" autocomplete="off" disabled placeholder="e.g. 12345" value="{{ preg_replace('/\D+/', '', (string) $licenceNo) }}" aria-label="Licence number">
-            <input type="hidden" class="work-licence-number-sync" name="work_licence_number[]" value="{{ preg_replace('/\D+/', '', (string) $licenceNo) }}" @if($alterationExistingRow) disabled @endif>
+            <input type="text" class="form-control work-licence-number" maxlength="20" inputmode="text" pattern="[A-Za-z0-9]*" autocomplete="off" autocapitalize="characters" disabled placeholder="e.g. EA12345" style="text-transform: uppercase;" value="{{ strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $licenceNo)) }}" aria-label="Licence number">
+            <input type="hidden" class="work-licence-number-sync" name="work_licence_number[]" value="{{ strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $licenceNo)) }}" @if($alterationExistingRow) disabled @endif>
             <span class="work-card-field-hint" data-hint="licence" style="display:none;"><i class="fa fa-info-circle"></i> Only for Electrical contractor</span>
         </div>
         <div class="{{ $bxCol('col-12 col-md-4') }} work-card-field" data-field="organisation">

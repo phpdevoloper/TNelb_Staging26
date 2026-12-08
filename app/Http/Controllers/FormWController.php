@@ -6,6 +6,7 @@ use App\Models\CC_Digitisation_Map;
 use App\Models\Tnelb_CC_Digitization;
 use App\Services\Competency\CompetencyDocumentSupport;
 use App\Services\Competency\FormWSchema;
+use App\Services\Competency\SelfEmployedWorkRows;
 use App\Services\FileUploadService;
 use App\Services\FormS\FormSAlterationService;
 use Carbon\Carbon;
@@ -137,7 +138,26 @@ class FormWController extends BaseController
             'ccnumber' => 'required|digits_between:1,6',
             'fissue' => 'required|date',
             'from_date' => 'required|date|after_or_equal:fissue',
-            'to_date' => 'required|date|after_or_equal:from_date',
+            'to_date' => [
+                'required',
+                'date',
+                'after_or_equal:from_date',
+                function ($attribute, $value, $fail) use ($request) {
+                    if (! $request->filled('from_date')) {
+                        return;
+                    }
+                    try {
+                        $exceeds = Carbon::parse($value)->gt(
+                            Carbon::parse($request->from_date)->addYears(4)
+                        );
+                    } catch (\Throwable $e) {
+                        return; // invalid dates are reported by the 'date' rule
+                    }
+                    if ($exceeds) {
+                        $fail('Validity To date should not exceed 4 years from Validity From date.');
+                    }
+                },
+            ],
             'cc_doc' => 'required|mimes:pdf|max:250',
             'cl_det' => 'required|in:yes,no',
             'form_name' => 'required|in:W',
@@ -145,7 +165,7 @@ class FormWController extends BaseController
         ], [
             'ccnumber.required' => 'Certificate Number is required',
             'ccnumber.digits_between' => 'Certificate Number must be 1 to 6 digits only (numbers only).',
-            'from_date.after_or_equal' => 'Date of First Issue must be less than or equal to Validity From date.',
+            'from_date.after_or_equal' => "The 'Valid From' date must be the same as or later than the 'Date of First Issue'.",
         ]);
 
         $toDate = Carbon::parse($request->to_date);
@@ -165,7 +185,7 @@ class FormWController extends BaseController
 
         if ($workingWithContractor) {
             $request->validate([
-                'cl_type' => 'required|in:EA,ESA',
+                'cl_type' => 'required|in:ESA,EA,ESB,EB',
                 'licence_no' => 'required|digits_between:1,5',
                 'contractor_name' => 'required|max:100',
                 'qc_doc' => 'required|mimes:pdf|max:250',
@@ -421,6 +441,7 @@ class FormWController extends BaseController
     public function storeAlteration(Request $request)
     {
         $request->merge(['form' => FormWSchema::FORM_NAME]);
+        SelfEmployedWorkRows::normaliseRequest($request, FormWSchema::FORM_NAME);
         $request->validate([
             'parent_application_id' => 'required|string|max:80',
             'login_id' => 'required|string',
@@ -459,6 +480,7 @@ class FormWController extends BaseController
     public function saveAlterationDraft(Request $request)
     {
         $request->merge(['form' => FormWSchema::FORM_NAME]);
+        SelfEmployedWorkRows::normaliseRequest($request, FormWSchema::FORM_NAME);
         $request->validate([
             'parent_application_id' => 'required|string|max:80',
             'login_id' => 'required|string',

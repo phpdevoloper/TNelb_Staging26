@@ -2966,7 +2966,7 @@ $(document).on('click', '#alteration_clSubmit', function () {
 // MINIMUM DATE: 01-01-1952
 // ========================================================
 // ========================================================
-// DATE VALIDATION - MINIMUM DATE 01-01-1952
+// DATE VALIDATION - MINIMUM DATE 01-01-1935
 // ========================================================
 // ========================================================
 // DATE VALIDATION - MINIMUM 01-01-1952
@@ -3014,8 +3014,8 @@ const dateFieldNames = [
         return;
     }
 
-    if (year < 1952) {
-        $error.text("Year must be 1952 or later.");
+    if (year < 1935) {
+        $error.text("Year must be 1935 or later.");
         $input.addClass("is-invalid");
         return;
     }

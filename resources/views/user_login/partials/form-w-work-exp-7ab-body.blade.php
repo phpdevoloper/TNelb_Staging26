@@ -21,10 +21,6 @@
 @endphp
 
 <div class="fs-question-part">
-    <div class="fs-question-part-hd">
-        <span class="fs-section-num fs-section-num--sub">7a</span>
-        <div class="fs-section-title">Previous and Current Work experiences</div>
-    </div>
     @if ($showContractorNotice)
     <div id="contractor-details-notice" class="contractor-details-notice{{ $hasContractorDetails ? '' : ' d-none' }}" role="status">
         <p class="contractor-details-notice__title">
@@ -59,6 +55,8 @@
         'lockOldRowsOnly' => $lockOldRowsOnly,
         'contractorDetails' => $contractorDetails,
         'showAddRow' => $showAddRow ?? true,
+        'showDigitizationNote' => !empty($showDigitizationNote),
+        'workFormName' => $workFormName ?? null,
     ])
 </div>
 

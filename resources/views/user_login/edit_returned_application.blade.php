@@ -4,6 +4,8 @@
     $editFormName = $application_details->form_name ?? '';
     $editLicenseName = $application_details->license_name ?? '';
     $editShowBoardMember = ($editFormName === 'S');
+    $isWhDigitizationEdit = ($editFormName === 'WH')
+        && strtoupper(trim((string) ($application_details->appl_type ?? ''))) === 'D';
 @endphp
 
 <style>
@@ -1444,7 +1446,7 @@
                     @else
                     <div class="fs-section{{ $retLockClass('education') }}" data-return-section="education">
                         <div class="fs-section-header">
-                            <span class="fs-section-num">{{ in_array($formName, ['S', 'W'], true) ? 6 : 5 }}</span>
+                            <span class="fs-section-num">{{ in_array($formName, ['S', 'W', 'WH'], true) ? 6 : 5 }}</span>
                             <div>
                                 <div class="fs-section-title">
                                     {{ ($formName ?? '') === 'S'
@@ -1466,9 +1468,9 @@
                                                     <thead>
                                                         <tr>
                                                             <th rowspan="2">S.No</th>
-                                                            <th rowspan="2">Education Level</th>
-                                                            <th rowspan="2">Institution/School Name</th>
-                                                            <th colspan="2" class="text-center">Year of Passing</th>
+                                                            <th rowspan="2">{{ $formName === 'W' ? 'Trade / Experience' : ($isWhDigitizationEdit ? 'Trade or Experience' : 'Education Level') }}</th>
+                                                            <th rowspan="2">{{ ($editFormName === 'W' || $isWhDigitizationEdit) ? 'Institution / Organization Name' : 'Institution/School Name' }}</th>
+                                                            <th colspan="2" class="text-center">{{ in_array($editFormName, ['W', 'WH'], true) ? 'Month & Year of Passing' : 'Year of Passing' }}</th>
                                                             <th rowspan="2">Certificate No</th>
                                                             <th class="text-center" rowspan="2">Upload Document
                                                                 <br><span class="file-limit text-success small">File type: PDF(Min 5 KB To Max 200 KB)</span>
@@ -1500,7 +1502,7 @@
                                                             <td>
                                                                 @php $formName = $application_details->form_name ?? ''; @endphp
                                                                 <select class="form-control{{ $oldBlank($edu_details->educational_level ?? "") }}" name="educational_level[]">
-                                                                    <option disabled {{ empty($edu_details->educational_level) ? 'selected' : '' }}>Select Education</option>
+                                                                    <option disabled {{ empty($edu_details->educational_level) ? 'selected' : '' }}>{{ $editFormName === 'W' ? 'Select Trade / Experience' : ($isWhDigitizationEdit ? 'Select Trade or Experience' : 'Select Education') }}</option>
                                                                     @if ($formName === 'S')
                                                                         <option value="DEE" {{ $edu_details->educational_level == 'DEE' ? 'selected' : '' }}>Diploma(Electrical Engineering)</option>
                                                                         <option value="BEE" {{ $edu_details->educational_level == 'BEE' ? 'selected' : '' }}>B.E(Electrical Engineering)</option>
@@ -1508,11 +1510,17 @@
                                                                         <option value="AMIE" {{ $edu_details->educational_level == 'AMIE' ? 'selected' : '' }}>A pass in AMIE</option>
                                                                         <option value="EX" {{ $edu_details->educational_level == 'EX' ? 'selected' : '' }}>Ex Serviceman</option>
                                                                     @elseif ($formName === 'W')
+                                                                        @if (($edu_details->educational_level ?? '') === 'Provisional')<option value="Provisional" selected>Provisional</option>@endif
                                                                         <option value="NTC" {{ $edu_details->educational_level == 'NTC' ? 'selected' : '' }}>NTC</option>
-                                                                        <option value="Provisional" {{ $edu_details->educational_level == 'Provisional' ? 'selected' : '' }}>Provisional</option>
                                                                         <option value="Ex-Serviceman" {{ $edu_details->educational_level == 'Ex-Serviceman' ? 'selected' : '' }}>Ex-Serviceman</option>
                                                                         <option value="H to B" {{ $edu_details->educational_level == 'H to B' ? 'selected' : '' }}>H to B</option>
                                                                         <option value="SCVT" {{ $edu_details->educational_level == 'SCVT' ? 'selected' : '' }}>SCVT</option>
+                                                                    @elseif ($formName === 'WH' && $isWhDigitizationEdit)
+                                                                        @php $savedWhEdu = trim((string) ($edu_details->educational_level ?? '')); @endphp
+                                                                        @if ($savedWhEdu !== '' && $savedWhEdu !== 'Wireman Helper Examination')
+                                                                            <option value="{{ $savedWhEdu }}" selected>{{ $savedWhEdu }}</option>
+                                                                        @endif
+                                                                        <option value="Wireman Helper Examination" {{ $savedWhEdu === 'Wireman Helper Examination' ? 'selected' : '' }}>Wireman Helper Examination</option>
                                                                     @elseif ($formName === 'WH')
                                                                         <option value="Up to 8th Standard" {{ $edu_details->educational_level == 'Up to 8th Standard' ? 'selected' : '' }}>Up to 8th Standard</option>
                                                                         <option value="Wireman Helper Examination" {{ $edu_details->educational_level == 'Wireman Helper Examination' ? 'selected' : '' }}>Wireman Helper Examination</option>
@@ -1620,7 +1628,7 @@
                                                             <td>
                                                                 @php $formName = $application_details->form_name ?? ''; @endphp
                                                                 <select class="form-control" name="educational_level[]">
-                                                                    <option selected disabled>Select Education</option>
+                                                                    <option selected disabled>{{ $formName === 'W' ? 'Select Trade / Experience' : ($isWhDigitizationEdit ? 'Select Trade or Experience' : 'Select Education') }}</option>
                                                                     @if ($formName === 'S')
                                                                         <option value="DEE">Diploma(Electrical Engineering)</option>
                                                                         <option value="BEE">B.E(Electrical Engineering)</option>
@@ -1629,10 +1637,11 @@
                                                                         <option value="EX">Ex Serviceman</option>
                                                                     @elseif ($formName === 'W')
                                                                         <option value="NTC">NTC</option>
-                                                                        <option value="Provisional">Provisional</option>
                                                                         <option value="Ex-Serviceman">Ex-Serviceman</option>
                                                                         <option value="H to B">H to B</option>
                                                                         <option value="SCVT">SCVT</option>
+                                                                    @elseif ($formName === 'WH' && $isWhDigitizationEdit)
+                                                                        <option value="Wireman Helper Examination">Wireman Helper Examination</option>
                                                                     @elseif ($formName === 'WH')
                                                                         <option value="Up to 8th Standard">Up to 8th Standard</option>
                                                                         <option value="Wireman Helper Examination">Wireman Helper Examination</option>
@@ -1999,7 +2008,7 @@
                             $cert_name = 'Wireman Competency Certificate';
                             $useFormSQuestion9Head = true;
                         } elseif (isset($application_details->form_name) && $application_details->form_name == 'WH') {
-                            $questionNumber = 6;
+                            $questionNumber = 8;
                             $cert_name = 'Wireman Helper Competency Certificate';
                             $useFormSQuestion9Head = false;
                         } elseif (isset($application_details->form_name) && $application_details->form_name == 'W') {
@@ -2097,7 +2106,7 @@
                         } elseif ($formName === 'W') {
                             $uploadQuestionNo = 9;
                         } elseif ($formName === 'WH') {
-                            $uploadQuestionNo = 7;
+                            $uploadQuestionNo = 9;
                         } elseif ($formName === 'P') {
                             $uploadQuestionNo = 7;
                         } else {
@@ -2252,13 +2261,11 @@
                                     I hereby declare that all the details mentioned above are correct and true to the best of my knowledge.<span class="req">*</span>
                                     <span class="tamil">என் அறிவுக்கு எட்டியவரை மேலே குறிப்பிட்டுள்ள விவரங்கள் யாவும் சரியானவை எனவும் உண்மையானவை எனவும் உறுதி கூறுகிறேன்.</span>
                                 @elseif ($formName === 'W')
-                                    I hereby declare that all the details mentioned above are correct and true to the best of my knowledge.<br>
-                                    I request that I may be granted a Wireman Competency Certificate.
-                                    <span class="tamil">என் அறிவுக்கு எட்டியவரை மேலே குறிப்பிட்டுள்ள விவரங்கள் யாவும் சரியானவை எனவும் உண்மையானவை எனவும் உறுதி கூறுகிறேன். <br>எனக்கு மின்கம்பியாளர் தகுதி சான்றிதழ் எனக்கு வழங்குமாறு வேண்டுகிறேன்.</span>
+                                    I hereby declare that all the details mentioned above are correct and true to the best of my knowledge.
+                                    <span class="tamil">என் அறிவுக்கு எட்டியவரை மேலே குறிப்பிட்டுள்ள விவரங்கள் யாவும் சரியானவை எனவும் உண்மையானவை எனவும் உறுதி கூறுகிறேன்.</span>
                                 @elseif ($formName === 'WH')
-                                    I hereby declare that all the details mentioned above are correct and true to the best of my knowledge.<br>
-                                    I request that I may be granted a Wireman Helper Competency Certificate.
-                                    <span class="tamil">என் அறிவுக்கு எட்டியவரை மேலே குறிப்பிட்டுள்ள விவரங்கள் யாவும் சரியானவை எனவும் உண்மையானவை எனவும் உறுதி கூறுகிறேன். <br>எனக்கு மின்கம்பி உதவியாளர் தகுதி சான்றிதழ் எனக்கு வழங்குமாறு வேண்டுகிறேன்.</span>
+                                    I hereby declare that all the details mentioned above are correct and true to the best of my knowledge.
+                                    <span class="tamil">என் அறிவுக்கு எட்டியவரை மேலே குறிப்பிட்டுள்ள விவரங்கள் யாவும் சரியானவை எனவும் உண்மையானவை எனவும் உறுதி கூறுகிறேன்.</span>
                                 @elseif ($formName === 'P')
                                     I hereby declare that the particulars stated above are correct and true to the best of my knowledge.<span class="req">*</span><br>
                                     I request that I may be granted a Power Generating Station Operation and maintenance Competency Certificate.
@@ -2592,6 +2599,8 @@
             const isSForm = "{{ $application_details->form_name ?? '' }}" === 'S';
             const isWHForm = "{{ $application_details->form_name ?? '' }}" === 'WH';
             const isWOrWHForm = "{{ $application_details->form_name ?? '' }}" === 'W' || isWHForm;
+            const isWOnlyForm = "{{ $application_details->form_name ?? '' }}" === 'W';
+            const isWHDigitization = isWHForm && "{{ strtoupper(trim((string) ($application_details->appl_type ?? ''))) }}" === 'D';
 
             if (educationRows.length >= 5) {
                 $('#education-table').next('.education-error').remove();
@@ -2621,14 +2630,18 @@
                 <td class="edu-serial text-center">${serialNo}</td>
                 <td> 
                     <select class="form-control" name="educational_level[]" required>
-                        <option value="">Select Education</option>
+                        <option value="">${isWHDigitization ? 'Select Trade or Experience' : (isWOnlyForm ? 'Select Trade / Experience' : 'Select Education')}</option>
                         ${isSForm
                             ? '<option value="DEE">Diploma(Electrical Engineering)</option><option value="BEE">B.E(Electrical Engineering)</option><option value="MEE">M.E(Electrical Engineering)</option><option value="AMIE">A pass in AMIE</option><option value="EX">Ex Serviceman</option>'
+                            : (isWHDigitization
+                            ? '<option value="Wireman Helper Examination">Wireman Helper Examination</option>'
                             : (isWHForm
-                                ? '<option value="Up to 8th Standard">Up to 8th Standard</option><option value="Wireman Helper Examination">Wireman Helper Examination</option><option value="ITI Certificate">ITI Certificate</option>'
+                            ? '<option value="Up to 8th Standard">Up to 8th Standard</option><option value="Wireman Helper Examination">Wireman Helper Examination</option><option value="ITI Certificate">ITI Certificate</option>'
+                            : (isWOnlyForm
+                                ? '<option value="NTC">NTC</option><option value="Ex-Serviceman">Ex-Serviceman</option><option value="H to B">H to B</option><option value="SCVT">SCVT</option>'
                                 : (isWOrWHForm
                                 ? '<option value="Up to 8th Standard">Up to 8th Standard</option><option value="Wireman Helper(H) Certificate">Wireman Helper(H) Certificate</option><option value="ITI Certificate">ITI Certificate</option>'
-                                : '<option value="PG">PG</option><option value="UG">UG</option><option value="B.E">B.E</option><option value="M.E">M.E</option>'))}
+                                : '<option value="PG">PG</option><option value="UG">UG</option><option value="B.E">B.E</option><option value="M.E">M.E</option>'))))}
                     </select>
                 </td>
                 <td><input type="text" class="form-control" name="institute_name[]" required></td>
@@ -2985,6 +2998,8 @@
 
         function applyEmploymentType($tr) {
             var t = $tr.find('.work-employment-type').val() || '';
+            /* Self Employed (W/WH): the shared work-experience engine owns this row; do not re-enable its fields. */
+            if (t === 'self_employed') { return; }
             $tr.find('.work-employer-label').text(EMP_LABELS[t] || EMP_LABELS['']);
             $tr.find('.work-employer-req').toggle(!!t);
 
@@ -3354,8 +3369,8 @@
         upload_photo: 'Photo',
         upload_sign: 'Signature',
         pancard_doc: 'PAN Document',
-        educational_level: 'Education Level',
-        institute_name: 'Institute / School Name',
+        educational_level: "{{ $editFormName === 'W' ? 'Trade / Experience' : ($isWhDigitizationEdit ? 'Trade or Experience' : 'Education Level') }}",
+        institute_name: "{{ ($editFormName === 'W' || $isWhDigitizationEdit) ? 'Institute / Organization Name' : 'Institute / School Name' }}",
         month_of_passing: 'Month of Passing',
         year_of_passing: 'Year of Passing',
         education_document: 'Education Document',

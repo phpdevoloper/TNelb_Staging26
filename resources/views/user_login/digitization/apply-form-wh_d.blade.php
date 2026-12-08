@@ -268,8 +268,8 @@
             {{-- ── Card header ── --}}
             <div class="fs-card-header">
                 <div class="header-titles">
-                    <h5>Application for Wireman Helper Competency Certificate</h5>
-                    <h5 class="tamil-title">மின் கம்பி உதவியாளர் தகுதிச் சான்றிதழ் பெறுவதற்கான விண்ணப்பம்</h5>
+                    <h5>Digitization of Wireman Helper Competency Certificate</h5>
+                    <h5 class="tamil-title">மின் கம்பி உதவியாளர் தகுதிச் சான்றிதழை மின்னணுமயமாக்குதல்</h5>
                     <span class="form-badge">FORM - WH / Certificate H</span>
                 </div>
                 <div class="instructions-link">
@@ -310,7 +310,7 @@
                                             <div class="fs-section-tamil">தகப்பனார் பெயர்</div>
                                         </div>
                                     </div>
-                                    <input autocomplete="off" class="form-control" id="Fathers_Name" name="fathers_name" type="text" value="{{ isset($application) ? $application->fathers_name : '' }}" maxlength="80">
+                                    <input autocomplete="off" class="form-control" id="Fathers_Name" name="fathers_name" type="text" value="{{ isset($application) ? $application->fathers_name : '' }}" maxlength="80" placeholder="e.g. Arun Srinivasakannan G">
                                     <span class="error-message text-danger" style="font-size:.78rem;"></span>
                                 </div>
                                 <div class="col-12 col-md-6 mb-2 mt-1">
@@ -344,8 +344,8 @@
                                             <div class="fs-section-tamil">விண்ணப்பதாரர் முகவரி <span style="font-size:.72rem;">(தெளிவாக இருத்தல் வேண்டும்)</span></div>
                                         </div>
                                     </div>
-                                    <textarea rows="3" class="form-control" id="applicants_address" name="applicants_address" maxlength="255">{{Auth::user()->address}}</textarea>
-                                    <span id="applicants_address_error" class="text-danger error" style="font-size:.78rem;"></span>
+                                    {{-- Structured address (shared with apply-form-w_d / apply-form-s_d); applicant_address.js composes the parts into the hidden #applicants_address. --}}
+                                    @include('user_login.partials.applicant-address-fields')
                                 </div>
                                 <div class="col-12 col-md-6">
                                     <div class="fs-dob-age-badge-row">
@@ -400,8 +400,8 @@
                                     <thead>
                                         <tr>
                                             <th rowspan="2">S.No</th>
-                                            <th rowspan="2">Education Level</th>
-                                            <th rowspan="2">Institution/School Name</th>
+                                            <th rowspan="2">Trade or Experience</th>
+                                            <th rowspan="2">Institution/Organization Name</th>
                                             <th colspan="2" class="text-center">Month & Year of Passing</th>
                                             <th rowspan="2">Certificate No</th>
                                             <th class="text-center" rowspan="2">Upload Document<br><span class="file-limit">File type: PDF (Min 5 KB Max 200 KB)</span></th>
@@ -421,10 +421,8 @@
                                             <td class="edu-serial text-center">1</td>
                                             <td>
                                                 <select class="form-control educational-level-select" name="educational_level[]">
-                                                    <option selected disabled>Select Education</option>
-                                                    <option value="Up to 8th Standard">Up to 8th Standard</option>
+                                                    <option selected disabled>Select Trade or Experience</option>
                                                     <option value="Wireman Helper Examination">Wireman Helper Examination</option>
-                                                    <option value="ITI Certificate">ITI Certificate</option>
                                                 </select>
                                             </td>
                                             <td><input type="text" class="form-control" name="institute_name[]" maxlength="80"></td>
@@ -483,70 +481,16 @@
                                 'exp_details' => $exp_details ?? collect(),
                                 'showContractorNotice' => true,
                                 'contractorDetails' => $contractorDetails ?? null,
+                                'showDigitizationNote' => true,
+                                'workFormName' => 'WH',
                             ])
                         </div>
                     </div>
 
-                    {{-- ═══ SECTION 8 — Previous Helper Certificate ═══ --}}
+                    {{-- ═══ SECTION 8 — Upload Documents ═══ --}}
                     <div class="fs-section">
                         <div class="fs-section-header">
                             <span class="fs-section-num">8</span>
-                            <div>
-                                <div class="fs-section-title">Have you applied for and obtained a Certificate of Qualification for Wireman Helper? If yes, please state its number and validity.</div>
-                                <div class="fs-section-tamil">இதற்கு முன்னாள் விண்ணப்பம் செய்து மின் கம்பி உதவியாளர் தகுதி சான்றிதழ் பெறப்பட்டுள்ளதா? ஆம் என்றால் அதன் எண் மற்றும் செல்லத்தக்க காலம் குறிப்பிடுக</div>
-                            </div>
-                        </div>
-                        <div class="fs-section-body">
-                            @php
-                                $oldCertNo    = trim((string) request('old_cert_no', ''));
-                                $oldExpiryRaw = trim((string) request('old_expiry_date', ''));
-                                $oldExpiry    = $oldExpiryRaw !== '' ? \Carbon\Carbon::parse($oldExpiryRaw)->format('Y-m-d') : '';
-                                $hasOldPrefill = $oldCertNo !== '';
-                            @endphp
-                            <div class="fs-radio-group mb-2">
-                                <div class="form-check form-check-inline">
-                                    <input class="form-check-input toggle-details" type="radio" name="wireman_license" id="wireman_license_yes" data-target="#previously_details" value="yes" {{ $hasOldPrefill ? 'checked' : '' }}>
-                                    <label class="form-check-label" for="wireman_license_yes">Yes</label>
-                                </div>
-                                <div class="form-check form-check-inline">
-                                    <input class="form-check-input toggle-details" type="radio" name="wireman_license" id="wireman_license_no" data-target="#previously_details" value="no" {{ $hasOldPrefill ? '' : 'checked' }}>
-                                    <label class="form-check-label" for="wireman_license_no">No</label>
-                                </div>
-                            </div>
-                            <div id="previously_details" class="fs-toggle-panel" style="display:{{ $hasOldPrefill ? 'block' : 'none' }};">
-                                <div class="row g-2 align-items-end">
-                                    <div class="col-12 col-md-3">
-                                        <div class="fs-field-label">Certificate Number <span class="req">*</span><span class="text-muted" style="font-size:.75rem;font-weight:400;">(eg. H1234)</span></div>
-                                        <input autocomplete="off" class="form-control verify-input" id="previously_number_h" name="competency_certificate_no" type="text" data-type="helper" data-error="#licenseError" data-msg="#license_message" placeholder="Certificate Number" data-is_verify="0" maxlength="80" value="{{ $oldCertNo }}">
-                                        <input type="hidden" id="cert_verify" name="cert_verify" value="0">
-                                        <span id="verify_result"></span>
-                                        <span id="licenseError" class="text-danger" style="font-size:.78rem;"></span>
-                                        <span id="license_message" class="mt-1"></span>
-                                    </div>
-                                    <div class="col-12 col-md-3">
-                                        <div class="fs-field-label">Date of First Issue <span class="req">*</span></div>
-                                        <input autocomplete="off" class="form-control verify-issue-date" id="previously_issue_date_h" name="certificate_issue_date" type="date" data-error="#previouslyIssueDateError" value="">
-                                        <span id="previouslyIssueDateError" class="text-danger" style="font-size:.78rem;"></span>
-                                    </div>
-                                    <div class="col-12 col-md-3">
-                                        <div class="fs-field-label">Date of Expiry <span class="req">*</span></div>
-                                        <input autocomplete="off" class="form-control verify-date" id="previously_date_h" name="certificate_date" type="date" data-error="#dateError" value="{{ $oldExpiry }}">
-                                        <span id="dateError" class="text-danger" style="font-size:.78rem;"></span>
-                                    </div>
-                                    <div class="col-12 col-md-2">
-                                        <button type="button" class="btn-verify verify-btn" id="verify_form_wh" data-type="helper" data-url="{{ route('verifylicense') }}">
-                                            <i class="fa fa-check-circle"></i> Verify
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- ═══ SECTION 9 — Upload Documents ═══ --}}
-                    <div class="fs-section">
-                        <div class="fs-section-header">
-                            <span class="fs-section-num">9</span>
                             <div>
                                 <div class="fs-section-title">Upload Documents <span class="section-req">*</span></div>
                                 <div class="fs-section-tamil">ஆவணங்களைப் பதிவேற்றவும்</div>
@@ -641,9 +585,9 @@
                             <input type="checkbox" id="declarationCheckbox" required {{ isset($application) ? 'checked' : '' }}>
                             <span class="checkmark"></span>
                             <div class="decl-text">
-                                I hereby declare that all the details mentioned above are correct and true to the best of my knowledge.<br>
-                                I request that I may be granted a Wireman Helper Competency Certificate.<span class="req">*</span>
-                                <span class="tamil">என் அறிவுக்கு எட்டியவரை மேலே குறிப்பிட்டுள்ள விவரங்கள் யாவும் சரியானவை எனவும் உண்மையானவை எனவும் உறுதி கூறுகிறேன்.<br>எனக்கு மின்கம்பி உதவியாளர் தகுதி சான்றிதழ் எனக்கு வழங்குமாறு வேண்டுகிறேன்.</span>
+                                I hereby declare that all the details mentioned above are correct and true to the best of my knowledge
+                                <span class="req">*</span>
+                                <span class="tamil">என் அறிவுக்கு எட்டியவரை மேலே குறிப்பிட்டுள்ள விவரங்கள் யாவும் சரியானவை எனவும் உண்மையானவை எனவும் உறுதி கூறுகிறேன்.</span>
                             </div>
                         </label>
                         <span id="checkboxError" class="text-danger mt-2 d-block" style="display:none!important;font-size:.82rem;">Please check the declaration box before proceeding.</span>
@@ -693,7 +637,8 @@
         <div class="prv-header">
             <div class="prv-header-left">
                 <h5><i class="fa fa-file-text-o"></i> Application Preview <span class="prv-badge">FORM - WH / Certificate H</span></h5>
-                <div class="prv-subtitle">Please verify all your details before proceeding to payment</div>
+                <div class="prv-subtitle">Confirm every section carefully before submitting the application. Use Back to Edit if anything needs correction.</div>
+                <div class="prv-subtitle">விண்ணப்பத்தைச் சமர்ப்பிக்கும் முன் ஒவ்வொரு பகுதியையும் கவனமாகச் சரிபார்க்கவும். ஏதேனும் திருத்தம் தேவைப்பட்டால், Back to Edit என்பதைப் பயன்படுத்தவும்.</div>
             </div>
             <button class="prv-close" onclick="closePreviewModal();if(typeof window._prvResolve==='function'){window._prvResolve(false);window._prvResolve=null;}" title="Close preview">&times;</button>
         </div>
@@ -730,14 +675,13 @@
                 <div class="prv-section-body p-0">
                     <div style="overflow-x:auto;">
                         <table class="prv-table">
-                            <thead><tr><th>S.No</th><th>Education Level</th><th>Institution / School Name</th><th>Month</th><th>Year</th><th>Certificate No</th><th>Document</th></tr></thead>
+                            <thead><tr><th>S.No</th><th>Trade or Experience</th><th>Institution/Organization Name</th><th>Month</th><th>Year</th><th>Certificate No</th><th>Document</th></tr></thead>
                             <tbody id="prv_edu_body"><tr><td colspan="7" class="text-center text-muted py-3">—</td></tr></tbody>
                         </table>
                     </div>
                 </div>
             </div>
             <div class="prv-section">
-                <div class="prv-section-hd"><span class="prv-section-num prv-section-num--sub">7a</span><span class="prv-section-title">Previous and Current Work Experience</span></div>
                 <div class="prv-section-body p-0">
                     <div style="overflow-x:auto;">
                         <table class="prv-table" id="prv_work_table_previous">
@@ -785,23 +729,7 @@
                 </div>
             </div>
             <div class="prv-section">
-                <div class="prv-section-hd"><span class="prv-section-num">8</span><span class="prv-section-title">Previously Obtained Wireman Helper Certificate</span></div>
-                <div class="prv-section-body">
-                    <div class="d-flex align-items-center gap-2 mb-2">
-                        <span style="font-size:.8rem;color:#5a7299;font-weight:600;">Certificate Obtained:</span>
-                        <span id="prv_cert_yn">—</span>
-                    </div>
-                    <div id="prv_cert_details_block" style="display:none;">
-                        <div class="row">
-                            <div class="col-12 col-sm-4"><div class="prv-field mb-1"><div class="prv-label">Certificate No</div><div class="prv-value" id="prv_cert_no">—</div></div></div>
-                            <div class="col-12 col-sm-4"><div class="prv-field mb-1"><div class="prv-label">Date of First Issue</div><div class="prv-value" id="prv_cert_issue_date">—</div></div></div>
-                            <div class="col-12 col-sm-4"><div class="prv-field mb-1"><div class="prv-label">Date of Expiry</div><div class="prv-value" id="prv_cert_expiry_date">—</div></div></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="prv-section">
-                <div class="prv-section-hd"><span class="prv-section-num">9</span><span class="prv-section-title">Identity &amp; Uploaded Documents</span></div>
+                <div class="prv-section-hd"><span class="prv-section-num">8</span><span class="prv-section-title">Identity &amp; Uploaded Documents</span></div>
                 <div class="prv-section-body">
                     <div class="row align-items-center">
                         <div class="col-5 col-md-3"><div class="prv-field mb-0"><div class="prv-label">PAN Card Number</div><div class="prv-value" id="prv_pan">—</div></div></div>
@@ -820,6 +748,8 @@
 
 <footer class="main-footer">
     @include('include.footer')
+    {{-- Structured applicant address (section 4); needs jQuery from the footer. --}}
+    <script src="{{ url('assets/js/applicant_address.js') }}?v={{ filemtime(public_path('assets/js/applicant_address.js')) }}"></script>
     <script src="{{ url('assets/js/digitization_wh.js') }}?v={{ filemtime(public_path('assets/js/digitization_wh.js')) }}"></script>
     <script>
         window.showContractorDetails = window.showContractorDetails || function (details) {
@@ -968,53 +898,6 @@
     </script>
 
     <script>
-        const licenseError = document.getElementById('licenseError');
-
-        $('#previously_number_h').on('keyup', function() {
-            const value = $(this).val().trim().toUpperCase();
-            $(this).val(value);
-            const regex = /^(H|LWH)\d+$/;
-            licenseError.textContent = '';
-            if (value === '') { licenseError.textContent = 'Certificate Number is Required'; return; }
-            if (!regex.test(value)) { licenseError.textContent = 'Invalid Certificate Number'; } else { licenseError.textContent = ''; }
-        });
-
-        $('#previously_date_h').on('change', function() {
-            $('#dateError').text('');
-        });
-
-        $('#verify_form_wh').on('click', function() {
-            const licenseNumber = $('#previously_number_h').val().trim().toUpperCase();
-            const date = $('#previously_date_h').val().trim();
-            const regex = /^(H|LWH)\d+$/;
-            licenseError.textContent = '';
-            $('#dateError').text('');
-            let isValid = true;
-            if (licenseNumber === '' || !regex.test(licenseNumber)) { licenseError.textContent = 'Enter a valid Certificate Number'; isValid = false; }
-            if (date === '') { $('#dateError').text('Date is required'); isValid = false; } else {
-                const regexDate = /^(\d{4})-(\d{2})-(\d{2})$/;
-                const parts = date.match(regexDate);
-                if (!parts) { $('#dateError').text('Enter a valid date'); isValid = false; } else {
-                    const year = parseInt(parts[1],10), month = parseInt(parts[2],10)-1, day = parseInt(parts[3],10);
-                    const checkDate = new Date(year, month, day);
-                    if (checkDate.getFullYear() !== year || checkDate.getMonth() !== month || checkDate.getDate() !== day || year < 1800) { $('#dateError').text('Enter a valid date'); isValid = false; }
-                }
-            }
-            if (!isValid) return;
-            $.ajax({
-                url: "{{ route('verifylicense') }}", method: "POST",
-                data: { license_number: licenseNumber, date: date, _token: $('meta[name="csrf-token"]').attr("content") },
-                success: function(response) {
-                    let $msgBox = $("#license_message"), $licenseNumber = $('#cert_verify');
-                    if (response.exists) { $licenseNumber.val('1'); $msgBox.removeClass("text-danger").addClass("text-success").html("&#10004; License verified."); }
-                    else { $licenseNumber.val('0'); $msgBox.removeClass("text-success").addClass("text-danger").html("&#10060; License not found."); }
-                },
-                error: function() { $("#license_message").removeClass("text-success").addClass("text-danger").html("🚫 Error verifying license. Try again."); }
-            });
-        });
-    </script>
-
-    <script>
         document.addEventListener("click", function(e) {
             let container = document.getElementById("education-container");
             let educationRows = container.querySelectorAll(".education-fields");
@@ -1034,10 +917,8 @@
                 newRow.innerHTML = `
 <td class="edu-serial text-center">${educationRows.length + 1}</td>
 <td><select class="form-control" name="educational_level[]" required>
-    <option selected disabled>Select Education</option>
-    <option value="Up to 8th Standard">Up to 8th Standard</option>
+    <option selected disabled>Select Trade or Experience</option>
     <option value="Wireman Helper Examination">Wireman Helper Examination</option>
-    <option value="ITI Certificate">ITI Certificate</option>
 </select></td>
 <td><input type="text" class="form-control" name="institute_name[]" maxlength="80" required></td>
 <td><select name="month_of_passing[]" class="form-control" required>
@@ -1188,15 +1069,6 @@
         } else {
             var wBodyCur = document.getElementById('prv_work_body_current');
             if (wBodyCur) { wBodyCur.innerHTML = '<tr><td colspan="12" class="text-center text-muted py-3">—</td></tr>'; }
-        }
-        // Section 8 — Previous Certificate (H)
-        var certYes=document.getElementById('wireman_license_yes'),isY=certYes&&certYes.checked;
-        var yn=document.getElementById('prv_cert_yn');if(yn)yn.innerHTML=isY?'<span class="prv-badge-yes">Yes</span>':'<span class="prv-badge-no">No</span>';
-        var cb=document.getElementById('prv_cert_details_block');if(cb)cb.style.display=isY?'':'none';
-        if(isY){
-            setValWH('prv_cert_no',(document.getElementById('previously_number_h')||{}).value||'');
-            setValWH('prv_cert_issue_date',fmtDateWH((document.getElementById('previously_issue_date_h')||{}).value||''));
-            setValWH('prv_cert_expiry_date',fmtDateWH((document.getElementById('previously_date_h')||{}).value||''));
         }
         // Photo & Sign
         var pw=document.getElementById('prv_photo_wrap'),ps=document.getElementById('photo_preview');

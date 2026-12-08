@@ -14,6 +14,7 @@
         'retired_employee' => 'Retired Employee',
         'govt_organisation' => 'Govt organisation',
         'apprenticeship' => 'Apprenticeship',
+        'self_employed' => 'Self Employed',
         'board_member_tnelb' => 'Board Member / Ex. Board Member',
     ];
     $natureLabels = [

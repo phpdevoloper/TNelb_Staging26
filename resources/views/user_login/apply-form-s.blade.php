@@ -1021,7 +1021,7 @@
         background: #f1f3f5; pointer-events: none; opacity: .55;
     }
     .work-card-field-hint {
-        font-size: .62rem; color: var(--wx-muted);
+        font-size: .62rem; color: #28a745;
         display: inline-flex; align-items: center; gap: 4px; line-height: 1.2;
     }
     .work-card-field-hint i { font-size: .64rem; }

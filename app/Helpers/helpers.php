@@ -698,11 +698,12 @@ if (!function_exists('competency_media_url')) {
 if (! function_exists('form_s_encode_contractor_emp_cate')) {
     /**
      * Persist Electrical contractor grade + licence in cc_exp.emp_cate as GRADE||LICENCE.
+     * The licence is letters/digits in capitals (App\Services\Competency\WorkLicenceNumber::normalise).
      */
     function form_s_encode_contractor_emp_cate(?string $category, ?string $licence): ?string
     {
         $category = $category !== null ? trim($category) : '';
-        $licence = $licence !== null ? preg_replace('/\D+/', '', $licence) : '';
+        $licence = \App\Services\Competency\WorkLicenceNumber::normalise($licence);
         if ($category === '' && $licence === '') {
             return null;
         }
@@ -732,7 +733,7 @@ if (! function_exists('form_s_decode_contractor_emp_cate')) {
 
             return [
                 'category' => trim((string) ($parts[0] ?? '')),
-                'licence' => preg_replace('/\D+/', '', (string) ($parts[1] ?? '')),
+                'licence' => \App\Services\Competency\WorkLicenceNumber::normalise((string) ($parts[1] ?? '')),
             ];
         }
         if (preg_match('/^(ESA|EA|ESB|EB)\s*,\s*(\d+)\s*$/i', $stored, $m)) {

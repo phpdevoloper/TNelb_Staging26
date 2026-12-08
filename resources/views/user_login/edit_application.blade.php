@@ -1037,7 +1037,7 @@
                     @if($editTamilTitle)
                         <h5 class="tamil-title">{{ $editTamilTitle }}@if($editApplTypeTa) - {{ $editApplTypeTa }}@endif</h5>
                     @endif
-                    <span class="form-badge">FORM - {{ $editFormName }} / Certificate {{ $editLicenseName }}</span>
+                    <span class="form-badge">FORM - {{ $editFormName }}@if (!in_array($editFormName, ['W', 'WH'], true)) / Certificate {{ $editLicenseName }}@endif</span>
                     <h5 class="draft-title">Draft Application</h5>
                 </div>
             </div>
@@ -1256,7 +1256,7 @@
                                 <div class="row mt-3">
                                     <div class="col-12 col-md-6 mb-3 mb-md-0">
                                         <div class="fs-field-head">
-                                            <span class="fs-field-num">{{ $hasApplicantEmail ? '4' : '3' }}</span>
+                                            <span class="fs-field-num">4</span>
                                             <div class="fs-field-head-text">
                                                 <div class="fs-field-label">Applicant Address <span class="req">*</span> <span style="font-weight:400;font-size:.78rem;">(To be clear)</span></div>
                                                 <div class="fs-field-tamil">விண்ணப்பதாரர் முகவரி <span style="font-size:.72rem;">(தெளிவாக இருத்தல் வேண்டும்)</span></div>
@@ -1307,9 +1307,13 @@
                             'eduDocRemovable' => true,
                         ])
                     @else
+                    @php
+                        $isWhDigitizationEdit = (($application_details->form_name ?? '') === 'WH')
+                            && strtoupper(trim((string) ($application_details->appl_type ?? ''))) === 'D';
+                    @endphp
                     <div class="fs-section">
                         <div class="fs-section-header">
-                            <span class="fs-section-num">{{ $formName === 'S' ? 6 : 5 }}</span>
+                            <span class="fs-section-num">6</span>
                             <div>
                                 <div class="fs-section-title">
                                     {{ ($formName ?? '') === 'S'
@@ -1323,276 +1327,275 @@
                         </div>
                         <div class="fs-section-body">
                             <div class="table-responsive">
-                                                <table class="table table-bordered {{ (isset($application_details->form_name) && $application_details->form_name == 'S') ? '' : 'table-striped' }}"
-                                                    id="education-table">
-                                                    <thead>
-                                                        <tr>
-                                                            <th rowspan="2">S.No</th>
-                                                            <th rowspan="2">Education Level</th>
-                                                            <th rowspan="2">Institution/School Name</th>
-                                                            <th colspan="2" class="text-center">Year of Passing</th>
-                                                            <th rowspan="2">Certificate No</th>
-                                                            <th class="text-center" rowspan="2">Upload Document
-                                                                <br><span class="file-limit text-success small">File type: PDF(Min 5 KB To Max 200 KB)</span>
-                                                            </th>
-                                                            <th class="text-center p-1" rowspan="2">
-                                                                <div class="form-s-actions-stack">
-                                                                    <button type="button"
-                                                                        class="btn-tbl-add add-more add-more-education py-1 px-2" title="Add row">
-                                                                        <i class="fa fa-plus"></i>
-                                                                    </button>
-                                                                </div>
-                                                            </th>
-                                                        </tr>
-                                                        <tr>
-                                                            <th class="text-center">Month</th>
-                                                            <th class="text-center">Year</th>
-                                                        </tr>
-                                                    </thead>
-                                                    <tbody id="education-container">
-                                                        {{-- @php
-                                                            var_dump($edu_details->isEmpty());die;
-                                                        @endphp --}}
-                                                        @if ($edu_details->isNotEmpty())
-                                                        @foreach ($edu_details as $edu_details)
-                                                        @php
-                                                            $isExistingRenewEdu = $isRenewalDraftEdit && !empty($edu_details->id);
-                                                        @endphp
-                                                        <tr class="education-fields text-center{{ $isExistingRenewEdu ? ' fs-renew-existing-edu' : '' }}" data-edu-index="{{ $loop->index }}"@if($isExistingRenewEdu) data-renew-locked="1"@endif>
-                                                            <td class="edu-serial text-center">{{ $loop->iteration }}</td>
-                                                            <td>
-                                                                @php $formName = $application_details->form_name ?? ''; @endphp
-                                                                <select class="form-control" name="educational_level[]">
-                                                                    <option disabled {{ empty($edu_details->educational_level) ? 'selected' : '' }}>Select Education</option>
-                                                                    @if ($formName === 'S')
-                                                                        <option value="DEE" {{ $edu_details->educational_level == 'DEE' ? 'selected' : '' }}>Diploma(Electrical Engineering)</option>
-                                                                        <option value="BEE" {{ $edu_details->educational_level == 'BEE' ? 'selected' : '' }}>B.E(Electrical Engineering)</option>
-                                                                        <option value="MEE" {{ $edu_details->educational_level == 'MEE' ? 'selected' : '' }}>M.E(Electrical Engineering)</option>
-                                                                        <option value="AMIE" {{ $edu_details->educational_level == 'AMIE' ? 'selected' : '' }}>A pass in AMIE</option>
-                                                                        <option value="EX" {{ $edu_details->educational_level == 'EX' ? 'selected' : '' }}>Ex Serviceman</option>
-                                                                    @elseif ($formName === 'W')
-                                                                        <option value="NTC" {{ $edu_details->educational_level == 'NTC' ? 'selected' : '' }}>NTC</option>
-                                                                        <option value="Provisional" {{ $edu_details->educational_level == 'Provisional' ? 'selected' : '' }}>Provisional</option>
-                                                                        <option value="Ex-Serviceman" {{ $edu_details->educational_level == 'Ex-Serviceman' ? 'selected' : '' }}>Ex-Serviceman</option>
-                                                                        <option value="H to B" {{ $edu_details->educational_level == 'H to B' ? 'selected' : '' }}>H to B</option>
-                                                                        <option value="SCVT" {{ $edu_details->educational_level == 'SCVT' ? 'selected' : '' }}>SCVT</option>
-                                                                    @elseif ($formName === 'WH')
-                                                                        <option value="Up to 8th Standard" {{ $edu_details->educational_level == 'Up to 8th Standard' ? 'selected' : '' }}>Up to 8th Standard</option>
-                                                                        <option value="Wireman Helper Examination" {{ $edu_details->educational_level == 'Wireman Helper Examination' ? 'selected' : '' }}>Wireman Helper Examination</option>
-                                                                        <option value="ITI Certificate" {{ $edu_details->educational_level == 'ITI Certificate' ? 'selected' : '' }}>ITI Certificate</option>
-                                                                    @elseif ($formName === 'P')
-                                                                        <option value="BEM" {{ $edu_details->educational_level == 'BEM' ? 'selected' : '' }}>B.E(Mechanical)</option>
-                                                                        <option value="BEE" {{ $edu_details->educational_level == 'BEE' ? 'selected' : '' }}>B.E(Electrical)</option>
-                                                                        <option value="DiplomaM" {{ $edu_details->educational_level == 'DiplomaM' ? 'selected' : '' }}>Diploma(Mechanical)</option>
-                                                                        <option value="DiplomaE" {{ $edu_details->educational_level == 'DiplomaE' ? 'selected' : '' }}>Diploma(Electrical)</option>
-                                                                    @else
-                                                                        <option value="PG" {{ $edu_details->educational_level == 'PG' ? 'selected' : '' }}>PG</option>
-                                                                        <option value="UG" {{ $edu_details->educational_level == 'UG' ? 'selected' : '' }}>UG</option>
-                                                                        <option value="B.E" {{ $edu_details->educational_level == 'B.E' ? 'selected' : '' }}>B.E</option>
-                                                                        <option value="M.E" {{ $edu_details->educational_level == 'M.E' ? 'selected' : '' }}>M.E</option>
-                                                
-                                                                    @endif
-                                                                </select>
-                                                            </td>
-                                                            @php
-                                                                $isWH = (isset($application_details->form_name) && $application_details->form_name === 'WH');
-                                                                $isDraft = isset($application_details->payment_status) && strtolower(trim((string) $application_details->payment_status)) === 'draft';
-                                                                $isWhHelperExam = trim((string) ($edu_details->educational_level ?? '')) === 'Wireman Helper Examination';
-                                                                $instituteDisplayValue = !empty(trim((string) ($edu_details->institute_name ?? '')))
-                                                                    ? $edu_details->institute_name
-                                                                    : ($isDraft && $isWH && $isWhHelperExam ? 'Dept of Employment & Training' : '');
-                                                            @endphp
-                                                            <td><input type="text" class="form-control" name="institute_name[]" value="{!! e($instituteDisplayValue) !!}"></td>
-                                                            <td>
-                                                                <select name="month_of_passing[]" class="form-control">
-                                                                    <option value="">Select Month</option>
-                                                                    <option value="01" {{ ($edu_details->month_passing ?? '') == '01' ? 'selected' : '' }}>Jan</option>
-                                                                    <option value="02" {{ ($edu_details->month_passing ?? '') == '02' ? 'selected' : '' }}>Feb</option>
-                                                                    <option value="03" {{ ($edu_details->month_passing ?? '') == '03' ? 'selected' : '' }}>Mar</option>
-                                                                    <option value="04" {{ ($edu_details->month_passing ?? '') == '04' ? 'selected' : '' }}>Apr</option>
-                                                                    <option value="05" {{ ($edu_details->month_passing ?? '') == '05' ? 'selected' : '' }}>May</option>
-                                                                    <option value="06" {{ ($edu_details->month_passing ?? '') == '06' ? 'selected' : '' }}>Jun</option>
-                                                                    <option value="07" {{ ($edu_details->month_passing ?? '') == '07' ? 'selected' : '' }}>Jul</option>
-                                                                    <option value="08" {{ ($edu_details->month_passing ?? '') == '08' ? 'selected' : '' }}>Aug</option>
-                                                                    <option value="09" {{ ($edu_details->month_passing ?? '') == '09' ? 'selected' : '' }}>Sep</option>
-                                                                    <option value="10" {{ ($edu_details->month_passing ?? '') == '10' ? 'selected' : '' }}>Oct</option>
-                                                                    <option value="11" {{ ($edu_details->month_passing ?? '') == '11' ? 'selected' : '' }}>Nov</option>
-                                                                    <option value="12" {{ ($edu_details->month_passing ?? '') == '12' ? 'selected' : '' }}>Dec</option>
-                                                                </select>
-                                                            </td>
-                                                            <td>
-                                                                <select name="year_of_passing[]" class="form-control">
-                                                                    <option value="0" disabled {{ empty($edu_details->year_of_passing) ? 'selected' : '' }}>Select Year</option>
-                                                                    @php
-                                                                        $currentYear = date('Y');
-                                                                    @endphp
-                                                                    @for ($year = $currentYear; $year >= 1900; $year--)
-                                                                        <option value="{{ $year }}" {{ $edu_details->year_of_passing == $year ? 'selected' : '' }}>
-                                                                            {{ $year }}
-                                                                        </option>
-                                                                    @endfor
-                                                                </select>
-                                                            </td>
-                                                            <td>
-                                                                <input type="text"
-                                                                    class="form-control certificate-input"
-                                                                    name="certificate_no[]"
-                                                                    maxlength="20"
-                                                                    required
-                                                                    value="{{ $edu_details->certificate_no ?? $edu_details->percentage ?? '' }}">
-                                                                <span class="error text-danger certificate-error"></span>
-                                                            </td>
-                                                            <td>
-                                                                <div class="file-section text-center">
-                                                                    @if (!empty($edu_details->upload_document))
-                                                                        <div class="edu-doc-container d-flex align-items-center justify-content-center">
-                                                                            <a class="text-primary" href="{{ competency_document_url($edu_details->upload_document, 'education', (int) ($edu_details->id ?? 0), 'certificate', [(int) ($application_details->id ?? 0)]) }}" target="_blank">
-                                                                                <i class="fa fa-file-pdf-o" style="color: red"></i> View Document
-                                                                            </a>
-                                                                            @unless($isExistingRenewEdu)
-                                                                            <button type="button" class="btn btn-sm btn-danger ml-2 remove-doc_edu_confirm">Remove</button>
-                                                                            @endunless
-                                                                        </div>
-                                                                        <div class="edu-doc-input d-none">
-                                                                            <div class="form-s-file-upload-wrap form-s-file-upload-wrap--combined" data-upload-kind="education">
-                                                                                <input type="file" class="form-control" name="education_document[{{ $loop->index }}]" accept="{{ (isset($application_details->form_name) && $application_details->form_name == 'S') ? '.pdf,application/pdf' : '.pdf,application/pdf,image/jpeg,image/png' }}">
-                                                                            </div>
-                                                                        </div>
-                                                                    @else
-                                                                        <div class="form-s-file-upload-wrap form-s-file-upload-wrap--combined" data-upload-kind="education">
-                                                                            <input type="file" class="form-control" name="education_document[{{ $loop->index }}]" accept="{{ (isset($application_details->form_name) && $application_details->form_name == 'S') ? '.pdf,application/pdf' : '.pdf,application/pdf,image/jpeg,image/png' }}">
-                                                                        </div>
-                                                                    @endif
-                                                                </div>
-                                                            </td>
-
-                                                            <td class="form-s-actions-cell text-center p-1">
-                                                                <div class="form-s-actions-stack">
-                                                                    @unless($isExistingRenewEdu)
-                                                                    <button type="button" class="btn btn-danger btn-sm remove-education remove_edu py-1 px-2" data-edu_id = "{{ $edu_details->id }}" data-url= "{{ route('delete_education') }}" title="Remove row">
-                                                                        <i class="fa fa-trash-o"></i>
-                                                                    </button>
-                                                                    @endunless
-                                                                </div>
-                                                                <!-- Keep IDs inside a cell to avoid invalid table markup causing dropped/misaligned inputs -->
-                                                                <input type="hidden" name="edu_id[]" value="{{ $edu_details->id }}">
-                                                                <input type="hidden" name="existing_document[]" value="{{ $edu_details->upload_document }}">
-                                                                <input type="hidden" class="removed-document-edu" name="removed_document[]" value="0">
-                                                            </td>
-                                                        </tr>
-                                                        @endforeach
-                                                        @else
-                                                        <tr class="education-fields text-center" data-edu-index="0">
-                                                            <td class="edu-serial text-center">1</td>
-                                                            <td>
-                                                                @php $formName = $application_details->form_name ?? ''; @endphp
-                                                                <select class="form-control" name="educational_level[]">
-                                                                    <option selected disabled>Select Education</option>
-                                                                    @if ($formName === 'S')
-                                                                        <option value="DEE">Diploma(Electrical Engineering)</option>
-                                                                        <option value="BEE">B.E(Electrical Engineering)</option>
-                                                                        <option value="MEE">M.E(Electrical Engineering)</option>
-                                                                        <option value="AMIE">A pass in AMIE</option>
-                                                                        <option value="EX">Ex Serviceman</option>
-                                                                    @elseif ($formName === 'W')
-                                                                        <option value="NTC">NTC</option>
-                                                                        <option value="Provisional">Provisional</option>
-                                                                        <option value="Ex-Serviceman">Ex-Serviceman</option>
-                                                                        <option value="H to B">H to B</option>
-                                                                        <option value="SCVT">SCVT</option>
-                                                                    @elseif ($formName === 'WH')
-                                                                        <option value="Up to 8th Standard">Up to 8th Standard</option>
-                                                                        <option value="Wireman Helper Examination">Wireman Helper Examination</option>
-                                                                        <option value="ITI Certificate">ITI Certificate</option>
-                                                                    @elseif ($formName === 'P')
-                                                                        <option value="BEM">B.E(Mechanical)</option>
-                                                                        <option value="BEE">B.E(Electrical)</option>
-                                                                        <option value="DiplomaM">Diploma(Mechanical)</option>
-                                                                        <option value="DiplomaE">Diploma(Electrical)</option>
-                                                                    @else
-                                                                        <option value="PG">PG</option>
-                                                                        <option value="UG">UG</option>
-                                                                        <option value="B.E">B.E</option>
-                                                                        <option value="M.E">M.E</option>
-                                                                        <option value="Diploma">Diploma</option>
-                                                                        <option value="+2">+2</option>
-                                                                        <option value="10">10</option>
-                                                                    @endif
-                                                                </select>
-                                                            </td>
-                                                            @php
-                                                                $defaultInstituteForEmptyRow = '';
-                                                            @endphp
-                                                            <td><input type="text" class="form-control" name="institute_name[]" value="{!! e($defaultInstituteForEmptyRow) !!}"></td>
-                                                            <td>
-                                                                <select name="month_of_passing[]" class="form-control">
-                                                                    <option value="">Select Month</option>
-                                                                    <option value="01">Jan</option>
-                                                                    <option value="02">Feb</option>
-                                                                    <option value="03">Mar</option>
-                                                                    <option value="04">Apr</option>
-                                                                    <option value="05">May</option>
-                                                                    <option value="06">Jun</option>
-                                                                    <option value="07">Jul</option>
-                                                                    <option value="08">Aug</option>
-                                                                    <option value="09">Sep</option>
-                                                                    <option value="10">Oct</option>
-                                                                    <option value="11">Nov</option>
-                                                                    <option value="12">Dec</option>
-                                                                </select>
-                                                            </td>
-                                                            <td>
-                                                                <select name="year_of_passing[]" class="form-control">
-                                                                    <option value="0">Select Year</option>
-                                                                    @php
-                                                                        $currentYear = date('Y');
-                                                                    @endphp
-                                                                    @for ($year = $currentYear; $year >= 1900; $year--)
-                                                                        <option value="{{ $year }}">{{ $year }}</option>
-                                                                    @endfor
-                                                                </select>
-                                                            </td>
-                                                            <td>
-                                                                <input type="text"
-                                                                    class="form-control certificate-input"
-                                                                    name="certificate_no[]"
-                                                                    maxlength="20"
-                                                                    required>
-                                                                <span class="error text-danger certificate-error"></span>
-                                                            </td>
-                                                            <td>
-                                                                <div class="form-s-file-upload-wrap form-s-file-upload-wrap--combined" data-upload-kind="education">
-                                                                    <input type="file" class="form-control" name="education_document[0]" accept="{{ (isset($application_details->form_name) && $application_details->form_name == 'S') ? '.pdf,application/pdf' : '.pdf,application/pdf,image/jpeg,image/png' }}">
-                                                                </div>
-                                                            </td>
-                                                            <td class="form-s-actions-cell text-center p-1">
-                                                                <div class="form-s-actions-stack">
-                                                                    <button type="button" class="btn btn-danger btn-sm remove-education py-1 px-2" title="Remove row">
-                                                                        <i class="fa fa-trash-o"></i>
-                                                                    </button>
-                                                                </div>
-                                                                <input type="hidden" name="edu_id[]" value="">
-                                                                <input type="hidden" name="existing_document[]" value="">
-                                                                <input type="hidden" class="removed-document-edu" name="removed_document[]" value="0">
-                                                            </td>
-                                                        </tr>
+                                <table class="table table-bordered {{ (isset($application_details->form_name) && $application_details->form_name == 'S') ? '' : 'table-striped' }}"
+                                    id="education-table">
+                                    <thead>
+                                        <tr>
+                                            <th rowspan="2">S.No</th>
+                                            <th rowspan="2">{{ $formName === 'W' ? 'Trade / Experience' : ($isWhDigitizationEdit ? 'Trade or Experience' : 'Education Level') }}</th>
+                                            <th rowspan="2">{{ ($editFormName === 'W' || $isWhDigitizationEdit) ? 'Institution / Organization Name' : 'Institution/School Name' }}</th>
+                                            <th colspan="2" class="text-center">{{ in_array($editFormName, ['W', 'WH'], true) ? 'Month & Year of Passing' : 'Year of Passing' }}</th>
+                                            <th rowspan="2">Certificate No</th>
+                                            <th class="text-center" rowspan="2">Upload Document
+                                                <br><span class="file-limit text-success small">File type: PDF(Min 5 KB To Max 200 KB)</span>
+                                            </th>
+                                            <th class="text-center p-1" rowspan="2">
+                                                <div class="form-s-actions-stack">
+                                                    <button type="button"
+                                                        class="btn-tbl-add add-more add-more-education py-1 px-2" title="Add row">
+                                                        <i class="fa fa-plus"></i>
+                                                    </button>
+                                                </div>
+                                            </th>
+                                        </tr>
+                                        <tr>
+                                            <th class="text-center">Month</th>
+                                            <th class="text-center">Year</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="education-container">
+                                        @if ($edu_details->isNotEmpty())
+                                        @foreach ($edu_details as $edu_details)
+                                        @php
+                                            $isExistingRenewEdu = $isRenewalDraftEdit && !empty($edu_details->id);
+                                        @endphp
+                                        <tr class="education-fields text-center{{ $isExistingRenewEdu ? ' fs-renew-existing-edu' : '' }}" data-edu-index="{{ $loop->index }}"@if($isExistingRenewEdu) data-renew-locked="1"@endif>
+                                            <td class="edu-serial text-center">{{ $loop->iteration }}</td>
+                                            <td>
+                                                @php $formName = $application_details->form_name ?? ''; @endphp
+                                                <select class="form-control" name="educational_level[]">
+                                                    <option disabled {{ empty($edu_details->educational_level) ? 'selected' : '' }}>{{ $formName === 'W' ? 'Select Trade / Experience' : ($isWhDigitizationEdit ? 'Select Trade or Experience' : 'Select Education') }}</option>
+                                                    @if ($formName === 'S')
+                                                        <option value="DEE" {{ $edu_details->educational_level == 'DEE' ? 'selected' : '' }}>Diploma(Electrical Engineering)</option>
+                                                        <option value="BEE" {{ $edu_details->educational_level == 'BEE' ? 'selected' : '' }}>B.E(Electrical Engineering)</option>
+                                                        <option value="MEE" {{ $edu_details->educational_level == 'MEE' ? 'selected' : '' }}>M.E(Electrical Engineering)</option>
+                                                        <option value="AMIE" {{ $edu_details->educational_level == 'AMIE' ? 'selected' : '' }}>A pass in AMIE</option>
+                                                        <option value="EX" {{ $edu_details->educational_level == 'EX' ? 'selected' : '' }}>Ex Serviceman</option>
+                                                    @elseif ($formName === 'W')
+                                                        @if (($edu_details->educational_level ?? '') === 'Provisional')<option value="Provisional" selected>Provisional</option>@endif
+                                                        <option value="NTC" {{ $edu_details->educational_level == 'NTC' ? 'selected' : '' }}>NTC</option>
+                                                        <option value="Ex-Serviceman" {{ $edu_details->educational_level == 'Ex-Serviceman' ? 'selected' : '' }}>Ex-Serviceman</option>
+                                                        <option value="H to B" {{ $edu_details->educational_level == 'H to B' ? 'selected' : '' }}>H to B</option>
+                                                        <option value="SCVT" {{ $edu_details->educational_level == 'SCVT' ? 'selected' : '' }}>SCVT</option>
+                                                    @elseif ($formName === 'WH' && $isWhDigitizationEdit)
+                                                        @php $savedWhEdu = trim((string) ($edu_details->educational_level ?? '')); @endphp
+                                                        @if ($savedWhEdu !== '' && $savedWhEdu !== 'Wireman Helper Examination')
+                                                            <option value="{{ $savedWhEdu }}" selected>{{ $savedWhEdu }}</option>
                                                         @endif
-                                                    </tbody>
-                                                </table>
-                                            </div>
+                                                        <option value="Wireman Helper Examination" {{ $savedWhEdu === 'Wireman Helper Examination' ? 'selected' : '' }}>Wireman Helper Examination</option>
+                                                    @elseif ($formName === 'WH')
+                                                        <option value="Up to 8th Standard" {{ $edu_details->educational_level == 'Up to 8th Standard' ? 'selected' : '' }}>Up to 8th Standard</option>
+                                                        <option value="Wireman Helper Examination" {{ $edu_details->educational_level == 'Wireman Helper Examination' ? 'selected' : '' }}>Wireman Helper Examination</option>
+                                                        <option value="ITI Certificate" {{ $edu_details->educational_level == 'ITI Certificate' ? 'selected' : '' }}>ITI Certificate</option>
+                                                    @elseif ($formName === 'P')
+                                                        <option value="BEM" {{ $edu_details->educational_level == 'BEM' ? 'selected' : '' }}>B.E(Mechanical)</option>
+                                                        <option value="BEE" {{ $edu_details->educational_level == 'BEE' ? 'selected' : '' }}>B.E(Electrical)</option>
+                                                        <option value="DiplomaM" {{ $edu_details->educational_level == 'DiplomaM' ? 'selected' : '' }}>Diploma(Mechanical)</option>
+                                                        <option value="DiplomaE" {{ $edu_details->educational_level == 'DiplomaE' ? 'selected' : '' }}>Diploma(Electrical)</option>
+                                                    @else
+                                                        <option value="PG" {{ $edu_details->educational_level == 'PG' ? 'selected' : '' }}>PG</option>
+                                                        <option value="UG" {{ $edu_details->educational_level == 'UG' ? 'selected' : '' }}>UG</option>
+                                                        <option value="B.E" {{ $edu_details->educational_level == 'B.E' ? 'selected' : '' }}>B.E</option>
+                                                        <option value="M.E" {{ $edu_details->educational_level == 'M.E' ? 'selected' : '' }}>M.E</option>
+                                
+                                                    @endif
+                                                </select>
+                                            </td>
+                                            @php
+                                                $isWH = (isset($application_details->form_name) && $application_details->form_name === 'WH');
+                                                $isDraft = isset($application_details->payment_status) && strtolower(trim((string) $application_details->payment_status)) === 'draft';
+                                                $isWhHelperExam = trim((string) ($edu_details->educational_level ?? '')) === 'Wireman Helper Examination';
+                                                $instituteDisplayValue = !empty(trim((string) ($edu_details->institute_name ?? '')))
+                                                    ? $edu_details->institute_name
+                                                    : ($isDraft && $isWH && $isWhHelperExam ? 'Dept of Employment & Training' : '');
+                                            @endphp
+                                            <td><input type="text" class="form-control" name="institute_name[]" value="{!! e($instituteDisplayValue) !!}"></td>
+                                            <td>
+                                                <select name="month_of_passing[]" class="form-control">
+                                                    <option value="">Select Month</option>
+                                                    <option value="01" {{ ($edu_details->month_passing ?? '') == '01' ? 'selected' : '' }}>Jan</option>
+                                                    <option value="02" {{ ($edu_details->month_passing ?? '') == '02' ? 'selected' : '' }}>Feb</option>
+                                                    <option value="03" {{ ($edu_details->month_passing ?? '') == '03' ? 'selected' : '' }}>Mar</option>
+                                                    <option value="04" {{ ($edu_details->month_passing ?? '') == '04' ? 'selected' : '' }}>Apr</option>
+                                                    <option value="05" {{ ($edu_details->month_passing ?? '') == '05' ? 'selected' : '' }}>May</option>
+                                                    <option value="06" {{ ($edu_details->month_passing ?? '') == '06' ? 'selected' : '' }}>Jun</option>
+                                                    <option value="07" {{ ($edu_details->month_passing ?? '') == '07' ? 'selected' : '' }}>Jul</option>
+                                                    <option value="08" {{ ($edu_details->month_passing ?? '') == '08' ? 'selected' : '' }}>Aug</option>
+                                                    <option value="09" {{ ($edu_details->month_passing ?? '') == '09' ? 'selected' : '' }}>Sep</option>
+                                                    <option value="10" {{ ($edu_details->month_passing ?? '') == '10' ? 'selected' : '' }}>Oct</option>
+                                                    <option value="11" {{ ($edu_details->month_passing ?? '') == '11' ? 'selected' : '' }}>Nov</option>
+                                                    <option value="12" {{ ($edu_details->month_passing ?? '') == '12' ? 'selected' : '' }}>Dec</option>
+                                                </select>
+                                            </td>
+                                            <td>
+                                                <select name="year_of_passing[]" class="form-control">
+                                                    <option value="0" disabled {{ empty($edu_details->year_of_passing) ? 'selected' : '' }}>Select Year</option>
+                                                    @php
+                                                        $currentYear = date('Y');
+                                                    @endphp
+                                                    @for ($year = $currentYear; $year >= 1900; $year--)
+                                                        <option value="{{ $year }}" {{ $edu_details->year_of_passing == $year ? 'selected' : '' }}>
+                                                            {{ $year }}
+                                                        </option>
+                                                    @endfor
+                                                </select>
+                                            </td>
+                                            <td>
+                                                <input type="text"
+                                                    class="form-control certificate-input"
+                                                    name="certificate_no[]"
+                                                    maxlength="20"
+                                                    required
+                                                    value="{{ $edu_details->certificate_no ?? $edu_details->percentage ?? '' }}">
+                                                <span class="error text-danger certificate-error"></span>
+                                            </td>
+                                            <td>
+                                                <div class="file-section text-center">
+                                                    @if (!empty($edu_details->upload_document))
+                                                        <div class="edu-doc-container d-flex align-items-center justify-content-center">
+                                                            <a class="text-primary" href="{{ competency_document_url($edu_details->upload_document, 'education', (int) ($edu_details->id ?? 0), 'certificate', [(int) ($application_details->id ?? 0)]) }}" target="_blank">
+                                                                <i class="fa fa-file-pdf-o" style="color: red"></i> View Document
+                                                            </a>
+                                                            @unless($isExistingRenewEdu)
+                                                            <button type="button" class="btn btn-sm btn-danger ml-2 remove-doc_edu_confirm">Remove</button>
+                                                            @endunless
+                                                        </div>
+                                                        <div class="edu-doc-input d-none">
+                                                            <div class="form-s-file-upload-wrap form-s-file-upload-wrap--combined" data-upload-kind="education">
+                                                                <input type="file" class="form-control" name="education_document[{{ $loop->index }}]" accept="{{ (isset($application_details->form_name) && $application_details->form_name == 'S') ? '.pdf,application/pdf' : '.pdf,application/pdf,image/jpeg,image/png' }}">
+                                                            </div>
+                                                        </div>
+                                                    @else
+                                                        <div class="form-s-file-upload-wrap form-s-file-upload-wrap--combined" data-upload-kind="education">
+                                                            <input type="file" class="form-control" name="education_document[{{ $loop->index }}]" accept="{{ (isset($application_details->form_name) && $application_details->form_name == 'S') ? '.pdf,application/pdf' : '.pdf,application/pdf,image/jpeg,image/png' }}">
+                                                        </div>
+                                                    @endif
+                                                </div>
+                                            </td>
+
+                                            <td class="form-s-actions-cell text-center p-1">
+                                                <div class="form-s-actions-stack">
+                                                    @unless($isExistingRenewEdu)
+                                                    <button type="button" class="btn btn-danger btn-sm remove-education remove_edu py-1 px-2" data-edu_id = "{{ $edu_details->id }}" data-url= "{{ route('delete_education') }}" title="Remove row">
+                                                        <i class="fa fa-trash-o"></i>
+                                                    </button>
+                                                    @endunless
+                                                </div>
+                                                <!-- Keep IDs inside a cell to avoid invalid table markup causing dropped/misaligned inputs -->
+                                                <input type="hidden" name="edu_id[]" value="{{ $edu_details->id }}">
+                                                <input type="hidden" name="existing_document[]" value="{{ $edu_details->upload_document }}">
+                                                <input type="hidden" class="removed-document-edu" name="removed_document[]" value="0">
+                                            </td>
+                                        </tr>
+                                        @endforeach
+                                        @else
+                                        <tr class="education-fields text-center" data-edu-index="0">
+                                            <td class="edu-serial text-center">1</td>
+                                            <td>
+                                                @php $formName = $application_details->form_name ?? ''; @endphp
+                                                <select class="form-control" name="educational_level[]">
+                                                    <option selected disabled>{{ $formName === 'W' ? "Select Trade / Experience" : ($isWhDigitizationEdit ? "Select Trade or Experience" : "Select Education") }}</option>
+                                                    @if ($formName === 'S')
+                                                        <option value="DEE">Diploma(Electrical Engineering)</option>
+                                                        <option value="BEE">B.E(Electrical Engineering)</option>
+                                                        <option value="MEE">M.E(Electrical Engineering)</option>
+                                                        <option value="AMIE">A pass in AMIE</option>
+                                                        <option value="EX">Ex Serviceman</option>
+                                                    @elseif ($formName === 'W')
+                                                        <option value="NTC">NTC</option>
+                                                        <option value="Ex-Serviceman">Ex-Serviceman</option>
+                                                        <option value="H to B">H to B</option>
+                                                        <option value="SCVT">SCVT</option>
+                                                    @elseif ($formName === 'WH' && $isWhDigitizationEdit)
+                                                        <option value="Wireman Helper Examination">Wireman Helper Examination</option>
+                                                    @elseif ($formName === 'WH')
+                                                        <option value="Up to 8th Standard">Up to 8th Standard</option>
+                                                        <option value="Wireman Helper Examination">Wireman Helper Examination</option>
+                                                        <option value="ITI Certificate">ITI Certificate</option>
+                                                    @elseif ($formName === 'P')
+                                                        <option value="BEM">B.E(Mechanical)</option>
+                                                        <option value="BEE">B.E(Electrical)</option>
+                                                        <option value="DiplomaM">Diploma(Mechanical)</option>
+                                                        <option value="DiplomaE">Diploma(Electrical)</option>
+                                                    @else
+                                                        <option value="PG">PG</option>
+                                                        <option value="UG">UG</option>
+                                                        <option value="B.E">B.E</option>
+                                                        <option value="M.E">M.E</option>
+                                                        <option value="Diploma">Diploma</option>
+                                                        <option value="+2">+2</option>
+                                                        <option value="10">10</option>
+                                                    @endif
+                                                </select>
+                                            </td>
+                                            @php
+                                                $defaultInstituteForEmptyRow = '';
+                                            @endphp
+                                            <td><input type="text" class="form-control" name="institute_name[]" value="{!! e($defaultInstituteForEmptyRow) !!}"></td>
+                                            <td>
+                                                <select name="month_of_passing[]" class="form-control">
+                                                    <option value="">Select Month</option>
+                                                    <option value="01">Jan</option>
+                                                    <option value="02">Feb</option>
+                                                    <option value="03">Mar</option>
+                                                    <option value="04">Apr</option>
+                                                    <option value="05">May</option>
+                                                    <option value="06">Jun</option>
+                                                    <option value="07">Jul</option>
+                                                    <option value="08">Aug</option>
+                                                    <option value="09">Sep</option>
+                                                    <option value="10">Oct</option>
+                                                    <option value="11">Nov</option>
+                                                    <option value="12">Dec</option>
+                                                </select>
+                                            </td>
+                                            <td>
+                                                <select name="year_of_passing[]" class="form-control">
+                                                    <option value="0">Select Year</option>
+                                                    @php
+                                                        $currentYear = date('Y');
+                                                    @endphp
+                                                    @for ($year = $currentYear; $year >= 1900; $year--)
+                                                        <option value="{{ $year }}">{{ $year }}</option>
+                                                    @endfor
+                                                </select>
+                                            </td>
+                                            <td>
+                                                <input type="text"
+                                                    class="form-control certificate-input"
+                                                    name="certificate_no[]"
+                                                    maxlength="20"
+                                                    required>
+                                                <span class="error text-danger certificate-error"></span>
+                                            </td>
+                                            <td>
+                                                <div class="form-s-file-upload-wrap form-s-file-upload-wrap--combined" data-upload-kind="education">
+                                                    <input type="file" class="form-control" name="education_document[0]" accept="{{ (isset($application_details->form_name) && $application_details->form_name == 'S') ? '.pdf,application/pdf' : '.pdf,application/pdf,image/jpeg,image/png' }}">
+                                                </div>
+                                            </td>
+                                            <td class="form-s-actions-cell text-center p-1">
+                                                <div class="form-s-actions-stack">
+                                                    <button type="button" class="btn btn-danger btn-sm remove-education py-1 px-2" title="Remove row">
+                                                        <i class="fa fa-trash-o"></i>
+                                                    </button>
+                                                </div>
+                                                <input type="hidden" name="edu_id[]" value="">
+                                                <input type="hidden" name="existing_document[]" value="">
+                                                <input type="hidden" class="removed-document-edu" name="removed_document[]" value="0">
+                                            </td>
+                                        </tr>
+                                        @endif
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
                     @endif
-                    {{-- /SECTION 5 --}}
-
-                    @php
-                        $workQuestionNo = ($application_details->form_name ?? '') === 'S' ? 7 : 6;
-                    @endphp
 
                     {{-- ═══ SECTION 6 — Work Experience ═══ --}}
                     <div class="fs-section">
                         <div class="fs-section-header">
-                            <span class="fs-section-num">{{ $workQuestionNo }}</span>
+                            <span class="fs-section-num">7</span>
                             <div>
                                 <div class="fs-section-title">
                                     Details of Previous and Current Work experiences
@@ -1631,155 +1634,155 @@
                             ])
                             @else
                             <div class="fs-table-wrap">
-                                                    <table class="table table-bordered {{ (isset($application_details->form_name) && $application_details->form_name == 'W') ? 'table-sm work-exp-table work-table-w' : 'table-striped' }}" id="work-table">
-                                                        <thead>
-                                                            <tr>
-                                                                @if(isset($application_details->form_name) && $application_details->form_name == 'W')
-                                                                <th class="work-exp-col-sno text-center">S.No</th>
-                                                                <th class="work-exp-col-company">Company Name / Contractor</th>
-                                                                <th class="work-exp-col-years work-exp-years-head" scope="col">
-                                                                    <div class="work-exp-years-title">Year of Experience</div>
-                                                                    <div class="work-exp-inline work-exp-inline--head">
-                                                                        <div class="work-exp-date-group"><span class="work-exp-label-fromto d-block">From (date)</span></div>
-                                                                        <div class="work-exp-date-group"><span class="work-exp-label-fromto d-block">To (date)</span></div>
-                                                                        <div class="work-exp-total-inline"><span class="work-exp-label-fromto d-block">Total yrs</span></div>
-                                                                    </div>
-                                                                </th>
-                                                                @else
-                                                                <th>S.No</th>
-                                                                <th>Company Name / Contractor</th>
-                                                                <th>Years of Experience (Years)</th>
-                                                                @endif
-                                                                <th class="work-exp-col-designation">Designation</th>
-                                                                <th class="work-exp-col-actions text-center p-1">
-                                                                    <div class="form-s-actions-stack">
-                                                                        <button type="button" class="btn-tbl-add add-more-work py-1 px-2" title="Add row">
-                                                                            <i class="fa fa-plus"></i>
-                                                                        </button>
-                                                                    </div>
-                                                                </th>
-                                                            </tr>
-                                                        </thead>
-                                                        <tbody id="work-container">
-                                                            @if ($exp_details->isNotEmpty())
-                                                            @foreach ($exp_details as $expRow)
-                                                                @if(isset($application_details->form_name) && $application_details->form_name == 'W')
-                                                                @php
-                                                                    $wFromDate = $expRow->from_date ? \Carbon\Carbon::parse($expRow->from_date)->format('Y-m-d') : '';
-                                                                    $wToDate   = $expRow->to_date   ? \Carbon\Carbon::parse($expRow->to_date)->format('Y-m-d')   : '';
-                                                                    $wTotalExp = $expRow->total_exp ?? $expRow->experience ?? '';
-                                                                    $wCompany  = $expRow->emp_cate ?? $expRow->company_name ?? '';
-                                                                @endphp
-                                                                <tr class="work-fields">
-                                                                    <td class="work-serial text-center">{{ $loop->iteration }}</td>
-                                                                    <td class="work-exp-col-company">
-                                                                        <input autocomplete="off" class="form-control form-control-sm" name="work_level[]" type="text" maxlength="80" value="{{ $wCompany }}">
-                                                                    </td>
-                                                                    <td class="work-exp-col-years">
-                                                                        <div class="work-exp-inline">
-                                                                            <div class="work-exp-date-group">
-                                                                                <input type="date" class="form-control form-control-sm work-date-from" name="work_date_from[]" value="{{ $wFromDate }}" title="From date">
-                                                                            </div>
-                                                                            <div class="work-exp-date-group">
-                                                                                <input type="date" class="form-control form-control-sm work-date-to" name="work_date_to[]" value="{{ $wToDate }}" title="To date">
-                                                                            </div>
-                                                                            <div class="work-exp-total-inline">
-                                                                                <input type="text" class="form-control form-control-sm work-year-total-display" readonly placeholder="—" tabindex="-1" value="{{ $wTotalExp }}">
-                                                                                <input type="hidden" class="work-experience-total-hidden" name="work_experience_total[]" value="{{ $wTotalExp }}">
-                                                                            </div>
-                                                                        </div>
-                                                                        <input type="hidden" name="experience[]" class="experience-sync" value="{{ $wTotalExp }}" tabindex="-1" aria-hidden="true">
-                                                                    </td>
-                                                                    <td class="work-exp-col-designation">
-                                                                        <input autocomplete="off" class="form-control form-control-sm" name="designation[]" type="text" maxlength="80" value="{{ $expRow->designation ?? '' }}">
-                                                                    </td>
-                                                                    <td class="work-exp-col-actions text-center p-1">
-                                                                        <button type="button" class="btn btn-danger btn-sm remove-work remove_exp py-1 px-2" data-exp_id="{{ $expRow->id }}" data-url="{{ route('delete_experience') }}" title="Remove row">
-                                                                            <i class="fa fa-trash-o"></i>
-                                                                        </button>
-                                                                    </td>
-                                                                    <input type="hidden" name="work_id[]" value="{{ $expRow->id ?? '' }}">
-                                                                    <input type="hidden" name="existing_work_document[]" value="">
-                                                                    <input type="hidden" name="removed_document_work[]" value="0">
-                                                                </tr>
-                                                                @else
-                                                                <tr class="work-fields text-center">
-                                                                    <td>{{ $loop->iteration }}</td>
-                                                                    <td><input autocomplete="off" class="form-control" name="work_level[]" type="text" value="{{ $expRow->company_name ?? '' }}"></td>
-                                                                    <td><input autocomplete="off" class="form-control" name="experience[]" type="number" value="{{ $expRow->experience ?? '' }}"></td>
-                                                                    <td><input autocomplete="off" class="form-control" name="designation[]" type="text" value="{{ $expRow->designation ?? '' }}"></td>
-                                                                    <td>
-                                                                        <button type="button" class="btn btn-danger remove-work remove_exp" data-exp_id="{{ $expRow->id }}" data-url="{{ route('delete_experience') }}">
-                                                                            <i class="fa fa-trash-o"></i>
-                                                                        </button>
-                                                                    </td>
-                                                                    <input type="hidden" name="work_id[]" value="{{ $expRow->id ?? '' }}">
-                                                                    <input type="hidden" name="existing_work_document[]" value="">
-                                                                    <input type="hidden" name="removed_document_work[]" value="0">
-                                                                </tr>
-                                                                @endif
-                                                            @endforeach
-                                                            @else
-                                                                @if(isset($application_details->form_name) && $application_details->form_name == 'W')
-                                                                <tr class="work-fields">
-                                                                    <td class="work-serial text-center">1</td>
-                                                                    <td class="work-exp-col-company">
-                                                                        <input autocomplete="off" class="form-control form-control-sm" name="work_level[]" type="text" maxlength="80">
-                                                                    </td>
-                                                                    <td class="work-exp-col-years">
-                                                                        <div class="work-exp-inline">
-                                                                            <div class="work-exp-date-group">
-                                                                                <input type="date" class="form-control form-control-sm work-date-from" name="work_date_from[]" title="From date">
-                                                                            </div>
-                                                                            <div class="work-exp-date-group">
-                                                                                <input type="date" class="form-control form-control-sm work-date-to" name="work_date_to[]" title="To date">
-                                                                            </div>
-                                                                            <div class="work-exp-total-inline">
-                                                                                <input type="text" class="form-control form-control-sm work-year-total-display" readonly placeholder="—" tabindex="-1">
-                                                                                <input type="hidden" class="work-experience-total-hidden" name="work_experience_total[]" value="">
-                                                                            </div>
-                                                                        </div>
-                                                                        <input type="hidden" name="experience[]" class="experience-sync" value="" tabindex="-1" aria-hidden="true">
-                                                                    </td>
-                                                                    <td class="work-exp-col-designation">
-                                                                        <input autocomplete="off" class="form-control form-control-sm" name="designation[]" type="text" maxlength="80">
-                                                                    </td>
-                                                                    <td class="work-exp-col-actions text-center p-1">
-                                                                        <button type="button" class="btn btn-danger btn-sm remove-work py-1 px-2" title="Remove row">
-                                                                            <i class="fa fa-trash-o"></i>
-                                                                        </button>
-                                                                    </td>
-                                                                    <input type="hidden" name="work_id[]">
-                                                                    <input type="hidden" name="existing_work_document[]">
-                                                                    <input type="hidden" name="removed_document_work[]" value="0">
-                                                                </tr>
-                                                                @else
-                                                                <tr class="work-fields text-center">
-                                                                    <td>1</td>
-                                                                    <td><input autocomplete="off" class="form-control" name="work_level[]" type="text"></td>
-                                                                    <td><input autocomplete="off" class="form-control" name="experience[]" type="number"></td>
-                                                                    <td><input autocomplete="off" class="form-control" name="designation[]" type="text"></td>
-                                                                    <td>
-                                                                        <button type="button" class="btn btn-danger remove-work">
-                                                                            <i class="fa fa-trash-o"></i>
-                                                                        </button>
-                                                                    </td>
-                                                                    <input type="hidden" name="work_id[]">
-                                                                    <input type="hidden" name="existing_work_document[]">
-                                                                    <input type="hidden" name="removed_document_work[]" value="0">
-                                                                </tr>
-                                                                @endif
-                                                            @endif
-                                                        </tbody>
-                                                    </table>
+                                <table class="table table-bordered {{ (isset($application_details->form_name) && $application_details->form_name == 'W') ? 'table-sm work-exp-table work-table-w' : 'table-striped' }}" id="work-table">
+                                    <thead>
+                                        <tr>
+                                            @if(isset($application_details->form_name) && $application_details->form_name == 'W')
+                                            <th class="work-exp-col-sno text-center">S.No</th>
+                                            <th class="work-exp-col-company">Company Name / Contractor</th>
+                                            <th class="work-exp-col-years work-exp-years-head" scope="col">
+                                                <div class="work-exp-years-title">Year of Experience</div>
+                                                <div class="work-exp-inline work-exp-inline--head">
+                                                    <div class="work-exp-date-group"><span class="work-exp-label-fromto d-block">From (date)</span></div>
+                                                    <div class="work-exp-date-group"><span class="work-exp-label-fromto d-block">To (date)</span></div>
+                                                    <div class="work-exp-total-inline"><span class="work-exp-label-fromto d-block">Total yrs</span></div>
                                                 </div>
+                                            </th>
+                                            @else
+                                            <th>S.No</th>
+                                            <th>Company Name / Contractor</th>
+                                            <th>Years of Experience (Years)</th>
+                                            @endif
+                                            <th class="work-exp-col-designation">Designation</th>
+                                            <th class="work-exp-col-actions text-center p-1">
+                                                <div class="form-s-actions-stack">
+                                                    <button type="button" class="btn-tbl-add add-more-work py-1 px-2" title="Add row">
+                                                        <i class="fa fa-plus"></i>
+                                                    </button>
+                                                </div>
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="work-container">
+                                        @if ($exp_details->isNotEmpty())
+                                        @foreach ($exp_details as $expRow)
+                                            @if(isset($application_details->form_name) && $application_details->form_name == 'W')
+                                            @php
+                                                $wFromDate = $expRow->from_date ? \Carbon\Carbon::parse($expRow->from_date)->format('Y-m-d') : '';
+                                                $wToDate   = $expRow->to_date   ? \Carbon\Carbon::parse($expRow->to_date)->format('Y-m-d')   : '';
+                                                $wTotalExp = $expRow->total_exp ?? $expRow->experience ?? '';
+                                                $wCompany  = $expRow->emp_cate ?? $expRow->company_name ?? '';
+                                            @endphp
+                                            <tr class="work-fields">
+                                                <td class="work-serial text-center">{{ $loop->iteration }}</td>
+                                                <td class="work-exp-col-company">
+                                                    <input autocomplete="off" class="form-control form-control-sm" name="work_level[]" type="text" maxlength="80" value="{{ $wCompany }}">
+                                                </td>
+                                                <td class="work-exp-col-years">
+                                                    <div class="work-exp-inline">
+                                                        <div class="work-exp-date-group">
+                                                            <input type="date" class="form-control form-control-sm work-date-from" name="work_date_from[]" value="{{ $wFromDate }}" title="From date">
+                                                        </div>
+                                                        <div class="work-exp-date-group">
+                                                            <input type="date" class="form-control form-control-sm work-date-to" name="work_date_to[]" value="{{ $wToDate }}" title="To date">
+                                                        </div>
+                                                        <div class="work-exp-total-inline">
+                                                            <input type="text" class="form-control form-control-sm work-year-total-display" readonly placeholder="—" tabindex="-1" value="{{ $wTotalExp }}">
+                                                            <input type="hidden" class="work-experience-total-hidden" name="work_experience_total[]" value="{{ $wTotalExp }}">
+                                                        </div>
+                                                    </div>
+                                                    <input type="hidden" name="experience[]" class="experience-sync" value="{{ $wTotalExp }}" tabindex="-1" aria-hidden="true">
+                                                </td>
+                                                <td class="work-exp-col-designation">
+                                                    <input autocomplete="off" class="form-control form-control-sm" name="designation[]" type="text" maxlength="80" value="{{ $expRow->designation ?? '' }}">
+                                                </td>
+                                                <td class="work-exp-col-actions text-center p-1">
+                                                    <button type="button" class="btn btn-danger btn-sm remove-work remove_exp py-1 px-2" data-exp_id="{{ $expRow->id }}" data-url="{{ route('delete_experience') }}" title="Remove row">
+                                                        <i class="fa fa-trash-o"></i>
+                                                    </button>
+                                                </td>
+                                                <input type="hidden" name="work_id[]" value="{{ $expRow->id ?? '' }}">
+                                                <input type="hidden" name="existing_work_document[]" value="">
+                                                <input type="hidden" name="removed_document_work[]" value="0">
+                                            </tr>
+                                            @else
+                                            <tr class="work-fields text-center">
+                                                <td>{{ $loop->iteration }}</td>
+                                                <td><input autocomplete="off" class="form-control" name="work_level[]" type="text" value="{{ $expRow->company_name ?? '' }}"></td>
+                                                <td><input autocomplete="off" class="form-control" name="experience[]" type="number" value="{{ $expRow->experience ?? '' }}"></td>
+                                                <td><input autocomplete="off" class="form-control" name="designation[]" type="text" value="{{ $expRow->designation ?? '' }}"></td>
+                                                <td>
+                                                    <button type="button" class="btn btn-danger remove-work remove_exp" data-exp_id="{{ $expRow->id }}" data-url="{{ route('delete_experience') }}">
+                                                        <i class="fa fa-trash-o"></i>
+                                                    </button>
+                                                </td>
+                                                <input type="hidden" name="work_id[]" value="{{ $expRow->id ?? '' }}">
+                                                <input type="hidden" name="existing_work_document[]" value="">
+                                                <input type="hidden" name="removed_document_work[]" value="0">
+                                            </tr>
+                                            @endif
+                                        @endforeach
+                                        @else
+                                            @if(isset($application_details->form_name) && $application_details->form_name == 'W')
+                                            <tr class="work-fields">
+                                                <td class="work-serial text-center">1</td>
+                                                <td class="work-exp-col-company">
+                                                    <input autocomplete="off" class="form-control form-control-sm" name="work_level[]" type="text" maxlength="80">
+                                                </td>
+                                                <td class="work-exp-col-years">
+                                                    <div class="work-exp-inline">
+                                                        <div class="work-exp-date-group">
+                                                            <input type="date" class="form-control form-control-sm work-date-from" name="work_date_from[]" title="From date">
+                                                        </div>
+                                                        <div class="work-exp-date-group">
+                                                            <input type="date" class="form-control form-control-sm work-date-to" name="work_date_to[]" title="To date">
+                                                        </div>
+                                                        <div class="work-exp-total-inline">
+                                                            <input type="text" class="form-control form-control-sm work-year-total-display" readonly placeholder="—" tabindex="-1">
+                                                            <input type="hidden" class="work-experience-total-hidden" name="work_experience_total[]" value="">
+                                                        </div>
+                                                    </div>
+                                                    <input type="hidden" name="experience[]" class="experience-sync" value="" tabindex="-1" aria-hidden="true">
+                                                </td>
+                                                <td class="work-exp-col-designation">
+                                                    <input autocomplete="off" class="form-control form-control-sm" name="designation[]" type="text" maxlength="80">
+                                                </td>
+                                                <td class="work-exp-col-actions text-center p-1">
+                                                    <button type="button" class="btn btn-danger btn-sm remove-work py-1 px-2" title="Remove row">
+                                                        <i class="fa fa-trash-o"></i>
+                                                    </button>
+                                                </td>
+                                                <input type="hidden" name="work_id[]">
+                                                <input type="hidden" name="existing_work_document[]">
+                                                <input type="hidden" name="removed_document_work[]" value="0">
+                                            </tr>
+                                            @else
+                                            <tr class="work-fields text-center">
+                                                <td>1</td>
+                                                <td><input autocomplete="off" class="form-control" name="work_level[]" type="text"></td>
+                                                <td><input autocomplete="off" class="form-control" name="experience[]" type="number"></td>
+                                                <td><input autocomplete="off" class="form-control" name="designation[]" type="text"></td>
+                                                <td>
+                                                    <button type="button" class="btn btn-danger remove-work">
+                                                        <i class="fa fa-trash-o"></i>
+                                                    </button>
+                                                </td>
+                                                <input type="hidden" name="work_id[]">
+                                                <input type="hidden" name="existing_work_document[]">
+                                                <input type="hidden" name="removed_document_work[]" value="0">
+                                            </tr>
+                                            @endif
+                                        @endif
+                                    </tbody>
+                                </table>
+                            </div>
                             @endif
                         </div>
                     </div>
                     {{-- /SECTION 6 --}}
 
                     @if(isset($application_details->form_name) && $application_details->form_name == 'S')
-                    {{-- ═══ SECTION 7 — Previous License (Form S only) ═══ --}}
+                    {{-- SECTION 7 — Previous License (Form S only) --}}
                     <div class="fs-section">
                         <div class="fs-section-header">
                             <span class="fs-section-num">8</span>
@@ -1846,45 +1849,29 @@
                                                value="{{ calendar_date_ymd($q8To) }}" {{ $renewLockPrevScc ? 'readonly' : '' }}>
                                         <span id="dateError" class="text-danger"></span>
                                     </div>
-                                    {{-- <div class="col-12 col-md-2">
-                                        <div class="fs-verify-actions">
-                                            @if (!empty($application_details->previously_number))
-                                                <button type="button" class="btn btn-danger remove_verify" data-type="superviser"><i class="fa fa-trash"></i> Delete</button>
-                                                <button type="button" class="btn btn-primary verify-btn btn-forms d-none" data-type="license" data-url="{{ route('verifylicense') }}"><i class="fa fa-check-circle"></i> Verify</button>
-                                            @else
-                                                <button type="button" class="btn btn-primary verify-btn" data-type="license" data-url="{{ route('verifylicense') }}"><i class="fa fa-check-circle"></i> Verify</button>
-                                            @endif
-                                        </div>
-                                    </div> --}}
                                 </div>
-                            </div>{{-- /fs-toggle-panel --}}
-                        </div>{{-- /fs-section-body --}}
+                            </div>
+                        </div>
                     </div>
                     {{-- /SECTION 7 --}}
                     @endif
 
                     @php
+                        
                         if (isset($application_details->form_name) && $application_details->form_name == 'S') {
                             $questionNumber = 9;
                             $cert_name = 'Wireman Competency Certificate';
                             $useFormSQuestion9Head = true;
                         } elseif (isset($application_details->form_name) && $application_details->form_name == 'WH') {
-                            $questionNumber = 6;
+                            $questionNumber = 8;
                             $cert_name = 'Wireman Helper Competency Certificate';
-                            $useFormSQuestion9Head = false;
-                        } elseif (isset($application_details->form_name) && $application_details->form_name == 'W') {
-                            $questionNumber = 7;
-                            $cert_name = 'Wireman Competency Certificate / Wireman Helper Competency Certificate';
-                            $useFormSQuestion9Head = false;
-                        } else {
-                            $questionNumber = 7;
-                            $cert_name = 'Wireman Competency Certificate / Wireman Helper Competency Certificate';
                             $useFormSQuestion9Head = false;
                         }
                     @endphp
 
-                    {{-- ═══ SECTION 8 — Wireman/Helper Competency ═══ --}}
-                    <div class="fs-section">
+                    {{-- SECTION 8 — Wireman/Helper Competency --}}
+                    @if (in_array($application_details->form_name, ['S', 'WH']))
+                        <div class="fs-section">
                         <div class="fs-section-header">
                             <span class="fs-section-num">{{ $questionNumber }}</span>
                             <div>
@@ -1980,7 +1967,9 @@
                             </div>{{-- /fs-toggle-panel --}}
                         </div>{{-- /fs-section-body --}}
                     </div>
+                    @endif
                     {{-- /SECTION 8 --}}
+
 
                     @php
                         if ($formName === 'S') {
@@ -1988,7 +1977,7 @@
                         } elseif ($formName === 'W') {
                             $uploadQuestionNo = 8;
                         } elseif ($formName === 'WH') {
-                            $uploadQuestionNo = 7;
+                            $uploadQuestionNo = 9;
                         } elseif ($formName === 'P') {
                             $uploadQuestionNo = 7;
                         } else {
@@ -2129,17 +2118,14 @@
                                     I hereby declare that all the details mentioned above are correct and true to the best of my knowledge.<span class="req">*</span>
                                     <span class="tamil">என் அறிவுக்கு எட்டியவரை மேலே குறிப்பிட்டுள்ள விவரங்கள் யாவும் சரியானவை எனவும் உண்மையானவை எனவும் உறுதி கூறுகிறேன்.</span>
                                 @elseif ($formName === 'W')
-                                    I hereby declare that all the details mentioned above are correct and true to the best of my knowledge.<br>
-                                    I request that I may be granted a Wireman Competency Certificate.
-                                    <span class="tamil">என் அறிவுக்கு எட்டியவரை மேலே குறிப்பிட்டுள்ள விவரங்கள் யாவும் சரியானவை எனவும் உண்மையானவை எனவும் உறுதி கூறுகிறேன். <br>எனக்கு மின்கம்பியாளர் தகுதி சான்றிதழ் எனக்கு வழங்குமாறு வேண்டுகிறேன்.</span>
+                                    I hereby declare that all the details mentioned above are correct and true to the best of my knowledge.
+                                    <span class="tamil">என் அறிவுக்கு எட்டியவரை மேலே குறிப்பிட்டுள்ள விவரங்கள் யாவும் சரியானவை எனவும் உண்மையானவை எனவும் உறுதி கூறுகிறேன்.</span>
                                 @elseif ($formName === 'WH')
-                                    I hereby declare that all the details mentioned above are correct and true to the best of my knowledge.<br>
-                                    I request that I may be granted a Wireman Helper Competency Certificate.
-                                    <span class="tamil">என் அறிவுக்கு எட்டியவரை மேலே குறிப்பிட்டுள்ள விவரங்கள் யாவும் சரியானவை எனவும் உண்மையானவை எனவும் உறுதி கூறுகிறேன். <br>எனக்கு மின்கம்பி உதவியாளர் தகுதி சான்றிதழ் எனக்கு வழங்குமாறு வேண்டுகிறேன்.</span>
+                                    I hereby declare that all the details mentioned above are correct and true to the best of my knowledge.
+                                    <span class="tamil">என் அறிவுக்கு எட்டியவரை மேலே குறிப்பிட்டுள்ள விவரங்கள் யாவும் சரியானவை எனவும் உண்மையானவை எனவும் உறுதி கூறுகிறேன்.</span>
                                 @elseif ($formName === 'P')
                                     I hereby declare that the particulars stated above are correct and true to the best of my knowledge.<span class="req">*</span><br>
-                                    I request that I may be granted a Power Generating Station Operation and maintenance Competency Certificate.
-                                    <span class="tamil">என் அறிவின் படி மேலே குறிப்பிட்டுள்ள விவரங்கள் அனைத்தும் சரியானதும் உண்மையானதுமாக இருப்பதாக நான் இங்கே அறிவிக்கிறேன். <br>மின்சாரம் உற்பத்தி நிலையத்தின் செயல்பாடு மற்றும் பராமரிப்பு திறன் சான்றிதழை எனக்கு வழங்குமாறு நான் கேட்டுக்கொள்கிறேன்.</span>
+                                    <span class="tamil">என் அறிவின் படி மேலே குறிப்பிட்டுள்ள விவரங்கள் அனைத்தும் சரியானதும் உண்மையானதுமாக இருப்பதாக நான் இங்கே அறிவிக்கிறேன்.</span>
                                 @else
                                     I hereby declare that the particulars stated above are correct and true to the best of my knowledge.
                                     <span class="tamil">என் அறிவுக்கு எட்டியவரை மேலே குறிப்பிட்டுள்ள விவரங்கள் யாவும் சரியானவை எனவும் உண்மையானவை எனவும் உறுதி கூறுகிறேன்.</span>
@@ -2416,7 +2402,6 @@
             if (typeof getPaymentsService !== 'function') return;
 
             const licence_code = ($('#license_name').val() || '').trim();
-            console.log(licence_code);
             const appl_type = ($('#appl_type').val() || '').trim();
             console.log(appl_type);
             const issued_licence = ($('#license_number').val() || '').trim();
@@ -2452,6 +2437,8 @@
             const isSForm = "{{ $application_details->form_name ?? '' }}" === 'S';
             const isWHForm = "{{ $application_details->form_name ?? '' }}" === 'WH';
             const isWOrWHForm = "{{ $application_details->form_name ?? '' }}" === 'W' || isWHForm;
+            const isWOnlyForm = "{{ $application_details->form_name ?? '' }}" === 'W';
+            const isWHDigitization = isWHForm && "{{ strtoupper(trim((string) ($application_details->appl_type ?? ''))) }}" === 'D';
 
             if (educationRows.length >= 5) {
                 $('#education-table').next('.education-error').remove();
@@ -2481,14 +2468,20 @@
                 <td class="edu-serial text-center">${serialNo}</td>
                 <td> 
                     <select class="form-control" name="educational_level[]" required>
-                        <option value="">Select Education</option>
-                        ${isSForm
-                            ? '<option value="DEE">Diploma(Electrical Engineering)</option><option value="BEE">B.E(Electrical Engineering)</option><option value="MEE">M.E(Electrical Engineering)</option><option value="AMIE">A pass in AMIE</option><option value="EX">Ex Serviceman</option>'
-                            : (isWHForm
+                        <option value="">${isWHDigitization ? 'Select Trade or Experience' : (isWOnlyForm ? 'Select Trade / Experience' : 'Select Education')}</option>
+                        ${
+                            isSForm
+                                ? '<option value="DEE">Diploma (Electrical Engineering)</option><option value="BEE">B.E (Electrical Engineering)</option><option value="MEE">M.E (Electrical Engineering)</option><option value="AMIE">A pass in AMIE</option><option value="EX">Ex Serviceman</option>'
+                                : isWHDigitization
+                                ? '<option value="Wireman Helper Examination">Wireman Helper Examination</option>'
+                                : isWHForm
                                 ? '<option value="Up to 8th Standard">Up to 8th Standard</option><option value="Wireman Helper Examination">Wireman Helper Examination</option><option value="ITI Certificate">ITI Certificate</option>'
-                                : (isWOrWHForm
-                                ? '<option value="Up to 8th Standard">Up to 8th Standard</option><option value="Wireman Helper(H) Certificate">Wireman Helper(H) Certificate</option><option value="ITI Certificate">ITI Certificate</option>'
-                                : '<option value="PG">PG</option><option value="UG">UG</option><option value="B.E">B.E</option><option value="M.E">M.E</option>'))}
+                                : isWOnlyForm
+                                    ? '<option value="NTC">NTC</option><option value="Ex-Serviceman">Ex-Serviceman</option><option value="H to B">H to B</option><option value="SCVT">SCVT</option>'
+                                    : isWOrWHForm
+                                        ? '<option value="Up to 8th Standard">Up to 8th Standard</option><option value="Wireman Helper(H) Certificate">Wireman Helper(H) Certificate</option><option value="ITI Certificate">ITI Certificate</option>'
+                                        : '<option value="PG">PG</option><option value="UG">UG</option><option value="B.E">B.E</option><option value="M.E">M.E</option>'
+                        }
                     </select>
                 </td>
                 <td><input type="text" class="form-control" name="institute_name[]" required></td>
@@ -2850,6 +2843,8 @@
 
         function applyEmploymentType($tr) {
             var t = $tr.find('.work-employment-type').val() || '';
+            /* Self Employed (W/WH): the shared work-experience engine owns this row; do not re-enable its fields. */
+            if (t === 'self_employed') { return; }
             $tr.find('.work-employer-label').text(EMP_LABELS[t] || EMP_LABELS['']);
             $tr.find('.work-employer-req').toggle(!!t);
 

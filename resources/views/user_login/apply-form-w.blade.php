@@ -303,12 +303,12 @@
                 <div class="header-titles">
                     <h5>Application for Wireman Competency Certificate - New Application</h5>
                     <h5 class="tamil-title">மின்கம்பியாளர் தகுதி சான்றிதழ் பெறுவதற்கான விண்ணப்பம் - புதிய விண்ணப்பம்</h5>
-                    <span class="form-badge">FORM - W / Certificate B</span>
+                    <span class="form-badge">FORM - W</span>
                 </div>
-                <div class="instructions-link">
+                {{-- <div class="instructions-link">
                     <span class="text-white font-weight-bold" style="font-size:.82rem;">Instructions &nbsp;</span>
                     <a href="{{url('assets/pdf/form_w_notes.pdf')}}" target="_blank">தமிழ் <i class="fa fa-file-pdf-o"></i> (38 KB)</a>
-                </div>
+                </div> --}}
             </div>
 
             {{-- Mandatory notice --}}
@@ -343,7 +343,7 @@
                                             <div class="fs-section-tamil">தகப்பனார் பெயர்</div>
                                         </div>
                                     </div>
-                                    <input autocomplete="off" class="form-control" id="Fathers_Name" name="fathers_name" type="text" value="{{ isset($application) ? $application->fathers_name : '' }}" maxlength="80">
+                                    <input autocomplete="off" class="form-control" id="Fathers_Name" name="fathers_name" type="text"  value="{{ isset($application) ? $application->fathers_name : '' }}" maxlength="80" placeholder="e.g. Arun Srinivasakannan G">
                                     <span class="error-message text-danger" style="font-size:.78rem;"></span>
                                 </div>
                                 <div class="col-12 col-md-6 mb-2 mt-1">
@@ -377,8 +377,7 @@
                                             <div class="fs-section-tamil">விண்ணப்பதாரர் முகவரி <span style="font-size:.72rem;">(தெளிவாக இருத்தல் வேண்டும்)</span></div>
                                         </div>
                                     </div>
-                                    <textarea rows="3" class="form-control" id="applicants_address" name="applicants_address" maxlength="255">{{Auth::user()->address}}</textarea>
-                                    <span id="applicants_address_error" class="text-danger" style="font-size:.78rem;"></span>
+                                    @include('user_login.partials.applicant-address-fields')
                                 </div>
                                 <div class="col-12 col-md-6">
                                     <div class="fs-dob-age-badge-row">
@@ -433,8 +432,8 @@
                                     <thead>
                                         <tr>
                                             <th rowspan="2">S.No</th>
-                                            <th rowspan="2">Education Level</th>
-                                            <th rowspan="2">Institution/School Name</th>
+                                            <th rowspan="2">Trade / Experience</th>
+                                            <th rowspan="2">Institution / Organization Name</th>
                                             <th colspan="2" class="text-center">Month & Year of Passing</th>
                                             <th rowspan="2">Certificate No</th>
                                             <th class="text-center" rowspan="2">Upload Document<br><span class="file-limit">File type: PDF (Min 5 KB Max 200 KB)</span></th>
@@ -454,9 +453,8 @@
                                             <td class="edu-serial text-center">1</td>
                                             <td>
                                                 <select class="form-control educational-level-select" name="educational_level[]">
-                                                    <option selected disabled>Select Education</option>
+                                                    <option selected disabled>Select Trade / Experience</option>
                                                     <option value="NTC">NTC</option>
-                                                    <option value="Provisional">Provisional</option>
                                                     <option value="Ex-Serviceman">Ex-Serviceman</option>
                                                     <option value="H to B">H to B</option>
                                                     <option value="SCVT">SCVT</option>
@@ -522,7 +520,7 @@
                         </div>
                     </div>
 
-                    {{-- SECTION 8 — Previous Certificate --}}
+                    {{-- SECTION 8 — Previous Certificate
                     <div class="fs-section">
                         <div class="fs-section-header">
                             <span class="fs-section-num">8</span>
@@ -575,12 +573,12 @@
                                 </div>
                             </div>
                         </div>
-                    </div>
+                    </div> --}}
 
                     {{-- SECTION 9 — Upload Documents --}}
                     <div class="fs-section">
                         <div class="fs-section-header">
-                            <span class="fs-section-num">9</span>
+                            <span class="fs-section-num">8</span>
                             <div>
                                 <div class="fs-section-title">Upload Documents <span class="section-req">*</span></div>
                                 <div class="fs-section-tamil">ஆவணங்களைப் பதிவேற்றவும்</div>
@@ -669,9 +667,8 @@
                             <input type="checkbox" id="declarationCheckbox" required {{ isset($application) ? 'checked' : '' }}>
                             <span class="checkmark"></span>
                             <div class="decl-text">
-                                I hereby declare that all the details mentioned above are correct and true to the best of my knowledge.<br>
-                                I request that I may be granted a Wireman Competency Certificate.<span class="req">*</span>
-                                <span class="tamil">என் அறிவுக்கு எட்டியவரை மேலே குறிப்பிட்டுள்ள விவரங்கள் யாவும் சரியானவை எனவும் உண்மையானவை எனவும் உறுதி கூறுகிறேன்.<br>எனக்கு மின்கம்பியாளர் தகுதி சான்றிதழ் எனக்கு வழங்குமாறு வேண்டுகிறேன்.</span>
+                                I hereby declare that all the details mentioned above are correct and true to the best of my knowledge<span class="req">*</span>
+                                <span class="tamil">என் அறிவுக்கு எட்டியவரை மேலே குறிப்பிட்டுள்ள விவரங்கள் யாவும் சரியானவை எனவும் உண்மையானவை எனவும் உறுதி கூறுகிறேன்.</span>
                             </div>
                         </label>
                         <span id="checkboxError" class="text-danger mt-2 d-block" style="display:none!important;font-size:.82rem;">Please check the declaration box before proceeding.</span>
@@ -720,7 +717,8 @@
         <div class="prv-header">
             <div class="prv-header-left">
                 <h5><i class="fa fa-file-text-o"></i> Application Preview <span class="prv-badge">FORM - W / Certificate B</span></h5>
-                <div class="prv-subtitle">Please verify all your details before proceeding to payment</div>
+                <div class="prv-subtitle">Confirm every section carefully before submitting the application. Use Back to Edit if anything needs correction.</div>
+                <div class="prv-subtitle">விண்ணப்பத்தைச் சமர்ப்பிக்கும் முன் ஒவ்வொரு பகுதியையும் கவனமாகச் சரிபார்க்கவும். ஏதேனும் திருத்தம் தேவைப்பட்டால், Back to Edit என்பதைப் பயன்படுத்தவும்.</div>
             </div>
             <button class="prv-close" onclick="closePreviewModal();if(typeof window._prvResolve==='function'){window._prvResolve(false);window._prvResolve=null;}" title="Close preview">&times;</button>
         </div>
@@ -757,14 +755,13 @@
                 <div class="prv-section-body p-0">
                     <div style="overflow-x:auto;">
                         <table class="prv-table">
-                            <thead><tr><th>S.No</th><th>Education Level</th><th>Institution / School Name</th><th>Month</th><th>Year</th><th>Certificate No</th><th>Document</th></tr></thead>
+                            <thead><tr><th>S.No</th><th>Trade / Experience</th><th>Institution / Organization Name</th><th>Month</th><th>Year</th><th>Certificate No</th><th>Document</th></tr></thead>
                             <tbody id="prv_edu_body"><tr><td colspan="7" class="text-center text-muted py-3">—</td></tr></tbody>
                         </table>
                     </div>
                 </div>
             </div>
             <div class="prv-section">
-                <div class="prv-section-hd"><span class="prv-section-num prv-section-num--sub">7a</span><span class="prv-section-title">Previous and Current Work Experience</span></div>
                 <div class="prv-section-body p-0">
                     <div style="overflow-x:auto;">
                         <table class="prv-table" id="prv_work_table_previous">
@@ -812,23 +809,7 @@
                 </div>
             </div>
             <div class="prv-section">
-                <div class="prv-section-hd"><span class="prv-section-num">8</span><span class="prv-section-title">Previously Obtained Wireman / Wireman Helper Certificate</span></div>
-                <div class="prv-section-body">
-                    <div class="d-flex align-items-center gap-2 mb-2">
-                        <span style="font-size:.8rem;color:#5a7299;font-weight:600;">Certificate Obtained:</span>
-                        <span id="prv_cert_yn">—</span>
-                    </div>
-                    <div id="prv_cert_details_block" style="display:none;">
-                        <div class="row">
-                            <div class="col-12 col-sm-4"><div class="prv-field mb-1"><div class="prv-label">Certificate No</div><div class="prv-value" id="prv_cert_no">—</div></div></div>
-                            <div class="col-12 col-sm-4"><div class="prv-field mb-1"><div class="prv-label">Date of First Issue</div><div class="prv-value" id="prv_cert_issue_date">—</div></div></div>
-                            <div class="col-12 col-sm-4"><div class="prv-field mb-1"><div class="prv-label">Date of Expiry</div><div class="prv-value" id="prv_cert_expiry_date">—</div></div></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="prv-section">
-                <div class="prv-section-hd"><span class="prv-section-num">9</span><span class="prv-section-title">Identity &amp; Uploaded Documents</span></div>
+                <div class="prv-section-hd"><span class="prv-section-num">8</span><span class="prv-section-title">Identity &amp; Uploaded Documents</span></div>
                 <div class="prv-section-body">
                     <div class="row align-items-center">
                         <div class="col-5 col-md-3"><div class="prv-field mb-0"><div class="prv-label">PAN Card Number</div><div class="prv-value" id="prv_pan">—</div></div></div>
@@ -847,6 +828,9 @@
 
 <footer class="main-footer">
     @include('include.footer')
+
+    {{-- Structured applicant address (section 4); needs jQuery from the footer. --}}
+    <script src="{{ url('assets/js/applicant_address.js') }}?v={{ filemtime(public_path('assets/js/applicant_address.js')) }}"></script>
 
     {{-- Form W serial-7 work-experience engine (voltage / nature / transformer hidden) --}}
     @include('user_login.partials.form-s-work-exp-scripts', [
@@ -1010,9 +994,8 @@
                 newRow.innerHTML = `
 <td class="edu-serial text-center">${educationRows.length + 1}</td>
 <td><select class="form-control" name="educational_level[]" required>
-    <option selected disabled>Select Education</option>
+    <option selected disabled>Select Trade / Experience</option>
     <option value="NTC">NTC</option>
-    <option value="Provisional">Provisional</option>
     <option value="Ex-Serviceman">Ex-Serviceman</option>
     <option value="H to B">H to B</option>
     <option value="SCVT">SCVT</option>

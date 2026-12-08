@@ -9,9 +9,18 @@
     $isReturnedApplication = !empty($isReturnedApplication);
 @endphp
 <script>
+(function () {
+    /* Work-experience contractor Licence No: letters + digits only, upper-case, max 20. */
+    if (typeof window.normaliseWorkLicence !== 'function') {
+        window.normaliseWorkLicence = function (v) {
+            return String(v == null ? '' : v).replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 20);
+        };
+    }
+})();
         (function() {
             var CONTRACTOR_TYPE = 'electrical_contractor';
             var BOARD_MEMBER_TYPE = 'board_member_tnelb';
+            var SELF_EMPLOYED_TYPE = 'self_employed';
             var VOLTAGE_DISABLES_KVA = 'up_to_650v';
             var MAX_WORK_ROWS = 3;
             var TWO_YEARS_MS = 730 * 86400000;
@@ -775,6 +784,7 @@
                 retired_employee: 'Retired Employee',
                 govt_organisation: 'Government Organization',
                 apprenticeship: 'Apprenticeship',
+                self_employed: 'Self Employed',
                 board_member_tnelb: 'Board member of TNELB or Ex board member of TNELB'
             };
             var NATURE_LABEL = {
@@ -1557,6 +1567,91 @@
                 $tr.find('[data-field="relieve"] .work-card-field-hint[data-hint="relieve-board"]').show();
                 toggleBoardMeetingFields($tr, true);
             }
+            /* ---- Self Employed (Form W / WH) ----
+               Organisation, address, designation, grade, licence no, supporting documents and relieving
+               letter are disabled, cleared and not required. Employment Type, From, To and Till date stay
+               enabled. Posted arrays stay aligned because the submit code rebuilds them per card. */
+            var SELF_EMPLOYED_FIELDS = ['contractor-cat', 'licence-number', 'organisation', 'organisation-address', 'designation', 'support-doc', 'relieve'];
+
+            function isSelfEmployedRow($tr) {
+                return !!$tr && $tr.length > 0
+                    && (($tr.find('.work-employment-type').first().val() || '').trim() === SELF_EMPLOYED_TYPE);
+            }
+
+            /** Keep both upload inputs disabled/empty for a self-employed row and drop any saved document. */
+            function lockSelfEmployedUploads($tr) {
+                if (!$tr || !$tr.length) return;
+                [$tr.find('.work-doc-input'), $tr.find('.work-relieve-input')].forEach(function($i) {
+                    if (!$i.length) return;
+                    clearWorkLocalFilePreview($i);
+                    $i.val('').prop('disabled', true).prop('required', false).addClass('is-locked');
+                });
+                var $existingSupport = namedInputs($tr, 'existing_work_document[]');
+                if ($existingSupport.length && ($existingSupport.first().val() || '').trim() !== '') {
+                    $existingSupport.val('');
+                    namedInputs($tr, 'removed_document_work[]').val('1');
+                }
+                var $existingRelieve = namedInputs($tr, 'existing_work_relieving_document[]');
+                if ($existingRelieve.length && ($existingRelieve.first().val() || '').trim() !== '') {
+                    $existingRelieve.val('');
+                    namedInputs($tr, 'removed_document_work_relieving[]').val('1');
+                }
+                $tr.find('.work-doc-existing, .work-relieve-existing').addClass('d-none');
+                $tr.find('[data-field="relieve"] .work-card-field-hint').hide();
+                clearWorkRelieveRequiredError($tr);
+                clearWorkRowRequiredError($tr.find('.work-doc-input').first());
+            }
+
+            function applySelfEmployedEmployment($tr) {
+                var isCurrentPart = $tr.closest('.js-work-container[data-work-part="current"], #work-container-current').length > 0;
+                var $yFrom = $tr.find('.work-date-from');
+                var $yTo = $tr.find('.work-date-to');
+                var $till = $tr.find('.work-date-till');
+
+                $tr.data('wxSelfEmployed', true);
+                $tr.find('.work-contractor-cat, .work-licence-number, .work-nature, .work-voltage, .work-transformer-kva')
+                    .val('').prop('disabled', true).prop('required', false);
+                /* Organisation / address / designation stay enabled but blank + readonly so every card still posts all three arrays. */
+                $tr.find('.work-employer-input, .work-org-address, .work-designation')
+                    .val('').prop('disabled', false).prop('readonly', true).prop('required', false);
+                SELF_EMPLOYED_FIELDS.forEach(function(name) {
+                    setFieldLock($tr, name, true);
+                    $tr.find('[data-field="' + name + '"] .work-card-field-label .req').hide();
+                });
+                $tr.find('[data-field="work-nature"] .req, [data-field="voltage-level"] .req, [data-field="transformer-kva"] .req').hide();
+                syncTransformerKvaHidden($tr);
+                syncContractorFieldsHidden($tr);
+                toggleBoardMeetingFields($tr, false);
+
+                if (!isCurrentPart) {
+                    unlockWorkField($tr, $yFrom, 'from-date');
+                    $yFrom.prop('required', true);
+                    $till.prop('disabled', false);
+                    applyTillDate($tr, true);
+                    if (!$yTo.prop('disabled') && !$yTo.prop('readonly')) $yTo.prop('required', true);
+                } else {
+                    $yFrom.prop('required', false);
+                    $yTo.prop('required', false);
+                }
+                lockSelfEmployedUploads($tr);
+                updateTotalYears($tr);
+                syncLegacyHidden($tr);
+                updateRowHeader($tr);
+            }
+
+            /** Undo the label tweaks made for a self-employed row when another type is chosen. */
+            function restoreSelfEmployedUi($tr) {
+                $tr.find('.work-employer-input, .work-org-address, .work-designation').prop('readonly', false);
+                /* Cloned rows copy the hidden asterisks but not the jQuery flag, so always restore them. */
+                SELF_EMPLOYED_FIELDS.forEach(function(name) {
+                    $tr.find('[data-field="' + name + '"] .work-card-field-label .req').show();
+                });
+                if (!$tr.data('wxSelfEmployed')) return;
+                $tr.removeData('wxSelfEmployed');
+                $tr.find('.work-doc-existing, .work-relieve-existing').removeClass('d-none');
+                $tr.find('.work-doc-input, .work-relieve-input').removeClass('is-locked');
+            }
+
             /* data-field uses kebab; some hints use shorter names. */
             function mapHintName(fieldName) {
                 switch (fieldName) {
@@ -1784,6 +1879,7 @@
                 var d = ($tr.find('.work-duration-d').val() || '').trim();
                 var isContractor = (type === CONTRACTOR_TYPE);
                 var isBoardMember = (type === BOARD_MEMBER_TYPE);
+                var isSelfEmployed = (type === SELF_EMPLOYED_TYPE);
 
                 /* Col 1 — Employment Type (+ contractor cat / licence) */
                 var $empCell = $str.find('.work-row-summary-employment');
@@ -1878,8 +1974,8 @@
                 var $attachCell = $str.find('.work-row-summary-attachments');
                 $attachCell.empty();
                 var $attachStack = $('<div class="wx-sum-attach-stack">');
-                $attachStack.append(summaryAttachmentBlock('Supporting', $docInput, null, $tr));
-                var relieveNa = isTill ? 'Not required (Till date)' : (isBoardMember ? 'Optional' : null);
+                $attachStack.append(summaryAttachmentBlock('Supporting', $docInput, isSelfEmployed ? '—' : null, $tr));
+                var relieveNa = isSelfEmployed ? '—' : (isTill ? 'Not required (Till date)' : (isBoardMember ? 'Optional' : null));
                 $attachStack.append(summaryAttachmentBlock('Relieving', $relInput, relieveNa, $tr));
                 $attachCell.append($attachStack);
                 applyFrozenSummaryActions($tr, $str);
@@ -2031,7 +2127,7 @@
                 if (!workRowIs7a($tr)) return false;
                 if (isAlterationFrozenRow($tr)) return false;
                 var type = ($tr.find('.work-employment-type').val() || '').trim();
-                if (!type || type === BOARD_MEMBER_TYPE) return false;
+                if (!type || type === BOARD_MEMBER_TYPE || type === SELF_EMPLOYED_TYPE) return false;
                 if ($tr.find('.work-date-till').is(':checked')) return false;
                 return $tr.find('.work-relieve-input').length > 0;
             }
@@ -2103,6 +2199,10 @@
                 var $rel = $tr.find('.work-relieve-input');
                 var $field = $tr.find('[data-field="relieve"]');
                 if (!$rel.length || !$field.length) return;
+                if (isSelfEmployedRow($tr)) {
+                    lockSelfEmployedUploads($tr);
+                    return;
+                }
                 var mustUpload = workRowMustUploadRelieving($tr);
                 var tillChecked = $tr.find('.work-date-till').is(':checked');
                 var forceNew = !!$tr.data('wxRelieveNeedsNewUpload') && !tillChecked;
@@ -2180,6 +2280,7 @@
                 var type = ($tr.find('.work-employment-type').val() || '').trim();
                 if (!type) return false;
                 var isBoardMember = (type === BOARD_MEMBER_TYPE);
+                var isSelfEmployed = (type === SELF_EMPLOYED_TYPE);
                 var isCurrentPart = $tr.closest('.js-work-container[data-work-part="current"], #work-container-current').length > 0;
                 /* Every enabled required text/select/textarea must be filled. */
                 var ok = true;
@@ -2193,6 +2294,8 @@
                         && !readWorkDateFromInput($tr.find('.work-date-to'))) ok = false;
                 }
                 if (!ok) return false;
+                /* Self Employed: only type + dates are collected. */
+                if (isSelfEmployed) return true;
                 /* Explicit field checks (required attr may be missing on some clones). */
                 if (!isBoardMember) {
                     if (!($tr.find('.work-employer-input').val() || '').trim()) return false;
@@ -2207,7 +2310,7 @@
                     }
                     if (type === CONTRACTOR_TYPE) {
                         if (!($tr.find('.work-contractor-cat').val() || '').trim()) return false;
-                        if (!String($tr.find('.work-licence-number').val() || '').replace(/\D+/g, '')) return false;
+                        if (!window.normaliseWorkLicence($tr.find('.work-licence-number').val())) return false;
                     }
                 } else {
                     if (!($tr.find('.work-board-meeting-details').val() || '').trim()) return false;
@@ -2243,6 +2346,7 @@
                 }
                 var isBoardMember = (type === BOARD_MEMBER_TYPE);
                 var isContractor = (type === CONTRACTOR_TYPE);
+                var isSelfEmployed = (type === SELF_EMPLOYED_TYPE);
                 var isCurrentPart = $tr.closest('#work-container-current, .js-work-container[data-work-part="current"]').length > 0;
 
                 if (isContractor) {
@@ -2251,12 +2355,14 @@
                         fail($cat, 'Grade of Licence is required.');
                     }
                     var $lic = $tr.find('.work-licence-number').first();
-                    if (!$lic.prop('disabled') && !String($lic.val() || '').replace(/\D+/g, '')) {
+                    if (!$lic.prop('disabled') && !window.normaliseWorkLicence($lic.val())) {
                         fail($lic, 'Licence No is required.');
                     }
                 }
 
-                if (!isBoardMember) {
+                if (isSelfEmployed) {
+                    /* Self Employed: organisation, address, designation and documents are not collected. */
+                } else if (!isBoardMember) {
                     var $emp = $tr.find('.work-employer-input').first();
                     if (!($emp.val() || '').trim()) fail($emp, 'Organisation is required.');
                     var $addr = $tr.find('.work-org-address').first();
@@ -2306,8 +2412,8 @@
                         }
                     }
                     var $doc = $tr.find('.work-doc-input').first();
-                    if (!workInputHasFile($doc)) fail($doc, 'Supporting document is required.');
-                    if (!$tr.find('.work-date-till').is(':checked') && !isBoardMember) {
+                    if (!isSelfEmployed && !workInputHasFile($doc)) fail($doc, 'Supporting document is required.');
+                    if (!$tr.find('.work-date-till').is(':checked') && !isBoardMember && !isSelfEmployed) {
                         var $rel = $tr.find('.work-relieve-input').first();
                         if (!workInputHasFile($rel)) {
                             fail($rel, 'Relieving Letter / Self-Relieving is required.', 'work-relieve-required-error');
@@ -2424,6 +2530,7 @@
                 }
                 setFieldLock($tr, 'relieve', checked);
                 syncWorkRelieveRequirement($tr);
+                if (isSelfEmployedRow($tr)) lockSelfEmployedUploads($tr);
                 updateTotalYears($tr);
                 updateRowHeader($tr);
             }
@@ -2459,8 +2566,8 @@
                 if (d.cl_type && !($cat.val() || '').trim()) {
                     $cat.val(String(d.cl_type).trim());
                 }
-                if (d.licence_no && !String($lic.val() || '').replace(/\D+/g, '')) {
-                    $lic.val(String(d.licence_no).replace(/\D+/g, ''));
+                if (d.licence_no && !window.normaliseWorkLicence($lic.val())) {
+                    $lic.val(window.normaliseWorkLicence(d.licence_no));
                 }
                 if (d.contractor_name && !($emp.val() || '').trim()) {
                     $emp.val(String(d.contractor_name).trim());
@@ -2478,7 +2585,7 @@
                 var lic = '';
                 if (isContractor) {
                     cat = ($tr.find('.work-contractor-cat').val() || '').trim();
-                    lic = String($tr.find('.work-licence-number').val() || '').replace(/\D+/g, '');
+                    lic = window.normaliseWorkLicence($tr.find('.work-licence-number').val());
                 }
                 if ($catSync.length && !$catSync.prop('disabled')) {
                     $catSync.val(cat);
@@ -2513,6 +2620,8 @@
                 var hasType = t !== '';
                 var isContractor = (t === CONTRACTOR_TYPE);
                 var isBoardMember = (t === BOARD_MEMBER_TYPE);
+                var isSelfEmployed = (t === SELF_EMPLOYED_TYPE);
+                if (!isSelfEmployed) restoreSelfEmployedUi($tr);
 
                 var $cat = $tr.find('.work-contractor-cat');
                 var $lic = $tr.find('.work-licence-number');
@@ -2575,6 +2684,11 @@
                     if (typeof window.wxSyncBoardMemberRenewalFee === 'function') {
                         window.wxSyncBoardMemberRenewalFee();
                     }
+                    return;
+                }
+
+                if (isSelfEmployed) {
+                    applySelfEmployedEmployment($tr);
                     return;
                 }
 
@@ -2908,9 +3022,20 @@
             /* Type / voltage / till-date drive all the conditional locks. */
             $(document).on('input', '.js-work-container .work-licence-number, #work-container .work-licence-number', function() {
                 var $el = $(this);
-                var cleaned = String($el.val() || '').replace(/\D+/g, '');
-                if ($el.val() !== cleaned) {
+                var raw = String($el.val() || '');
+                var cleaned = window.normaliseWorkLicence(raw);
+                if (raw !== cleaned) {
+                    var el = this;
+                    var caret = null;
+                    try {
+                        if (typeof el.selectionStart === 'number') {
+                            caret = window.normaliseWorkLicence(raw.slice(0, el.selectionStart)).length;
+                        }
+                    } catch (e) { caret = null; }
                     $el.val(cleaned);
+                    if (caret !== null) {
+                        try { el.setSelectionRange(caret, caret); } catch (e) {}
+                    }
                 }
                 syncContractorFieldsHidden($workRow(this));
             });
@@ -2975,6 +3100,9 @@
                     if (typeof applyRowLayout === 'function') {
                         applyRowLayout($tr);
                     }
+                }
+                if (isSelfEmployedRow($tr)) {
+                    lockSelfEmployedUploads($tr);
                 }
                 if (($tr.find('.work-employment-type').val() || '').trim() === BOARD_MEMBER_TYPE && !$tr.find('.work-date-till').is(':checked')) {
                     unlockWorkField($tr, $tr.find('.work-relieve-input'), 'relieve');

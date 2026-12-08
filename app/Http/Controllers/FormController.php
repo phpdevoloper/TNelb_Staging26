@@ -39,6 +39,9 @@ use App\Services\Competency\CompetencySchema;
 use App\Services\Competency\FormWExperienceRules;
 use App\Services\Competency\FormWSchema;
 use App\Services\Competency\FormWHSchema;
+use App\Services\Competency\FormWHApplicantRules;
+use App\Services\Competency\SelfEmployedWorkRows;
+use App\Services\Competency\WorkLicenceNumber;
 use App\Services\Competency\FormPSchema;
 use App\Services\Competency\FormPChronology;
 use App\Services\Competency\FormPApplicantRules;
@@ -763,7 +766,9 @@ class FormController extends BaseController
         $carried = FormSSubmissionGuard::carriedOverRows(
             $loginId,
             $options['excludeCurrent'] || $options['same'] ? $appId : null,
-            (bool) $options['same']
+            (bool) $options['same'],
+            // Form WH reuses the Form S chronology guard; its carried-over rows come from Form WH applications.
+            FormWHSchema::isFormWH($request->form_name ?? '') ? FormWHSchema::FORM_NAME : 'S'
         );
         $request->attributes->set($cacheKey, $carried);
 
@@ -851,10 +856,19 @@ class FormController extends BaseController
         return is_scalar($type) ? (string) $type : null;
     }
 
-    /** Submit only (drafts may stay incomplete): reject impossible DOB / passing / experience dates. */
+    /**
+     * Submit only (drafts may stay incomplete): reject impossible DOB / passing / experience dates.
+     * Form S: FormSSubmissionGuard::chronologyErrors. Form WH: FormWHApplicantRules::chronologyErrors
+     * (passing >= birth year + 18 with "Up to 8th Standard" exempt; experience from age 18 and not before
+     * the latest year / month of passing). Both share the carried-over-row exemption.
+     */
     private function rejectIfFormSChronologyInvalid(Request $request, $action, array $options = [])
     {
-        if (! is_string($request->form_name ?? null) || strtoupper(trim($request->form_name)) !== 'S') {
+        if (! is_string($request->form_name ?? null)) {
+            return null;
+        }
+        $isFormWH = FormWHSchema::isFormWH($request->form_name);
+        if (! $isFormWH && strtoupper(trim($request->form_name)) !== 'S') {
             return null;
         }
 
@@ -863,11 +877,20 @@ class FormController extends BaseController
             return null;
         }
 
-        $errors = $this->collectFormSChronologyErrors(
-            $request,
-            $this->formSCarriedOverForRequest($request, $options),
-            FormSSubmissionGuard::minExperienceStartAge($this->formSApplTypeForRequest($request, $options))
-        );
+        if ($isFormWH) {
+            $dobRaw = $request->d_o_b ?? $request->dob ?? null;
+            $errors = FormWHApplicantRules::chronologyErrorsForRequest(
+                $request,
+                is_scalar($dobRaw) ? $this->calendarDateYmd($dobRaw) : null,
+                $this->formSCarriedOverForRequest($request, $options)
+            );
+        } else {
+            $errors = $this->collectFormSChronologyErrors(
+                $request,
+                $this->formSCarriedOverForRequest($request, $options),
+                FormSSubmissionGuard::minExperienceStartAge($this->formSApplTypeForRequest($request, $options))
+            );
+        }
         if ($errors === []) {
             return null;
         }
@@ -932,7 +955,8 @@ class FormController extends BaseController
         }
 
         $wantCat = strtoupper(trim((string) $row->cl_type));
-        $wantLic = preg_replace('/\D+/', '', (string) $row->licence_no);
+        // Both sides normalised (letters/digits, upper case) so digit-only legacy values still match.
+        $wantLic = WorkLicenceNumber::normalise($row->licence_no);
         $wantOrg = strtolower(trim(preg_replace('/\s+/', ' ', (string) $row->contractor_name)));
 
         $sections = $request->input('work_exp_section', []);
@@ -958,7 +982,7 @@ class FormController extends BaseController
             $hasContractorRow = true;
 
             $cat = strtoupper(trim((string) ($cats[$key] ?? '')));
-            $lic = preg_replace('/\D+/', '', (string) ($lics[$key] ?? ''));
+            $lic = WorkLicenceNumber::normalise($lics[$key] ?? '');
             $org = strtolower(trim(preg_replace('/\s+/', ' ', (string) ($orgs[$key] ?? ''))));
             $orgOk = $wantOrg === '' || $org === $wantOrg;
             $catOk = $wantCat === '' || $cat === $wantCat;
@@ -1139,7 +1163,7 @@ class FormController extends BaseController
     }
 
     /**
-     * Forms S and P: date of birth cannot be earlier than 1 Jan 1935, and the age computed from it
+     * Forms S, P, W and WH: date of birth cannot be earlier than 1 Jan 1935, and the age computed from it
      * must be 18 or above ("Minimum age should be 18 years and above.").
      * Accepts DD-MM-YYYY, DD/MM/YYYY and YYYY-MM-DD (via CalendarDate::ymd).
      *
@@ -1147,13 +1171,18 @@ class FormController extends BaseController
      */
     private function dobMinYearRule(mixed $formName): array
     {
-        if (! in_array($formName, ['S', 'P'], true)) {
+        // Form WH may be posted as 'WH' or the licence code 'H'.
+        if (is_string($formName) && FormWHSchema::isFormWH($formName)) {
+            $formName = FormWHSchema::FORM_NAME;
+        }
+
+        if (! in_array($formName, ['S', 'P', 'W', 'WH'], true)) {
             return [];
         }
 
-        // Form S and Form P: the age comes from the DOB itself, not the posted (client-computed) `age`.
+        // Form S, Form P, Form W and Form WH: the age comes from the DOB itself, not the posted (client-computed) `age`.
         // Form P uses the same limits and wording (FormPApplicantRules::dobError mirrors this closure).
-        $checkAge = in_array($formName, ['S', 'P'], true);
+        $checkAge = in_array($formName, ['S', 'P', 'W', 'WH'], true);
 
         return [
             function (string $attribute, mixed $value, \Closure $fail) use ($checkAge): void {
@@ -4160,6 +4189,7 @@ class FormController extends BaseController
         }
 
         $this->pruneHiddenFormSCurrentSectionLegacyRows($request);
+        SelfEmployedWorkRows::normaliseRequest($request);
         $this->fillBoardMemberExperienceYearPlaceholders($request);
         $this->prepareFormPRequest($request);
         $this->prepareFormSApplicantInput($request);
@@ -4726,6 +4756,7 @@ class FormController extends BaseController
         }
 
         $this->pruneHiddenFormSCurrentSectionLegacyRows($request);
+        SelfEmployedWorkRows::normaliseRequest($request);
         $this->fillBoardMemberExperienceYearPlaceholders($request);
         $this->prepareFormPRequest($request);
         $this->prepareFormSApplicantInput($request);
@@ -5394,6 +5425,7 @@ class FormController extends BaseController
         }
 
         $this->pruneHiddenFormSCurrentSectionLegacyRows($request);
+        SelfEmployedWorkRows::normaliseRequest($request);
         $this->fillBoardMemberExperienceYearPlaceholders($request);
         $this->prepareFormPRequest($request);
         $this->prepareFormSApplicantInput($request);
@@ -5770,6 +5802,7 @@ class FormController extends BaseController
         }
 
         $this->pruneHiddenFormSCurrentSectionLegacyRows($request);
+        SelfEmployedWorkRows::normaliseRequest($request);
         $this->fillBoardMemberExperienceYearPlaceholders($request);
         $this->prepareFormPRequest($request);
         // Form S renewal draft: read-only identity / Q8 / Q9 fields come from the parent application, age from
@@ -6109,6 +6142,7 @@ public function update(Request $request, $id)
         }
 
         $this->pruneHiddenFormSCurrentSectionLegacyRows($request);
+        SelfEmployedWorkRows::normaliseRequest($request);
         $this->fillBoardMemberExperienceYearPlaceholders($request);
         $this->prepareFormPRequest($request);
         $this->prepareFormSApplicantInput($request);
@@ -7198,7 +7232,57 @@ public function update(Request $request, $id)
             return response()->json(['status' => 'error', 'message' => $contractorErr], 422);
         }
 
+        if (FormWHSchema::isFormWH($request->form_name ?? '')) {
+            $errors = FormWHApplicantRules::firstIssueBeforeHelperExamErrors(
+                $this->digitizationFirstIssueYmd($loginId, $tempAppId, $appId),
+                (array) $request->input('educational_level', []),
+                (array) $request->input('year_of_passing', [])
+            );
+            if ($errors !== []) {
+                return response()->json(['status' => 'error', 'message' => reset($errors), 'errors' => $errors], 422);
+            }
+        }
+
         return null;
+    }
+
+    /**
+     * Date of First Issue (Y-m-d) of the digitisation TEMP row for this application, else null.
+     * Looks up the row linked by application_id first; when none is linked yet (assertCanSave
+     * also accepts an unlinked TEMP row) falls back to the posted cc_digitization_temp_id,
+     * mirroring CcDigitizationLinkService::linkToApplication()'s match.
+     */
+    private function digitizationFirstIssueYmd(?string $loginId, string $tempAppId, string $applicationId): ?string
+    {
+        $loginId = trim((string) $loginId);
+        $tempAppId = trim($tempAppId);
+        $applicationId = trim($applicationId);
+        if ($loginId === '') {
+            return null;
+        }
+
+        $row = null;
+        if ($applicationId !== '') {
+            $row = Tnelb_CC_Digitization::where('login_id', $loginId)
+                ->where('application_id', $applicationId)
+                ->orderByDesc('id')
+                ->first();
+        }
+
+        if (! $row && $tempAppId !== '') {
+            $row = Tnelb_CC_Digitization::where('login_id', $loginId)
+                ->where('temp_app_id', $tempAppId)
+                ->where(function ($q) use ($applicationId) {
+                    $q->whereNull('application_id');
+                    if ($applicationId !== '') {
+                        $q->orWhere('application_id', $applicationId);
+                    }
+                })
+                ->orderByDesc('id')
+                ->first();
+        }
+
+        return $row ? CalendarDate::ymd($row->fissue) : null;
     }
 
     /**
@@ -7343,6 +7427,12 @@ public function update(Request $request, $id)
             return;
         }
 
+        if (is_string($postedFormName)
+            && (FormWSchema::isFormW($postedFormName) || FormWHSchema::isFormWH($postedFormName))) {
+            $this->prepareFormWApplicantInput($request);
+            return;
+        }
+
         if (strtoupper(trim((string) $request->input('form_name', ''))) !== 'S') {
             return;
         }
@@ -7410,6 +7500,24 @@ public function update(Request $request, $id)
                 ];
             }
         }
+
+        if ($merge !== []) {
+            $request->merge($merge);
+        }
+    }
+
+
+    private function prepareFormWApplicantInput(Request $request): void
+    {
+        $dobYmd = $this->calendarDateYmd(is_scalar($request->input('d_o_b')) ? $request->input('d_o_b') : null);
+        $merge = FormPApplicantRules::normalisedInput(
+            [
+                'appl_type' => $request->input('appl_type'),
+            ] + ($request->has('fathers_name') ? ['fathers_name' => $request->input('fathers_name')] : []),
+            $this->formSApplTypeForRequest($request),
+            $dobYmd,
+            now()->toDateString()
+        );
 
         if ($merge !== []) {
             $request->merge($merge);
@@ -7536,7 +7644,8 @@ public function update(Request $request, $id)
     }
 
     /**
-     * Form S Q8 / Q9 certificate numbers and the structured address parts.
+     * Form S Q8 / Q9 certificate numbers, the structured address parts and (Form S / W / WH) the
+     * work-row contractor licence numbers (WorkLicenceNumber).
      * Adds to $validator when given, otherwise throws (422 JSON for AJAX, like $request->validate()).
      */
     private function validateCertificateNumbersAndAddress(
@@ -7557,7 +7666,9 @@ public function update(Request $request, $id)
                         : [])
                     + FormSApplicantRules::futureDateErrors($input, $today)
                 : [])
-            + ApplicantAddressParts::errors($input, $requireComplete);
+            + ApplicantAddressParts::errors($input, $requireComplete)
+            // Form S / W / WH work rows: contractor Licence No letters/digits, max 20 (every save path, renewal too).
+            + WorkLicenceNumber::errors($input);
 
         if ($errors === []) {
             return;

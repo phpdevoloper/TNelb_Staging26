@@ -362,7 +362,11 @@
                             @elseif($isNewOnly)
                                 Pending New Applications For {{ $listFormFull }}
                             @elseif($isDigitizationOnly)
-                                Pending Digitization Applications For {{ $listFormFull }}
+                                @if(strtoupper((string) ($firstApp->form_name ?? '')) === 'W')
+                                    Pending Digitization Application of Wireman Competency certificate
+                                @else
+                                    Pending Digitization Applications For {{ $listFormFull }}
+                                @endif
                             @elseif($isAlterationOnly)
                                 Pending Alteration Applications For {{ $listFormFull }}
                             @else
