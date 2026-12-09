@@ -777,7 +777,15 @@
 
 
 
-    @php $editFormName = strtoupper((string) ($applicant->form_name ?? 'S')); @endphp
+    @php 
+        $editFormName = strtoupper((string) ($applicant->form_name ?? 'S')); 
+    @endphp
+    @include('user_login.partials.form-s-work-exp-styles', ['editFormName' => $editFormName])
+</style>
+@php
+    $editFormName = strtoupper((string) ($applicant->form_name ?? 'S'));
+@endphp
+<style>
     @include('user_login.partials.form-s-work-exp-styles', ['editFormName' => $editFormName])
 </style>
 <div id="content" class="main-content applicant-supervisor-page">
@@ -2212,11 +2220,6 @@
                 </div>
             </div>
         </div>
-
-        @php
-            // var_dump($nextForwardUser);die;
-        @endphp
-
         @include('admin.include.footer')
 
         <script>
@@ -2237,9 +2240,6 @@
             function checklistGuardPasses() {
                 $("#checklist_guard_error").addClass("d-none");
                 $("#specific-class tr.checklist-unticked").removeClass("checklist-unticked table-danger");
-                /* if (CHECKLIST_GUARD_FORM !== "W" && CHECKLIST_GUARD_FORM !== "WH") {
-                    return true;
-                } */
                 var $unticked = $("#specific-class input[name^='checklists']").not(":checked");
                 if ($unticked.length === 0) {
                     return true;
@@ -2268,32 +2268,6 @@
                 }
             });
 
-            /* var switch_status = document.getElementById('Queryswitch');
-            var queryDropdown = document.getElementById('queryType'); */
-
-            /* function toggleQueryOptions() {
-                if (switch_status.checked) {
-                    document.getElementById('queryOptions').style.display = 'block';
-                } else {
-                    document.getElementById('queryOptions').style.display = 'none';
-
-                    // Clear all selections (works for multi-select)
-                    for (let i = 0; i < queryDropdown.options.length; i++) {
-                        queryDropdown.options[i].selected = false;
-                    }
-
-                    // If using jQuery plugins like Select2 / Bootstrap-select, refresh UI too
-                    if ($(queryDropdown).hasClass("select2-hidden-accessible")) {
-                        $(queryDropdown).val(null).trigger("change"); // Select2 reset
-                    }
-                }
-            } */
-
-            // Run on load
-            /* toggleQueryOptions(); */
-
-            // Run on change
-            /* switch_status.addEventListener('change', toggleQueryOptions); */
 
             $('#remarks').maxlength({
                 placement: "top"

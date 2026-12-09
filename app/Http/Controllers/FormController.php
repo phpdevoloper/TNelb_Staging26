@@ -807,6 +807,10 @@ class FormController extends BaseController
      */
     private function rejectIfFormSBoardMeetingMismatch(Request $request, $action, array $options = [])
     {
+        if ($request->attributes->get('skip_form_s_board_check') === true) {
+            return null;
+        }
+
         if (! is_string($request->form_name ?? null) || strtoupper(trim($request->form_name)) !== 'S') {
             return null;
         }
@@ -5212,9 +5216,9 @@ class FormController extends BaseController
 
         /* Sections the applicant cannot edit are restored from the database above, so rows identical to
            what is already saved under this application are exempt; edited rows are checked. */
-        if ($reject = $this->rejectIfFormSBoardMeetingMismatch($request, 'submit', ['same' => true])) {
-            return $reject;
-        }
+        // Board-meeting date/details are not re-validated on a returned (QU) application; draft_update() below
+        // runs the same check, so flag the request for rejectIfFormSBoardMeetingMismatch() to skip it.
+        $request->attributes->set('skip_form_s_board_check', true);
         if ($reject = $this->rejectIfFormSChronologyInvalid($request, 'submit', ['same' => true])) {
             return $reject;
         }

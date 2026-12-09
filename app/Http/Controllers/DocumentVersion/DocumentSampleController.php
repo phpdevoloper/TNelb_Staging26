@@ -8,6 +8,11 @@ use App\Http\Requests\DocumentVersion\ApproveDocumentRequest;
 use App\Http\Requests\DocumentVersion\ResetDocumentModuleRequest;
 use App\Http\Requests\DocumentVersion\RejectDocumentRequest;
 use App\Http\Requests\DocumentVersion\UploadDocumentVersionRequest;
+use App\Models\CC_Form_w_cert;
+use App\Models\CC_Form_wh_cert;
+use App\Models\CC_Forms_cert;
+use App\Models\ClStaffTbl;
+use App\Models\CLLicenceModel;
 use App\Models\DApplication;
 use App\Models\DDocument;
 use App\Models\DEducation;
@@ -36,61 +41,6 @@ class DocumentSampleController extends Controller
         protected DocumentApplicationService $applicationService
     ) {}
 
-    public function tableData(Request $request): View
-    {
-        $selectedApplicationId = (int) $request->session()->get('document_version_application_id', 0);
-        $selectedApplication = $selectedApplicationId ? DApplication::find($selectedApplicationId) : null;
-        $highlightApplicationIds = collect([$selectedApplicationId])->filter();
-
-        if ($selectedApplication?->parent_application_id) {
-            $highlightApplicationIds->push($selectedApplication->parent_application_id);
-        }
-
-        if ($selectedApplication) {
-            $highlightApplicationIds = $highlightApplicationIds->merge(
-                $selectedApplication->alterationApplications()->pluck('id')
-            );
-        }
-
-        $highlightApplicationIds = $highlightApplicationIds->unique()->filter()->values();
-
-        return view('document-version.sample.table-data', [
-            'applications' => DApplication::with(['parentApplication', 'alterationApplications'])
-                ->orderBy('id')
-                ->get(),
-            'educations' => DEducation::with('application')->orderBy('id')->get(),
-            'experiences' => DExperience::with('application')->orderBy('id')->get(),
-            'documents' => DDocument::orderBy('id')->get(),
-            'selectedApplicationId' => $selectedApplicationId,
-            'highlightApplicationIds' => $highlightApplicationIds,
-        ]);
-    }
-
-    public function storageExplorer(Request $request): View
-    {
-        $storage = $this->storageService->listStorageTree();
-        $selectedApplicationId = (int) $request->session()->get('document_version_application_id', 0);
-        $selectedApplication = $selectedApplicationId ? DApplication::find($selectedApplicationId) : null;
-        $highlightFolder = $selectedApplication?->application_no;
-
-        $documentsByPath = DDocument::query()
-            ->get(['id', 'file_path', 'file_name', 'status', 'storage_type'])
-            ->keyBy('file_path');
-
-        return view('document-version.sample.storage-explorer', [
-            'tree' => $storage['tree'],
-            'stats' => $storage['stats'],
-            'highlightFolder' => $highlightFolder,
-            'selectedApplication' => $selectedApplication,
-            'documentsByPath' => $documentsByPath,
-            'moduleCounts' => [
-                'applications' => DApplication::count(),
-                'educations' => DEducation::count(),
-                'experiences' => DExperience::count(),
-                'documents' => DDocument::count(),
-            ],
-        ]);
-    }
 
     public function resetModule(ResetDocumentModuleRequest $request): RedirectResponse
     {
@@ -179,6 +129,73 @@ class DocumentSampleController extends Controller
             'moduleTypes' => config('document_versioning.module_types', []),
             'currentYear' => (int) date('Y'),
         ]);
+    }
+
+    public function getContractorlicence(Request $request)
+    {
+        $certificateType = trim((string) $request->input('certificate_type', ''));
+        $certificateNo = trim((string) $request->input('certificate_id', ''));
+
+        $data = [
+            'certificate_type' => $certificateType,
+            'certificate_no' => $certificateNo,
+            'certificate_data' => null,
+            'staff' => null,
+            'licence' => null,
+            'error' => null,
+        ];
+
+        if ($certificateType === '' && $certificateNo === '') {
+            return view('document-version.sample.scc-check', $data);
+        }
+
+        // Step 1: validate the certificate against its own table
+        $certificateModel = [
+            'C' => CC_Forms_cert::class,
+            'B' => CC_Form_w_cert::class,
+            'H' => CC_Form_wh_cert::class,
+        ][$certificateType] ?? null;
+
+        if (! $certificateModel) {
+            $data['error'] = 'Invalid certificate type.';
+
+            return view('document-version.sample.scc-check', $data);
+        }
+
+        $certificate = $certificateModel::where('certificate_no', $certificateNo)
+            ->orderByDesc('created_at')
+            ->first();
+
+        if (! $certificate) {
+            $data['error'] = 'Certificate number not found.';
+
+            return view('document-version.sample.scc-check', $data);
+        }
+        $data['certificate_data'] = $certificate;
+
+        // Step 2: contractor currently holding this certificate (latest active staff row)
+        $staff = ClStaffTbl::forCertificateNo($certificateNo)
+            ->active()
+            ->orderByDesc('created_at')
+            ->first();
+
+        if (! $staff) {
+            $data['error'] = 'Certificate is valid but is not mapped to any active contractor.';
+
+            return view('document-version.sample.scc-check', $data);
+        }
+        $data['staff'] = $staff;
+
+        // Step 3: licence of that application
+        $data['licence'] = CLLicenceModel::forApplication($staff->application_id)
+            ->orderByDesc('created_at')
+            ->first();
+
+        if (! $data['licence']) {
+            $data['error'] = 'Contractor found, but no licence exists for application '.$staff->application_id.'.';
+        }
+
+        return view('document-version.sample.scc-check', $data);
     }
 
     public function createApplication(Request $request): RedirectResponse

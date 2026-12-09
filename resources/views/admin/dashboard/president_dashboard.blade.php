@@ -94,6 +94,25 @@
         opacity: 1 !important;
         filter: brightness(0) invert(1);
     }
+
+    /* .custom-badge {
+        display: inline-block;
+        min-width: 1.5rem;
+        padding: 0.2em 0.55em;
+        font-size: 0.75rem;
+        font-weight: 700;
+        line-height: 1.2;
+        text-align: center;
+        vertical-align: middle;
+        white-space: nowrap;
+        border-radius: 50rem;           
+    }
+
+    .custom-badge-primary {
+        background-color: #e7f1ff;      
+        color: #0d6efd;
+        border: 1px solid #b6d4fe;
+    } */
 </style>
 
 <div id="content" class="main-content">
@@ -132,7 +151,7 @@
 
                 <div class="row dashboard" style="margin-top: 10px;">
                     @if(!empty($competencyCards))
-                        <div class="col-xl-4 col-lg-12 mb-4">
+                        <div class="col-xl-6 col-lg-12 mb-4">
                             <div class="card h-100 shadow-none rounded-3 overflow-hidden president-dashboard-card">
                                 <div class="card-header d-flex justify-content-between align-items-center border-0 border-bottom bg-info">
                                     <h5 class="mb-0 text-white">Competency Certificates</h5>
@@ -191,7 +210,7 @@
                                                         <div class="d-flex flex-wrap align-items-center gap-3 mt-1">
                                                             <a href="{{ $newHref }}"
                                                                class="badge outline-badge-info fw-semibold text-decoration-none">
-                                                                NEW <span class="ms-1 fw-bold text-danger">{{ $summary['new_count'] ?? 0 }}</span>
+                                                                NEW <span class="custom-badge custom-badge-primary ms-1 fw-bold text-danger">{{ $summary['new_count'] ?? 0 }}</span>
                                                             </a>
                                                             <a href="{{ $renewHref }}"
                                                                class="badge outline-badge-info fw-semibold text-decoration-none">
@@ -200,7 +219,7 @@
 
                                                              <a href="{{ $digiHref }}"
                                                                class="badge outline-badge-info fw-semibold text-decoration-none text-uppercase">
-                                                                Digitization <span class="ms-1 fw-bold text-danger">{{ $summary['digi_count'] ?? 0 }}</span>
+                                                                Digitisation <span class="ms-1 fw-bold text-danger">{{ $summary['digi_count'] ?? 0 }}</span>
                                                             </a>
 
                                                             <a href="{{ $altHref ?? route('admin.view_applications', ['form_id' => $summary['id'], 'form_type' => 'A']) }}"
@@ -220,7 +239,7 @@
                     @endif
 
                    @if(!empty($contractorCards))
-    <div class="col-xl-4 col-lg-12 mb-4">
+    <div class="col-xl-6 col-lg-12 mb-4">
         <div class="card h-100 shadow-none rounded-3 overflow-hidden president-dashboard-card">
 
             <div class="card-header d-flex justify-content-between align-items-center border-0 border-bottom bg-info">
@@ -388,7 +407,7 @@
                                             href="{{ $digitize }}"
                                             class="badge outline-badge-info fw-semibold text-decoration-none"
                                         >
-                                            Digitisation
+                                            DIGITISATION
                                             <span class="ms-1 fw-bold text-danger">
                                                 {{ $summary['digi_count'] ?? 0 }}
                                             </span>
@@ -399,7 +418,7 @@
                                             href="{{ $alter }}"
                                             class="badge outline-badge-info fw-semibold text-decoration-none"
                                         >
-                                            Alteration
+                                            ALTERATION
                                             <span class="ms-1 fw-bold text-danger">
                                                 {{ $summary['alteration_count'] ?? 0 }}
                                             </span>

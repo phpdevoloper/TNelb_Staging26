@@ -197,7 +197,7 @@
             <!--  END BREADCRUMBS  -->
             <div class="row dashboard" style="margin-top: 10px;">
                 @if(!empty($competencyCards))
-                    <div class="col-xl-4 col-lg-12 mb-4">
+                    <div class="col-xl-6 col-lg-12 mb-4">
                         <div class="card h-100 shadow-none rounded-3 overflow-hidden president-dashboard-card">
                             <div class="card-header d-flex justify-content-between align-items-center border-0 border-bottom bg-info">
                                 <h5 class="mb-0 text-white">Competency Certificates</h5>
@@ -284,7 +284,7 @@
                 @endif
 
                 @if(!empty($contractorCards))
-                <div class="col-xl-4 col-lg-12 mb-4">
+                <div class="col-xl-6 col-lg-12 mb-4">
                     <div class="card h-100 shadow-none rounded-3 overflow-hidden president-dashboard-card">
                         <div class="card-header d-flex justify-content-between align-items-center border-0 border-bottom bg-info">
                             <h5 class="mb-0 text-white">Contractor Licences</h5>

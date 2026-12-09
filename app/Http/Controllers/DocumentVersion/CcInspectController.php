@@ -25,7 +25,7 @@ class CcInspectController extends Controller
     public function index(Request $request): View
     {
         $applicationId = trim((string) $request->query('application_id', $request->input('application_id', '')));
-
+        
         $meta = null;
         $metaTable = null;
         $educations = collect();

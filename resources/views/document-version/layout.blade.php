@@ -45,7 +45,7 @@
     <nav class="navbar navbar-expand-lg navbar-dark navbar-dv shadow-sm">
         <div class="container">
             <a class="navbar-brand" href="{{ route('document-version.sample.index') }}">
-                <i class="fa fa-files-o mr-2"></i> Document Version Module
+                <i class="fa fa-files-o mr-2"></i> Developer Testing Portal
             </a>
             <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#dvNavbar"
                     aria-controls="dvNavbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -72,12 +72,6 @@
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link {{ request()->routeIs('document-version.sample.storage') ? 'active' : '' }}"
-                           href="{{ route('document-version.sample.storage') }}">
-                            <i class="fa fa-folder-open mr-1"></i> Storage
-                        </a>
-                    </li>
-                    <li class="nav-item">
                         <a class="nav-link {{ request()->routeIs('document-version.sample.cc-inspect') ? 'active' : '' }}"
                            href="{{ route('document-version.sample.cc-inspect') }}">
                             <i class="fa fa-search mr-1"></i> CC Inspect
@@ -90,9 +84,9 @@
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link {{ request()->routeIs('document-version.sample.table-data') ? 'active' : '' }}"
-                           href="{{ route('document-version.sample.table-data') }}">
-                            <i class="fa fa-table mr-1"></i> Table Data
+                        <a class="nav-link {{ request()->routeIs('document-version.sample.') ? 'active' : '' }}"
+                           href="{{ route('document-version.sample.scc-check') }}">
+                            <i class="fa fa-table mr-1"></i>Check SCC(QC,QSC)
                         </a>
                     </li>
                     {{-- <li class="nav-item">

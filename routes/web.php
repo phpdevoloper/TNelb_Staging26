@@ -671,6 +671,7 @@ Route::prefix('document-version/sample')->name('document-version.sample.')->grou
     Route::post('/review/{groupKey}/reject', [DocumentSampleController::class, 'reject'])->name('reject');
     Route::get('/history/{groupKey}', [DocumentSampleController::class, 'history'])->name('history');
     Route::get('/download/{versionId}', [DocumentSampleController::class, 'download'])->name('download');
+    Route::get('/scc-check', [DocumentSampleController::class, 'getContractorlicence'])->name('scc-check');
 });
 
 # Competency document files
