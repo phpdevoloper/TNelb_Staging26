@@ -29,7 +29,7 @@ $(document).ready(function () {
     window.FS_CERT_INVALID_MSG = FS_CERT_INVALID_MSG;
 
     function fsCertDigits($input) {
-        const n = parseInt($input.attr("data-cert-digits"), 10);
+        const n = parseInt($input.attr("data-cert-digits"), 20);
         return isNaN(n) ? 0 : n;
     }
 
@@ -80,17 +80,8 @@ $(document).ready(function () {
     }
     window.fsValidateCertNumbers = fsValidateCertNumbers;
 
-    $(document).on("blur", "input.verify-input[data-cert-digits]", function () {
-        const $el = $(this);
-        const value = ($el.val() || "").trim();
-        if (value !== "" && !fsCertNumberIsValid(value, fsCertDigits($el))) {
-            $($el.data("error")).text(FS_CERT_INVALID_MSG);
-        }
-    });
-
     // ✅ Common Keyup Validation
     $(document).on("input", ".verify-input", function () {
-
         const certDigits = fsCertDigits($(this));
         if (certDigits) {
             // Form S: do not strip silently; a prefix such as "C123"/"W123" is shown as invalid.
@@ -99,7 +90,7 @@ $(document).ready(function () {
             $($(this).data("msg")).text("");
             if (certValue === "") {
                 $certErr.text(FS_CERT_REQUIRED_MSG);
-            } else if (!/^[0-9]+$/.test(certValue) || certValue.length > certDigits) {
+            } else if (!/^[A-Z0-9]+$/.test(certValue) || certValue.length > certDigits) {
                 $certErr.text(FS_CERT_INVALID_MSG);
             } else {
                 // Any 1..max digit number is valid.

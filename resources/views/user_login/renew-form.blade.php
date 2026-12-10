@@ -1552,7 +1552,7 @@
                     @endif
 
                     @if($isRenewS)
-                    {{-- ═══ SECTION 8 — Previous Supervisor Certificate (Form S only) ═══ --}}
+                    {{-- SECTION 8 — Previous Supervisor Certificate (Form S only) --}}
                     <div class="fs-section">
                         <div class="fs-section-header">
                             <span class="fs-section-num">8</span>
@@ -1576,7 +1576,6 @@
                                     : '';
                                 $hasPrevScc = $prevSccNo !== '';
 
-    
                             @endphp
                             <div class="fs-radio-group mb-2">
                                 <div class="form-check form-check-inline">
@@ -1593,10 +1592,10 @@
                                     <div class="col-12 col-md-3">
                                         <div class="fs-field-label">Certificate Number <span class="req">*</span> <span class="text-muted" style="font-size:.75rem;font-weight:400;">(1 to 5 digits, eg. 12345)</span></div>
                                         <input autocomplete="off" class="form-control text-box single-line verify-input"
-                                               id="previously_number" name="previously_number" type="text" inputmode="numeric" pattern="[0-9]{1,5}"
+                                               id="previously_number" name="previously_number" type="text" pattern="[A-Z0-9]+"
                                                data-type="license" data-cert-digits="5" data-error="#licenseError" data-msg="#license_messagdfde"
                                                placeholder="Certificate Number" {{ $hasPrevScc ? 'readonly' : '' }}
-                                               value="{{ $prevSccNo }}" maxlength="5">
+                                               value="{{ $prevSccNo }}" maxlength="20">
                                     
                                         <span id="licenseError" class="text-danger"></span>
                                         <span id="verify_result"></span>

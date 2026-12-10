@@ -7482,11 +7482,12 @@ public function update(Request $request, $id)
                 $merge['age'] = (int) $parent->age;
             }
             // Same effective Q8 number editApplication locks on the view (legacy '0' => '' => left as posted).
-            $effectivePrevScc = $this->effectiveRenewalPreviousSccNo($parent, (string) $parent->application_id);
-            if ($effectivePrevScc !== '') {
+            
+            //$effectivePrevScc = $this->effectiveRenewalPreviousSccNo($parent, (string) $parent->application_id);
+            if (!in_array(trim((string) ($parent->previous_scc_no ?? '')), ['', '0'], true)) {
                 $merge += [
                     'previous_license' => 'yes',
-                    'previously_number' => $effectivePrevScc,
+                    'previously_number' => trim((string) $parent->previous_scc_no),
                     'previously_issue_date' => $this->calendarDateYmd($parent->first_issue_date),
                     'previously_valid_from' => $this->calendarDateYmd($parent->scc_from_date),
                     'previously_valid_to' => $this->calendarDateYmd($parent->scc_to_date),
