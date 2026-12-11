@@ -829,7 +829,7 @@
                                 @if($applicant->appl_type == 'D')
                                     @if(!empty($cc_digitization))
                                         <div class="col-xl-6 col-md-6 col-sm-12 col-12">
-                                            <h3 class="digi_title">{{ $editFormName === 'W' ? 'Details of old Wireman Competency Certificate(B)' : 'Digitisation Old Certificate Details' }} </h3>
+                                            <h3 class="digi_title">{{ $editFormName === 'W' ? 'Preview of Digitization of Wireman Competency certificate' : 'Digitisation Old Certificate Details' }} </h3>
                                             <div class="table-responsive digi_data">
                                                 <table class="table table-bordered table-sm">
                                                     <tbody>
