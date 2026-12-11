@@ -49,6 +49,7 @@ use App\Models\CC_Experience;
 use App\Models\CC_Forms_cert;
 use App\Models\Cl_Checklist_applicant;
 use App\Models\Tnelb_CC_Digitization;
+use App\Models\TnelbRegister;
 use App\Support\DashboardApplicationTimeline;
 
 class LoginController extends Controller
@@ -1983,12 +1984,15 @@ class LoginController extends Controller
         $appService = app(CompetencyApplicationService::class);
         $applicant = $appService->findApplicantWithPayment($applicant_id);
 
-
         if (!$applicant) {
-            return abort(403, 'Applicant not found');
+            abort(404, 'Applicant not found');
         }
 
+        if ($applicant->login_id === null) {
+            abort(403, 'Unauthorised User');
+        }
 
+        $applicant->mobile_no = TnelbRegister::getMobileNo($applicant->login_id);
 
         $alterationProofs = collect();
         $formSWorkflowAppPk = null;
@@ -2023,11 +2027,11 @@ class LoginController extends Controller
                             ?? $parentApplicantForAlter->applicants_name
                             ?? null;
                     }
-                    if (!$parentApplicantForAlter && !empty($applicant->old_application)) {
-                        $parentApplicantForAlter = DB::table('tnelb_application_tbl')
-                            ->where('application_id', $applicant->old_application)
-                            ->first();
-                    }
+                    // if (!$parentApplicantForAlter && !empty($applicant->old_application)) {
+                    //     $parentApplicantForAlter = DB::table('tnelb_application_tbl')
+                    //         ->where('application_id', $applicant->old_application)
+                    //         ->first();
+                    // }
                 }
             } else {
                 $educationalQualifications = collect();

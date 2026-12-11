@@ -823,11 +823,7 @@
                                         <strong>Email:</strong>
                                         <span>{{ !empty($applicant->applicant_email) ? e($applicant->applicant_email) : '—' }}</span>
                                         <strong>Applied For:</strong> <span>{{ \App\Support\FormDisplayName::adminTitle($applicant->form_name, $editFormName === 'W' ? 'Form W: Wireman Competency certificate (B)' : ($editFormName === 'WH' ? 'FORM WH Certificate H' : 'FORM ' . ($applicant->form_name ?: '—') . ' : ' . (($applicant->formName ?? '') ?: '—'))) }}</span>
-
-                                        @if($applicant->appl_type == 'A' && !empty($applicant->old_application))
-                                            <strong>Parent Application:</strong>
-                                            <span>{{ $applicant->old_application }}</span>
-                                        @endif
+                                        <strong>Mobile No:</strong> <span>{{ $applicant->mobile_no }}</span>
                                     </h4>
                                 </div>
                                 @if($applicant->appl_type == 'D')

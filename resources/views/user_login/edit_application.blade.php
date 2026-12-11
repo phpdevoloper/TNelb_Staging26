@@ -1795,8 +1795,7 @@
                             <div class="fs-radio-group mb-2">
                                 <div class="form-check form-check-inline">
                                     @php
-                                        $hasSupervisorCert = trim((string) ($application_details->previous_scc_no ?? $application_details->previously_number ?? '')) !== ''
-                                            && trim((string) ($application_details->previous_scc_no ?? $application_details->previously_number ?? '')) !== '0';
+                                        $hasSupervisorCert = trim((string) ($application_details->previous_scc_no ?? '')) !== '';
                                         // Renewal draft locked to the parent: always Yes + parent values (server pins the same).
                                         if ($renewLockPrevScc) { $hasSupervisorCert = true; }
                                         $q8Src = $renewLockPrevScc ? $renew_parent_details : null;
@@ -1818,9 +1817,9 @@
                                     <div class="col-12 col-md-3">
                                         <div class="fs-field-label">Certificate Number <span class="req">*</span> <span class="text-muted" style="font-size:.75rem;font-weight:400;">(1 to 5 digits, eg. 12345)</span></div>
                                         <input autocomplete="off" class="form-control text-box single-line verify-input"
-                                               id="previously_number" name="previously_number" type="text" inputmode="numeric"
-                                               data-type="license" data-cert-digits="5" data-error="#licenseError" data-msg="#license_messagdfde"
-                                               placeholder="Certificate Number" value="{{ $q8Number }}" maxlength="5" {{ $renewLockPrevScc ? 'readonly' : '' }}>
+                                               id="previously_number" name="previously_number" type="text"
+                                               data-type="license" data-cert-digits="20" data-error="#licenseError" data-msg="#license_messagdfde"
+                                               placeholder="Certificate Number" value="{{ $q8Number }}" maxlength="20">
                                         <span id="licenseError" class="text-danger"></span>
                                         <span id="verify_result"></span>
                                         <span id="license_messagdfde" class="mt-1"></span>
