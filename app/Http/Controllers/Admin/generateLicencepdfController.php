@@ -1350,7 +1350,7 @@ class generateLicencepdfController extends Controller
     public function licencepdf_cl($application_id, bool $returnBinary = false)
     {
 
-        // dd('111'); exit;
+         // dd('111'); exit;
         // ---------------------------------------
         // 1. DETECT WHICH TABLE HAS THE APPLICATION
         // ---------------------------------------
@@ -1560,9 +1560,10 @@ class generateLicencepdfController extends Controller
         } else {
             $appl_txt = 'Digitisation';
         }
+   
 
 
-        $qrData = url('/verify-certificate/' . $applicant->application_id);
+        $qrData = url('/verify-contractor_license/' . $applicant->application_id);
 
 
 
@@ -1608,7 +1609,28 @@ class generateLicencepdfController extends Controller
         $proprietorNames = !empty($proprietors)
             ? implode('<br>', array_map('strtoupper', $proprietors))
             : '—';
+ 
+      if ($appltype == 'D') {
+            $validity = '
+                <tr>
+                    <td><b class="txt_uppercase">Valid Upto</b></td>
+                    <td>: ' . format_date($applicant->valid_to) . '</td>
+                </tr>';
+        } else {
+            $validity = '
+                <tr>
+                    <td><b class="txt_uppercase">Validity</b></td>
+                    <td>: ' . format_date($applicant->valid_from) . ' To ' . format_date($applicant->valid_to) . '</td>
+                </tr>';
+        }
 
+       
+
+        $amount = '
+                <tr>
+                    <td><b class="txt_uppercase">Amount</b></td>
+                    <td>: Rs. ' . $bankvalidity->bank_amount . '</td>
+                </tr>';
         $html .= '
 <table style="width:100%; border-collapse:collapse;" class="mt-1 mb-1">
     <tr>
@@ -1623,14 +1645,7 @@ class generateLicencepdfController extends Controller
                 <tr>
                     <td><b class="txt_uppercase">D.O.I</b></td>
                     <td>: ' . format_date($applicant->dateof_issue) . '</td>
-                </tr>
-
-                <tr>
-                    <td><b class="txt_uppercase">Validity</b></td>
-                    <td>: ' . format_date($applicant->valid_from) . ' To ' . format_date($applicant->valid_to) . '</td>
-                </tr>
-
-                <tr>
+                </tr> ' . $validity . '<tr>
                     <td><b class="txt_uppercase">Name</b></td>
                     <td>: ' . strtoupper($applicant->name) . '</td>
                 </tr>
@@ -1646,10 +1661,7 @@ class generateLicencepdfController extends Controller
                     <td>: ' . format_date($bankvalidity->bank_validity) . '</td>
                 </tr>
 
-                <tr>
-                    <td><b class="txt_uppercase">Amount</b></td>
-                    <td>: RS ' . format_date($bankvalidity->bank_amount) . '</td>
-                </tr>
+               ' . $amount . '
 
                 <tr>
                     <td><b>PROPRIETOR / PARTNER / DIRECTOR NAME</b></td>

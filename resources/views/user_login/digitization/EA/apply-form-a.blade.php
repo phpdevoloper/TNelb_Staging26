@@ -2433,7 +2433,7 @@ exit; -->
                                         <!-- DRAFT / EXISTING APPLICATION -->
 
                                         <input type="hidden" id="appl_type" name="appl_type"
-                                            value="{{ $application->appl_type ?? 'D' }}">
+                                            value="D">
 
                                         <tbody id="staffqc-records">
 

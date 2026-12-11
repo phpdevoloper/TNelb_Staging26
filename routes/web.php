@@ -150,21 +150,39 @@ Route::post('/payment/success-messages', [
     'paymentSuccessMessages'
 ])->name('payment.success.messages');
 
+
+
+# qrverifycertificate
+
+Route::get('/verify-certificate/{application_id}', [CertificateController::class, 'verifycertificate'])->name('verifycertificate');
+
+
+// Route::get('/verify-certificate/{application_id}', [
+//     CertificateController::class,
+//     'verifyCertificate'
+// ])->name('verify.certificate');
+
+
+Route::get('/verify-contractor_license/{application_id}', [CertificateController::class, 'verifycontractor_license'])->name('verify-contractor_license');
+
+
 Route::middleware(['auth'])->group(function () {
 
 
     // payment success--------------
-//     Route::post('/payment/success-messages', [
-//     FormAPayUController::class,
-//     'paymentSuccessMessages'
-// ])->name('payment.success.messages');
+    //     Route::post('/payment/success-messages', [
+    //     FormAPayUController::class,
+    //     'paymentSuccessMessages'
+    // ])->name('payment.success.messages');
 
-// ------------sms template info-----------------
+    // ------------sms template info-----------------
+
+
 
     Route::post('/get-sms-template', [SMSTemplateController::class, 'index']);
 
     Route::post('/generate-sms-template', [SMSTemplateController::class, 'index'])
-    ->name('sms.template.generate');
+        ->name('sms.template.generate');
 
 
     Route::get('/user_login', [RegisterController::class, 'user_login'])->name('user_login');
@@ -199,10 +217,10 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/digitization/p/getContractorDetails', [FormPController::class, 'fetchContractorDetails'])->name('digitization.p.getContractorDetails');
 
     # CL digitization
-     Route::get('/apply-form-a_d', [FormADigitizationController::class, 'index'])->name('apply-form-a_d');
+    Route::get('/apply-form-a_d', [FormADigitizationController::class, 'index'])->name('apply-form-a_d');
 
     Route::post('/digitization_cl/storedigitization_cl', [FormADigitizationController::class, 'storedigitization_cl'])
-    ->name('storedigitization_cl');
+        ->name('storedigitization_cl');
 
 
 
@@ -242,19 +260,19 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/apply-form-a_alt', [FormAAlteration::class, 'index'])->name('apply-form-a_alt');
 
 
-   Route::get('/alteration_cl_main', [FormAAlteration::class, 'index'])
-    ->name('alteration_cl_main');
+    Route::get('/alteration_cl_main', [FormAAlteration::class, 'index'])
+        ->name('alteration_cl_main');
 
     # forma_alter
 
     Route::get('/forma-alter', [FormAAlteration::class, 'forma_alter'])
-    ->name('forma_alter');
+        ->name('forma_alter');
 
     Route::get('/get-form-instructions_alter', [FormAAlteration::class, 'getFormInstructions_alter']);
 
-     Route::get('/forma-alter_draft/{application_id}', [FormAAlteration::class, 'forma_alter_draft'])
+    Route::get('/forma-alter_draft/{application_id}', [FormAAlteration::class, 'forma_alter_draft'])
         ->middleware('owns.application')
-    ->name('forma_alter_draft');
+        ->name('forma_alter_draft');
 
 
 
@@ -268,7 +286,7 @@ Route::middleware(['auth'])->group(function () {
 
 
     # Alter store
-     Route::post('/forma/storeAlter', [FormAAlteration::class, 'storeAlter'])->name('forma.storeAlter');
+    Route::post('/forma/storeAlter', [FormAAlteration::class, 'storeAlter'])->name('forma.storeAlter');
 
 
     # formSA
@@ -285,7 +303,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('/apply-form-sa_draft/{application_id}', [FormSAController::class, 'draft'])->name('apply-form-sa_draft');
 
-       Route::get('/apply-form-sa_renewal_draft/{application_id}', [FormSAController::class, 'edit_renewaldraft'])->name('apply-form-sa_renewal_draft');
+    Route::get('/apply-form-sa_renewal_draft/{application_id}', [FormSAController::class, 'edit_renewaldraft'])->name('apply-form-sa_renewal_draft');
 
     Route::get('/generatesa-pdf/{login_id}', [PDFFormAController::class, 'generatesaPDF'])->middleware('owns.application')->name('generatesa.pdf');
 
@@ -308,15 +326,15 @@ Route::middleware(['auth'])->group(function () {
     # FormB
     Route::get('/apply-form-b', [FormBController::class, 'index'])->name('apply-form-b');
 
-     Route::get('/renew-form_eb/{application_id}', [FormBController::class, 'renew_form_eb'])->middleware('owns.application')->name('renew-form_eb');
+    Route::get('/renew-form_eb/{application_id}', [FormBController::class, 'renew_form_eb'])->middleware('owns.application')->name('renew-form_eb');
 
     Route::get('/apply-form-b_draft/{application_id}', [FormBController::class, 'draft'])->name('apply-form-b_draft');
 
-     Route::post('/formb/storerecords', [FormBController::class, 'storerecords'])->name('formb.storerecords');
+    Route::post('/formb/storerecords', [FormBController::class, 'storerecords'])->name('formb.storerecords');
 
-     Route::post('/formb/storerenewal', [FormBController::class, 'storerenewal'])->name('formb.storerenewal');
+    Route::post('/formb/storerenewal', [FormBController::class, 'storerenewal'])->name('formb.storerenewal');
 
-     Route::get('/generateb-pdf/{login_id}', [PDFFormSBController::class, 'generatebPDF'])->middleware('owns.application')->name('generateb.pdf');
+    Route::get('/generateb-pdf/{login_id}', [PDFFormSBController::class, 'generatebPDF'])->middleware('owns.application')->name('generateb.pdf');
 
     # successpage
 
@@ -354,7 +372,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('/apply-form-a_renewal_draft/{application_id}', [EA_RenewalController::class, 'edit_renewaldraft'])->middleware('owns.application')->name('apply-form-a_renewal_draft');
 
-      # New Modified Routes added here
+    # New Modified Routes added here
     Route::get('forms/new_application/{form_code}', [FormController::class, 'new_application'])->name('forms.new_application');
 
     Route::post('licences/getPaymentDetails', [LicenceManagementController::class, 'getPaymentDetails'])->name('licences.getPaymentDetails');
@@ -367,41 +385,40 @@ Route::middleware(['auth'])->group(function () {
     # contractor file upload
 
     Route::post('/uploadownershipdeed', [DocumentUploadController::class, 'uploadownershipdeed'])
-    ->name('uploadownershipdeed');
+        ->name('uploadownershipdeed');
 
 
 
 
     // Save-qc------------------
-   Route::post('/save-qc-staff', [StaffController::class, 'saveQCStaff'])
-    ->name('save.qc.staff');
+    Route::post('/save-qc-staff', [StaffController::class, 'saveQCStaff'])
+        ->name('save.qc.staff');
 
 
-      Route::post('/save-qc-staff_alter', [StaffController::class, 'saveQCStaffAlter'])
-    ->name('save.qc.staff_alter');
+    Route::post('/save-qc-staff_alter', [StaffController::class, 'saveQCStaffAlter'])
+        ->name('save.qc.staff_alter');
 
     Route::post('/remove-qc-staff', [StaffController::class, 'removeQCStaff'])
-    ->name('remove.qc.staff');
+        ->name('remove.qc.staff');
 
     Route::get('/edit-qc-staff/{id}', [StaffController::class, 'editQCStaff'])
-    ->name('edit.qc.staff');
+        ->name('edit.qc.staff');
 
-      Route::post('/update-qc-staff', [
-            StaffController::class,
-            'updateQCStaff'
-        ])->name('update.qc.staff');
+    Route::post('/update-qc-staff', [
+        StaffController::class,
+        'updateQCStaff'
+    ])->name('update.qc.staff');
 
 
     # Contractor Application preview
     Route::get('/contractor-application-preview/{application_id}', [PreviewController::class, 'index'])->middleware('owns.application')->name('contractor.application.preview');
-
 });
 
 # Form Submit & PDF Routes
 // Competency (S / W / WH, and P via FormController) persist routes: logged-in applicants only.
 // FormController binds login_id to the session user and checks ownership of any existing application id.
 Route::middleware(['auth'])->group(function () {
-    
+
     Route::post('/form/store', [FormController::class, 'store'])->name('form.store');
     Route::post('/form_w/store', [FormWController::class, 'store'])->name('form_w.store');
     Route::post('/form_wh/store', [FormWHController::class, 'store'])->name('form_wh.store');
@@ -432,21 +449,21 @@ Route::post('/forma/store', [FormAController::class, 'store'])->name('forma.stor
 
 
 # formA QC Check
-Route::post('/check-qc-certificate',[FormAController::class, 'checkQCCertificate'])->name('check-qc-certificate');
+Route::post('/check-qc-certificate', [FormAController::class, 'checkQCCertificate'])->name('check-qc-certificate');
 
 Route::post(
     '/check-qc-staff-age',
     [FormAController::class, 'checkQCStaffAge']
 )->name('check.qc.staff.age');
-Route::post('/otherstaffcheck',[FormAController::class, 'otherstaffcheck'])->name('otherstaffcheck');
+Route::post('/otherstaffcheck', [FormAController::class, 'otherstaffcheck'])->name('otherstaffcheck');
 
 
 
 
-Route::post('/check-cc-certificate',[FormAController::class, 'checkCCCertificate'])->name('check-cc-certificate');
+Route::post('/check-cc-certificate', [FormAController::class, 'checkCCCertificate'])->name('check-cc-certificate');
 
 # exp retrieve Form A
-Route::post('/check-competency-certificate',[FormAController::class, 'checkCompetencyCertificate'])->name('check.competency.certificate');
+Route::post('/check-competency-certificate', [FormAController::class, 'checkCompetencyCertificate'])->name('check.competency.certificate');
 
 
 # ownership type
@@ -616,19 +633,17 @@ Route::post('/checkBankValidity', [LicenseController::class, 'checkBankValidity'
 
 # check_ealicence_validity
 Route::post('/check_ealicence_validity', [LicenseController::class, 'check_ealicence_validity'])
-             ->name('check_ealicence_validity');
+    ->name('check_ealicence_validity');
 
 
 
 
-# qrverifycertificate
 
- Route::get('/verify-certificate/{application_id}', [CertificateController::class, 'verifycertificate'])->name('verifycertificate');
 
 
 # certificate date change
 
- Route::get('/previous_licence_date_change', [CertificatedatechangeController::class, 'index'])->name('previous_licence_date_change');
+Route::get('/previous_licence_date_change', [CertificatedatechangeController::class, 'index'])->name('previous_licence_date_change');
 
 Route::get('/dob_change', [CertificatedatechangeController::class, 'dob_change'])->name('dob_change');
 
@@ -636,11 +651,11 @@ Route::get('/dob_change', [CertificatedatechangeController::class, 'dob_change']
 Route::get('/get-user-dob', [CertificatedatechangeController::class, 'getUserDob'])
     ->name('get.user.dob');
 
-    Route::post('/update-user-dob', [CertificatedatechangeController::class, 'updateUserDob'])
+Route::post('/update-user-dob', [CertificatedatechangeController::class, 'updateUserDob'])
     ->name('update.user.dob');
 
 
- Route::post('/get-expiry', [CertificatedatechangeController::class, 'getExpiry'])->name('get.expiry');
+Route::post('/get-expiry', [CertificatedatechangeController::class, 'getExpiry'])->name('get.expiry');
 Route::post('/update-expiry', [CertificatedatechangeController::class, 'updateExpiry'])->name('update.expiry');
 
 
@@ -685,12 +700,12 @@ if ($competencyUrlPrefix === '') {
 
 # Aadhaar/PAN are encrypted .bin files. Do not use a URL that ends in .pdf —
 // staging nginx treats those as static files and 404s before Laravel runs.
-Route::get('/'.$competencyUrlPrefix.'/identity/{type}', [FormController::class, 'showEncryptedDocument'])
+Route::get('/' . $competencyUrlPrefix . '/identity/{type}', [FormController::class, 'showEncryptedDocument'])
     ->where('type', 'aadhaar|pan')
     ->name('competency.identity');
 
 if (config('document_versioning.serve_via_laravel', true)) {
-    Route::get('/'.$competencyUrlPrefix.'/{filePath}', [FormSDocumentController::class, 'viewByPath'])
+    Route::get('/' . $competencyUrlPrefix . '/{filePath}', [FormSDocumentController::class, 'viewByPath'])
         ->where('filePath', '(FORM_[A-Z]+|uploads/digitization)/.+')
         ->name('competency.file');
 }
@@ -745,13 +760,13 @@ Route::post('/payu/contractor/failure', [FormAPayUController::class, 'failure'])
 
 
 Route::get('/payu/hash-generate', function () {
-$hashString =
-            config('payu.key') . '|' .
-            'verify_payment' . '|' .
-            'TNYZGHJWREIR6Q5RB2WB' . '|' .
-            config('payu.salt');
-        $hash = strtolower(hash('sha512', $hashString));
-        return response()->json(['hash' => $hash]);
+    $hashString =
+        config('payu.key') . '|' .
+        'verify_payment' . '|' .
+        'TNYZGHJWREIR6Q5RB2WB' . '|' .
+        config('payu.salt');
+    $hash = strtolower(hash('sha512', $hashString));
+    return response()->json(['hash' => $hash]);
 })->name('payu.hash.generate');
 
 Route::match(['get', 'post'], '/payu/hash-generate', function (Request $request) {
@@ -772,39 +787,38 @@ Route::match(['get', 'post'], '/payu/hash-generate', function (Request $request)
 
 
 Route::get('/payu/verify-payment', function () {
-$url = config('payu.verify_url');
+    $url = config('payu.verify_url');
 
-$postData = array(
-    'key' => config('payu.key'),
-    'command' => 'verify_payment',
-    'var1' => 'TNFWRVYDMSO8OKXIYYUF',
-    'hash' => '8e4d006201e7541b7dfd3916afc15d3ea2133164d725ae71f8e7307d42bd3acb313523bcf2631aeab6d9ec725764c205e0a8601c5e2996869f8329f568959bbe'
-);
+    $postData = array(
+        'key' => config('payu.key'),
+        'command' => 'verify_payment',
+        'var1' => 'TNFWRVYDMSO8OKXIYYUF',
+        'hash' => '8e4d006201e7541b7dfd3916afc15d3ea2133164d725ae71f8e7307d42bd3acb313523bcf2631aeab6d9ec725764c205e0a8601c5e2996869f8329f568959bbe'
+    );
 
-$ch = curl_init();
+    $ch = curl_init();
 
-curl_setopt_array($ch, array(
-    CURLOPT_URL => $url,
-    CURLOPT_POST => true,
-    CURLOPT_RETURNTRANSFER => true,
-    CURLOPT_POSTFIELDS => http_build_query($postData),
-    CURLOPT_HTTPHEADER => array(
-        'Content-Type: application/x-www-form-urlencoded'
-    )
-));
+    curl_setopt_array($ch, array(
+        CURLOPT_URL => $url,
+        CURLOPT_POST => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_POSTFIELDS => http_build_query($postData),
+        CURLOPT_HTTPHEADER => array(
+            'Content-Type: application/x-www-form-urlencoded'
+        )
+    ));
 
-$response = curl_exec($ch);
-$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $response = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 
-if (curl_error($ch)) {
-    echo 'Error: ' . curl_error($ch) . "\n";
-} else {
-    echo "Status Code: " . $httpCode . "\n";
-    echo "Response: " . $response . "\n";
-}
+    if (curl_error($ch)) {
+        echo 'Error: ' . curl_error($ch) . "\n";
+    } else {
+        echo "Status Code: " . $httpCode . "\n";
+        echo "Response: " . $response . "\n";
+    }
 
-curl_close($ch);
-
+    curl_close($ch);
 })->name('payu.verify_payment');
 
 
@@ -842,6 +856,3 @@ Route::match(['get', 'post'], '/payu/hash/generate_init', function (Request $req
         'hash'
     ));
 })->name('payu.hash.generate_init');
-
-
-

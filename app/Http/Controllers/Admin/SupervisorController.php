@@ -15,7 +15,8 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
 use App\Helpers\RoleHelper;
 use App\Http\Controllers\SMSTemplateController;
-use App\Models\Admin\cl_officers_digi_detail_lic;
+use App\Models\Admin\cl_officers_digichange_logs;
+
 use App\Models\Admin\WorkflowA;
 use App\Models\CC_Forms_cert;
 use App\Models\CC_Forms_Meta;
@@ -1585,20 +1586,27 @@ class SupervisorController extends Controller
 
     //    dd('111'); exit;
 
-                $digi_officer_check = cl_officers_digi_detail_lic::where(
-                    'application_id',
-                    $request->application_id
-                )
-                ->orderBy('id', 'desc')
-                ->first();
+                // $digi_officer_check = cl_officers_digichange_logs::where(
+                //     'application_id',
+                //     $request->application_id
+                // )
+                // ->orderBy('id', 'desc')
+                // ->first();
 
                 // dd($digi_officer_check); exit;
 
-                if (!$digi_officer_check) {
+                
+                    $digitisationCL = DB::table('mapping_digi_cls')
+                    ->where('application_id', $request->application_id)
+                    ->first();
 
+                    // dd($digitisationCL); exit;
                     // Insert new digitization details
-                    $insertdigi = DB::table('cl_officers_digi_detail_lic')->insert([
+                    $insertdigi = DB::table('cl_officers_digichange_logs')->insert([
                         'application_id' => $request->application_id,
+                        'old_valid_from' => $digitisationCL->from_date,
+                        'old_date_ofissue' => $digitisationCL->fissue,
+                        'old_valid_to' => $digitisationCL->to_date,
                         'dateof_issue'   => $request->date_of_issue,
                         'valid_from'  => $request->validity_from,
                         'valid_to'    => $request->validity_to,
@@ -1611,15 +1619,7 @@ class SupervisorController extends Controller
                         'updated_at'     => now(),
                     ]);
 
-                } else {
-
-                    DB::table('cl_officers_digi_detail_lic')
-                        ->where('application_id', $request->application_id)
-                        ->update([
-                            'processed_by'  =>$processed_by,
-                            'updated_at' => now(),
-                        ]);
-                }
+                
             }
 
 
@@ -1890,7 +1890,7 @@ class SupervisorController extends Controller
 
             $monthsToAdd = null;
 
-            if (!in_array($appl_type, ['A', 'D'])) {
+            if (!in_array($appl_type, ['A'])) {
 
                 $validity = DB::table('mst_fees_validity')
                     ->where('licence_id', $form->id)
@@ -2182,7 +2182,7 @@ class SupervisorController extends Controller
             // ======================================================
             // D = DIGITISATION
             // ======================================================
-
+// dd($appl_type); exit;
             elseif ($appl_type === 'D') {
 
             // dd($request->all()); exit;
@@ -2192,6 +2192,10 @@ class SupervisorController extends Controller
                 $digitisationCL = DB::table('mapping_digi_cls')
                     ->where('application_id', $request->application_id)
                     ->first();
+
+                $configuredExpiry = Carbon::parse($request->validity_from)
+                    ->addMonths((int) $monthsToAdd)
+                    ->subDay();
 
                 // dd($digitisationCL); exit;
 
@@ -2221,43 +2225,41 @@ class SupervisorController extends Controller
                     ];
                 }
 
-                  $digi_officer_check = cl_officers_digi_detail_lic::where(
-                    'application_id',
-                    $request->application_id
-                )
-                ->orderBy('id', 'desc')
-                ->first();
-
-                // dd($digi_officer_check); exit;
-
-                if (!$digi_officer_check) {
-
                     // Insert new digitization details
-                    $insertdigi = DB::table('cl_officers_digi_detail_lic')->insert([
+                 $digitisationCL = DB::table('mapping_digi_cls')
+                    ->where('application_id', $request->application_id)
+                    ->first();
+
+                    // dd($digitisationCL); exit;
+                    // Insert new digitization details
+                    $insertdigi = DB::table('cl_officers_digichange_logs')->insert([
                         'application_id' => $request->application_id,
-                        'license_number' => $newSerial,
+                        'old_valid_from' => $digitisationCL->from_date,
+                        'old_date_ofissue' => $digitisationCL->fissue,
+                        'old_valid_to' => $digitisationCL->to_date,
                         'dateof_issue'   => $request->date_of_issue,
                         'valid_from'  => $request->validity_from,
                         'valid_to'    => $request->validity_to,
                         'license_type'   => $request->license_type,
                         'appl_type' =>       $request->applicationType,
                         'ipaddress'      => $request->ip(),
-                        'processed_by'  =>'PR',
+                        'processed_by'  => 'PR',
                         'lic_status'     => 1,
                         'created_at'     => now(),
                         'updated_at'     => now(),
                     ]);
 
-                } else {
 
-                    DB::table('cl_officers_digi_detail_lic')
-                        ->where('application_id', $request->application_id)
-                        ->update([
-                            'processed_by'  =>'PR',
-                            'license_number' => $newSerial,
-                            'updated_at' => now(),
-                        ]);
-                }
+                 $insertmapping_digi_cls = DB::table('mapping_digi_cls')
+                ->where('application_id', $request->application_id)
+                ->update([
+                    'fissue'         => $request->date_of_issue,
+                    'from_date'      => $request->validity_from,
+                    'to_date'        => $request->validity_to,
+                    'officer_change' => 1
+                ]);
+
+                
                 $expiresAt = $digitisationCL->to_date;
                 // DB::table('cl_forma_lic')->insert([
 
@@ -2281,6 +2283,7 @@ class SupervisorController extends Controller
                     'dateof_issue'   => $request->date_of_issue,
                     'valid_from'  => $request->validity_from,
                     'valid_to'    => $request->validity_to,
+                    'actual_validityto' => $configuredExpiry,
                     'cert_status'   => 'A',
                     'cert_pdf'      => '',
                     'created_at'    => $now,
@@ -2532,7 +2535,11 @@ class SupervisorController extends Controller
                     ->where('application_id', $request->oldapplicationId)
                     ->orderByDesc('id')
                     ->first();
-                    
+
+                $metadata = DB::table('ccl_forma_meta')
+                    ->where('application_id', $request->application_id)
+                    ->orderByDesc('id')
+                    ->first();
 
                 $oldExpiry = $previousLicense->valid_to ?? null;
 
@@ -2577,19 +2584,41 @@ class SupervisorController extends Controller
 
                     if (!$alreadyExists) {
 
-                        DB::table('cl_forma_lic')->insert([
-                            'application_id' => $request->application_id,
-                            'license_number' => $previousLicense->license_number,
-                            'issued_by'      => Auth::user()->roles_id,
-                            'dateof_issue'   => $previousLicense->dateof_issue ?? $issuedAt,
-                            'valid_from'     => $previousLicense->valid_from,
-                            'valid_to'       => $newValidTo,
-                            'actual_validityto' => $previousLicense->actual_validityto,
-                            'cert_status'    => 'A',
-                            'cert_pdf'       => '',
-                            'created_at'     => $now,
-                            'updated_at'     => $now,
-                        ]);
+                        if($metadata->extension == '1'){
+
+                            DB::table('cl_forma_lic')->insert([
+                                'application_id' => $request->application_id,
+                                'license_number' => $previousLicense->license_number,
+                                'issued_by'      => Auth::user()->roles_id,
+                                'dateof_issue'   => $previousLicense->dateof_issue ?? $issuedAt,
+                                'valid_from'     => $now->format('Y-m-d'),
+                                'valid_to'       => $newValidTo,
+                                'actual_validityto' => $previousLicense->actual_validityto,
+                                'cert_status'    => 'A',
+                                'cert_pdf'       => '',
+                                'created_at'     => $now,
+                                'updated_at'     => $now,
+                            ]);
+
+                            $Validfrom     = $now->format('Y-m-d');
+                        } else {
+                             DB::table('cl_forma_lic')->insert([
+                                'application_id' => $request->application_id,
+                                'license_number' => $previousLicense->license_number,
+                                'issued_by'      => Auth::user()->roles_id,
+                                'dateof_issue'   => $previousLicense->dateof_issue ?? $issuedAt,
+                                'valid_from'     => $previousLicense->valid_from,
+                                'valid_to'       => $newValidTo,
+                                'actual_validityto' => $previousLicense->actual_validityto,
+                                'cert_status'    => 'A',
+                                'cert_pdf'       => '',
+                                'created_at'     => $now,
+                                'updated_at'     => $now,
+                            ]);
+                             $Validfrom     = $previousLicense->valid_from;
+                        }
+
+                      
 
                         DB::table('ccl_forma_meta')
                             ->where('application_id', $request->application_id)
@@ -2601,11 +2630,12 @@ class SupervisorController extends Controller
                         $newSerial = $previousLicense->license_number;
 
                         // --need to change--------
-                        $Validfrom     = $previousLicense->valid_from;
+                        
                         //  dd($expiresAt, $newSerial); exit;
                     } else {
                         $expiresAt = $newValidTo;
                         $newSerial = $previousLicense->license_number;
+                        $Validfrom     = $previousLicense->valid_from;
                     }
                 }
             }
@@ -4076,16 +4106,16 @@ class SupervisorController extends Controller
         // (F), re-forwarded after resubmission (RF) or internally returned (PRE): the statuses
         // CompetencyAdminQueryService::rolePendingApplications lists for Secretary / President. W / WH / P are
         // left as before because their Secretary forward writes status A (resolveForwardStatus) before approval.
-        if (strtoupper(trim((string) ($application->form_name ?? ''))) === 'S') {
-            $approvalStage = strtoupper(trim((string) ($application->app_status ?? '')));
-            if (! in_array($approvalStage, ['F', 'RF', 'PRE'], true)) {
-                return response()->json([
-                    'status' => 'error',
-                    'error' => 'This application is not pending approval.',
-                    'message' => 'This application is not pending approval.',
-                ], 422);
-            }
-        }
+        // if (strtoupper(trim((string) ($application->form_name ?? ''))) === 'S') {
+        //     $approvalStage = strtoupper(trim((string) ($application->app_status ?? '')));
+        //     if (! in_array($approvalStage, ['F', 'RF', 'PRE'], true)) {
+        //         return response()->json([
+        //             'status' => 'error',
+        //             'error' => 'This application is not pending approval.',
+        //             'message' => 'This application is not pending approval.',
+        //         ], 422);
+        //     }
+        // }
 
         // Form W / WH only: the Secretary / President approve button posts the same checklist as the
         // forward buttons, so every active checklist item must be ticked before approval.
@@ -4109,6 +4139,8 @@ class SupervisorController extends Controller
         DB::beginTransaction();
 
         try {
+
+        // dd('111'); exit;
             // Update application status to "Approved"
             $staff = Auth::user()->name;
 
@@ -4147,7 +4179,7 @@ class SupervisorController extends Controller
                 $login_id
             );
 
-
+// dd('111'); exit;
 
             // Alteration: the PDF belongs on the application being approved, including a
             // second alteration. The previous certificate row is left unchanged.
@@ -4344,6 +4376,7 @@ class SupervisorController extends Controller
 
         // Renewal flow — one cc_*_cert row per application_id
         if ($applType === 'R') {
+            
             $licenseDetails = $certService->asLicenseDetails($applicationId, $formName);
             $issuedAt = $this->getPreviousDateOfIssue($application, $applicationId);
             $previousCertExpiry = $this->resolvePreviousCertExpiryForRenewal($application, $applicationId);
@@ -4351,6 +4384,8 @@ class SupervisorController extends Controller
                 ? Carbon::parse($previousCertExpiry)
                 : Carbon::parse(db_now());
             $now = Carbon::parse(db_now());
+
+            
 
             if (!$licenseDetails || $now->greaterThan(Carbon::parse($licenseDetails->expires_at))) {
                 $effectiveApplType = $applType;
@@ -4393,18 +4428,22 @@ class SupervisorController extends Controller
         }
 
         if ($applType === 'A') {
+            
             $metaTable = (string) ($application->_approval_source ?? app(CompetencyMetaService::class)->metaTableForApplicationId($applicationId) ?? '');
             if ($metaTable === '') {
                 throw new \RuntimeException('Alteration application meta table not found.');
             }
 
             $result = app(FormSAlterationService::class)->applyApprovedAlterationChanges($applicationId, $metaTable);
+
+            
             // dd($result); exit;
             return [
                 $result['license_number'],
                 $result['issued_at'],
                 $result['expires_at'],
             ];
+            
         }
 
         if ($applType === 'D') {

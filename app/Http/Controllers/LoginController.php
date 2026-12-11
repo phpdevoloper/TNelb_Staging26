@@ -1471,6 +1471,7 @@ class LoginController extends BaseController
                     $alterApplicationId = null;
                     $renewalApplicationId = null;
                     $isValid = false;
+                    $isValid_staffQC_alterationallow =false;
 
                     $isValidextension = false;
 
@@ -1486,7 +1487,7 @@ class LoginController extends BaseController
                         ->first();
 
                     // $license = DB::table('cl_forma_lic')
-                    //     ->where('application_id', 'AEA26000004')
+                    //     ->where('application_id', 'DAEA26000002')
                     //     ->select('license_number', 'valid_from', 'actual_validityto', 'valid_to')
                     //     ->first();
 
@@ -1499,13 +1500,15 @@ class LoginController extends BaseController
                         $actual_validityto = $license->actual_validityto;
                     }
 
-                    // dd($actual_validityto); exit;
+                    // dd($licenseNumber); exit;
 
                     // ==========================================
                     // EA VALIDITY CHECK - OPEN 6 MONTHS BEFORE EXPIRY
                     // ==========================================
 
-                    if ($formCode === 'EA' && $licenceID) {
+                    if ($licenceID && $actual_validityto && $expiry) {
+
+                    // dd('111'); exit;
 
                         $validity = DB::table('mst_fees_validity')
                             ->where('licence_id', $licenceID)
@@ -1515,8 +1518,45 @@ class LoginController extends BaseController
                             ->orderByDesc('validity_start_date')
                             ->first();
 
+                            // dd($workflow->license_number); exit;
+
                         // dd($validity); exit;
 
+                        $licensevalidity = DB::table('cl_forma_lic')
+                        ->where('application_id', $workflow->application_id)
+                        ->whereDate('valid_to', '<=', Carbon::today())
+                        ->whereDate('actual_validityto', '>=', Carbon::today())
+                        ->select('license_number', 'valid_from', 'actual_validityto', 'valid_to')
+                        ->first();
+
+                        // dd($licensevalidity); exit;
+
+
+                        $staffQc = DB::table('cl_staff_tbl')
+                        ->where('application_id', $workflow->application_id)
+                        ->where('staff_category', 'QC')
+                        ->where('staff_status', 'A')
+                        ->where('staff_flag', '1')
+                        ->count();
+
+                        // $staffQc ='0';
+
+                        $isWithinSixMonths = false;
+
+                        if ($licensevalidity) {
+                            $isWithinSixMonths = Carbon::today()->lessThanOrEqualTo(
+                                Carbon::parse($licensevalidity->actual_validityto)->subMonths(6)
+                            );
+                        }
+
+                        $isValid_staffQC_alterationallow =
+                        $licensevalidity && $staffQc == 0 && $isWithinSixMonths;
+                            
+
+                            // dd($isValid_staffQC_alterationallow); exit;
+
+
+                            
                         if ($validity) {
 
                             $monthsToAdd = (int) $validity->validity;
@@ -1553,13 +1593,19 @@ class LoginController extends BaseController
                             $isValid = $today->greaterThanOrEqualTo($validityOpenDate)
                                 && $today->lessThanOrEqualTo($configuredExpiry);
 
-                            $isValidextension = $today->greaterThanOrEqualTo($validityOpenDateextension)
-                                && $today->lessThanOrEqualTo($configuredExpiryextension);
+                          $isValidextension = (
+                            $today->greaterThanOrEqualTo($validityOpenDateextension)
+                            && $today->lessThanOrEqualTo($configuredExpiryextension)
+                        ) && $staffQc > 0;
+
+
 
                             // dd($isValidextension); exit;
+
+                           
                         }
                     }
-
+                // dd($isValidextension); exit;
                       // ==========================================
                     // FIND EXISTING RENEWAL APPLICATION
                     // ==========================================
@@ -1599,6 +1645,10 @@ class LoginController extends BaseController
 
                     $workflow->is_under_validityextensionperiod = $isValidextension;
 
+                    $workflow->isValid_staffQC_alterationallow = $isValid_staffQC_alterationallow;
+
+                    // dd($workflow->is_under_validityextensionperiod); exit;
+
                     $licenceRow = DB::table('mst_licences')
                         ->where('cert_licence_code', $formCode)
                         ->first()
@@ -1613,7 +1663,7 @@ class LoginController extends BaseController
 
                     return $workflow;
 
-                    return $workflow;
+                    
                 });
 
             $workflows_cl = $workflows_cl->merge($records);

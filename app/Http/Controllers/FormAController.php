@@ -369,24 +369,24 @@ class FormAController extends BaseController
         }
 
         // --------QC Check-----------
-        //     $certificate = DB::table('cc_forms_cert')
-        //     ->where('certificate_no', $request->certificate_no)
-        //     ->where('dateof_issue', $dateofIssue)
-        //     ->where('valid_from', $validFrom)
-        //     ->where('valid_to', $validTo)
-        //     ->where(function ($query) {
-        //         $query->where('qc', '1')
-        //             ->orWhere('qsc', '1');
-        //     })
-        //     ->orderByDesc('cc_id')
-        //     ->first();
+            $certificate = DB::table('cc_forms_cert')
+            ->where('certificate_no', $request->certificate_no)
+            ->where('dateof_issue', $dateofIssue)
+            ->where('valid_from', $validFrom)
+            ->where('valid_to', $validTo)
+            ->where(function ($query) {
+                $query->where('qc', '1')
+                    ->orWhere('qsc', '1');
+            })
+            ->orderByDesc('cc_id')
+            ->first();
 
-        // if (!$certificate) {
-        //     return response()->json([
-        //         'status' => false,
-        //         'message' => 'Not a Valid QC.'
-        //     ]);
-        // }
+        if (!$certificate) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Not a Valid QC.'
+            ]);
+        }
 
         if (Carbon::parse($certificate->valid_to)->lt(Carbon::today())) {
             return response()->json([

@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use App\Models\Admin\ApplicationModel;
-use App\Models\Admin\cl_officers_digi_detail_lic;
+use App\Models\Admin\cl_officers_digichange_logs;
 use App\Models\Admin\FormaModel;
 use App\Models\Admin\FormbModel;
 use App\Models\Admin\FormsaModel;
@@ -2587,7 +2587,7 @@ class LoginController extends Controller
             ->first();
 
             // cl_officer side check -------------
-             $Existingdigiofficerdata = cl_officers_digi_detail_lic::where('application_id', $applicant_id)
+             $Existingdigiofficerdata = cl_officers_digichange_logs::where('application_id', $applicant_id)
             
             ->orderByDesc('id')
             ->first();

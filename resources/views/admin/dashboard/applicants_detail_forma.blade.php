@@ -980,7 +980,7 @@
                                     <h4>Application Id : <span> {{ $applicant->application_id }}</span> Applicant Name :
                                         <span style="color:#098501;">{{ $applicant->applicant_name }}</span> Applied For
                                         : <span style="color:#098501;"> {{ $applicant->form_name }} | License
-                                            {{ $applicant->license_name }}</span>
+                                            {{ $applicant->license_name }} </span>
                                         @if (trim($applicant->appl_type) == 'A' || trim($applicant->appl_type) == 'R' )
                                             Parent Application ID: <span
                                                 style="color:#098501;">{{ $applicant->old_application }}
@@ -2359,7 +2359,8 @@
 
                             <div class="widget-header">
                                 {{-- text-align: center; --}}
-                                 <h5 style="color: red; padding-top:10px;">Action Taken</h5>
+                                 <h5 style="color: red; padding-top:10px;">Action Taken </h5>
+                                 
                                   @if (trim($applicant->appl_type) == 'D')
                                     @if (!empty($cl_digitization))
 
@@ -2468,6 +2469,8 @@
 
                                 <textarea class="form-control placement-top" id="remarks" name="remarks" rows="4" cols="50"
                                 maxlength="250"></textarea>
+
+                                <input type="hidden" name="appl_type" value="{{ $applicant->appl_type }}">
 
                                 <span id="remarks_error" class="text-danger small"></span>
                             </div>
@@ -2614,6 +2617,7 @@
 
                             <div class="">
                                 <h4>Remarks For Return (Optional)</h4>
+
 
 
 
@@ -3177,10 +3181,25 @@
 
               var applicationType = @json(trim($applicant->appl_type));
 
+              
+              
+
             $("#validity_from_error").text("");
             $("#date_of_issue_error").text("");
             $("#license_type_error").text("");
 
+            var validityTo = appl_type === 'D'
+                ? ($("#validity_to").val() || 0)
+                : 0;
+                var validityFrom = appl_type === 'D'
+                ? ($("#validity_from").val() || 0)
+                : 0;
+             var dateOfIssue = appl_type === 'D'
+                ? ($("#date_of_issue").val() || 0)
+                : 0;
+             var licenseType = appl_type === 'D'
+                ? ($("#license_type").val() || 0)
+                : 0;
 
             if (applicationType === 'D') {
 
@@ -3288,7 +3307,7 @@
 
             });
 
-
+if (applicationType !== 'D') {
             // STEP 1: CHECK VALIDITY FROM CONTROLLER
             $.ajax({
                 url: '{{ route('admin.checkallvalidity') }}',
@@ -3307,6 +3326,7 @@
                     checklists: checklists,
                     status: status,
                     check_id: check_id,
+                    validityTo: validityTo,
                 },
                 success: function(res) {
 
@@ -3630,6 +3650,10 @@
                     }
                 }
             });
+            } else {
+                // D application: skip validity AJAX
+                showApprovePopup("No");
+            }
 
             function formatDDMMYYYY(dateStr) {
                 if (!dateStr) return '';
@@ -3968,11 +3992,24 @@ confirmForwardPres.click(function() {
 
      var applicationType = @json(trim($applicant->appl_type));
 
+       var appl_type = @json(trim($applicant->appl_type));
+
             $("#validity_from_error").text("");
             $("#date_of_issue_error").text("");
             $("#license_type_error").text("");
 
-
+             var validityTo = appl_type === 'D'
+                ? ($("#validity_to").val() || 0)
+                : 0;
+                var validityFrom = appl_type === 'D'
+                ? ($("#validity_from").val() || 0)
+                : 0;
+             var dateOfIssue = appl_type === 'D'
+                ? ($("#date_of_issue").val() || 0)
+                : 0;
+             var licenseType = appl_type === 'D'
+                ? ($("#license_type").val() || 0)
+                : 0;
             if (applicationType === 'D') {
 
                 var validityFrom = $("#validity_from").val();
@@ -4750,10 +4787,23 @@ confirmForwardPres.click(function() {
 
              var applicationType = @json(trim($applicant->appl_type));
 
+             var appl_type = @json(trim($applicant->appl_type));
+
             $("#validity_from_error").text("");
             $("#date_of_issue_error").text("");
             $("#license_type_error").text("");
-
+                var validityTo = appl_type === 'D'
+                ? ($("#validity_to").val() || 0)
+                : 0;
+                var validityFrom = appl_type === 'D'
+                ? ($("#validity_from").val() || 0)
+                : 0;
+             var dateOfIssue = appl_type === 'D'
+                ? ($("#date_of_issue").val() || 0)
+                : 0;
+             var licenseType = appl_type === 'D'
+                ? ($("#license_type").val() || 0)
+                : 0;
 
             if (applicationType === 'D') {
 

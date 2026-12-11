@@ -2372,7 +2372,8 @@ class LicensepdfController extends Controller
 
 
 
-        $qrValue = 'Tnelb QR Testing';
+        // $qrValue = 'Tnelb QR Testing';
+        $qrValue = url('/verify-certificate/' . $applicant->application_id);
 
 
         $oldCertificateRow = '';

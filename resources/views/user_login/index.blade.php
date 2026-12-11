@@ -1519,52 +1519,52 @@
                                                                 {{-- APPLY RENEWAL ONLY FOR LATEST VALID_TO APPLICATION --}}
                                                             @if ($workflow->is_latest_validity_application)
 
-                                                                 @if(
-                                                                        empty($workflow->alter_application_id)
-                                                                        && $workflow->is_under_validityextensionperiod
-                                                                    )
+                                                                @if (
+                                                                    empty($workflow->alter_application_id)
+                                                                    && $workflow->is_under_validityextensionperiod
+                                                                )
 
-                                                                        <a href="{{ route('forma_alter', [
-                                                                            'old_applicationid' => $workflow->application_id,
-                                                                            'license_number' => $workflow->license_number,
-                                                                            'extension' => '1'
-                                                                        ]) }}" class="text text-success">
-                                                                            (Apply for Extension)
-                                                                        </a>
+                                                                    <a href="{{ route('forma_alter', [
+                                                                        'old_applicationid' => $workflow->application_id,
+                                                                        'license_number' => $workflow->license_number,
+                                                                        'extension' => '1'
+                                                                    ]) }}" class="text text-success">
+                                                                        (Apply for Extension)
+                                                                    </a>
 
-                                                                    @elseif (
-                                                                        empty($workflow->renewal_application_id)
-                                                                        && $workflow->is_under_validity_period
-                                                                    )
+                                                                @elseif (
+                                                                    empty($workflow->alter_application_id)
+                                                                    && $workflow->isValid_staffQC_alterationallow
+                                                                )
+
+                                                                    <a href="{{ route('forma_alter', [
+                                                                        'old_applicationid' => $workflow->application_id,
+                                                                        'license_number' => $workflow->license_number
+                                                                    ]) }}" class="text-success">
+                                                                        (Apply for Alteration)
+                                                                    </a>
+
+                                                                @elseif (
+                                                                    empty($workflow->renewal_application_id)
+                                                                    && $workflow->is_under_validity_period
+                                                                )
 
                                                                     @if ($workflow->form_name == 'SA')
-
-                                                                        <a href="{{ route('renew-form_esa', ['application_id' => $workflow->application_id]) }}"
-                                                                        class="text-primary">
+                                                                        <a href="{{ route('renew-form_esa', ['application_id' => $workflow->application_id]) }}" class="text-primary">
                                                                             (Apply for renewal)
                                                                         </a>
-
                                                                     @elseif ($workflow->form_name == 'SB')
-
-                                                                        <a href="{{ route('renew-form_esb', ['application_id' => $workflow->application_id]) }}"
-                                                                        class="text-primary">
+                                                                        <a href="{{ route('renew-form_esb', ['application_id' => $workflow->application_id]) }}" class="text-primary">
                                                                             (Apply for renewal)
                                                                         </a>
-
                                                                     @elseif ($workflow->form_name == 'B')
-
-                                                                        <a href="{{ route('renew-form_eb', ['application_id' => $workflow->application_id]) }}"
-                                                                        class="text-primary">
+                                                                        <a href="{{ route('renew-form_eb', ['application_id' => $workflow->application_id]) }}" class="text-primary">
                                                                             (Apply for renewal)
                                                                         </a>
-
                                                                     @else
-
-                                                                        <a href="{{ route('renew-form_ea', ['application_id' => $workflow->application_id]) }}"
-                                                                        class="text-primary">
+                                                                        <a href="{{ route('renew-form_ea', ['application_id' => $workflow->application_id]) }}" class="text-primary">
                                                                             (Apply for renewal)
                                                                         </a>
-
                                                                     @endif
 
                                                                 @endif
@@ -1599,14 +1599,11 @@
 
                                                                     ID :
 
-                                                                 <a href="{{ route('generate.pdf', $workflow->renewal_application_id) }}"
-
-                                                                    target="_blank"
-                                                                    class="text-success">
+                                                                 
 
                                                                         {{ $workflow->renewal_application_id }}
 
-                                                                    </a>
+                                                                    
 
                                                             @elseif($workflow->application_status == 'RET')
 

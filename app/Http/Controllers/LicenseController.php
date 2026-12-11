@@ -1148,6 +1148,8 @@ class LicenseController extends Controller
     }
     public function check_ealicence_validity(Request $request)
     {
+
+    // dd($request->all()); exit;
         try {
 
             // ==========================================

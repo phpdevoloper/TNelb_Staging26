@@ -5,68 +5,232 @@ namespace App\Http\Controllers;
 use App\Models\Admin\Mst_equipment_tbl;
 use App\Models\Tnelb_bankguarantee_a;
 use App\Models\Tnelb_banksolvency_a;
+use App\Services\Competency\CompetencyApplicationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class CertificateController extends Controller
 {
-    public function verifycertificate($application_id) {
 
-         $application = DB::table('ccl_forma_meta')->where('application_id', $application_id)->first() ??
-                        DB::table('tnelb_esa_applications')->where('application_id', $application_id)->first() ??
-                        DB::table('tnelb_eb_applications')->where('application_id', $application_id)->first() ??
-                        DB::table('tnelb_esb_applications')->where('application_id', $application_id)->first() ;
-        if($application){
 
-            $proprietors = DB::table('cl_ownership_table')
+    public function verifyCertificate($application_id)
+    {
+        $application = app(CompetencyApplicationService::class)
+            ->licensePdfApplication((string) $application_id);
+
+        if (!$application) {
+            abort(404, 'Application not found.');
+        }
+
+        $applicant = app(CompetencyApplicationService::class)
+            ->licensePdfApplicant($application_id, $application);
+
+        if (!$applicant) {
+            abort(404, 'Certificate not found.');
+        }
+
+        $licenceName = 'ss';
+
+        if (!$licenceName) {
+            abort(404, 'Licence details not found.');
+        }
+
+        // Certificate validity status
+        $today = \Carbon\Carbon::today();
+
+        $isActive = !empty($applicant->expires_at)
+            && \Carbon\Carbon::parse($applicant->expires_at)
+            ->startOfDay()
+            ->greaterThanOrEqualTo($today);
+
+        $status = $isActive ? 'Active' : 'Inactive';
+
+        // Application type
+        $applicationType = match ($application->appl_type) {
+            'N' => 'New',
+            'R' => 'Renewal',
+            'D' => 'Digitization',
+            default => 'Alteration',
+        };
+
+        // Certificate history
+        $certificateList = app(CompetencyApplicationService::class)
+            ->activeCertificatesForLogin((string) ($application->login_id ?? ''))
+            ->filter(function ($certificate) use ($applicant) {
+                return ($certificate->license_number ?? '')
+                    !== ($applicant->license_number ?? '');
+            })
+            ->sortByDesc('issued_at')
+            ->values();
+
+        return view('user_login.certificate_qr.verifycertificate', compact(
+            'application',
+            'applicant',
+            'licenceName',
+            'status',
+            'isActive',
+            'applicationType',
+            'certificateList'
+        ));
+    }
+
+
+
+    public function verifycontractor_license($application_id)
+    {
+        // 1. Find application
+        $tables = ['ccl_forma_meta'];
+
+        $application = null;
+        $table_name = null;
+
+        foreach ($tables as $table) {
+            $record = DB::table($table)
                 ->where('application_id', $application_id)
-                ->where('proprietor_flag', '1')
-                ->orderBy('id')->get();
-                $draftCount = $proprietors->count();
+                ->first();
 
-            $staffs = DB::table('tnelb_applicant_cl_staffdetails')->where('application_id', $application_id)->orderBy('id', 'ASC')->get();
-            $document = DB::table('tnelb_applicant_doc_A')->where('application_id', $application_id)->first();
+            if ($record) {
+                $application = $record;
+                $table_name = $table;
+                break;
+            }
+        }
 
-            $license_details = DB::table('cl_forma_lic')
-            ->where('application_id', $application_id)
-            ->select('*')
+        if (!$application) {
+            abort(404, 'Application ID not found.');
+        }
+
+        // 2. Licence details
+        $applicant = DB::table('cl_forma_lic')
+            ->join($table_name, 'cl_forma_lic.application_id', '=', $table_name . '.application_id')
+            ->where('cl_forma_lic.application_id', $application_id)
+            ->select(
+                'cl_forma_lic.application_id',
+                'cl_forma_lic.issued_by',
+                'cl_forma_lic.valid_from',
+                'cl_forma_lic.valid_to',
+                'cl_forma_lic.dateof_issue',
+                'cl_forma_lic.license_number',
+                $table_name . '.applicant_name AS name',
+                $table_name . '.license_name',
+                $table_name . '.form_name',
+                $table_name . '.appl_type'
+            )
             ->first();
 
+        if ($applicant) {
+            $applicant->status = (
+                !empty($applicant->valid_to) &&
+                \Carbon\Carbon::parse($applicant->valid_to)->startOfDay()->greaterThanOrEqualTo(today())
+            ) ? 'Active' : 'Inactive';
+        }
 
-        $banksolvency = Tnelb_banksolvency_a::where('application_id', $application_id)->where('status','1')->first()??
-                        Tnelb_bankguarantee_a::where('application_id', $application_id)->where('status','1')->first();
+        if (!$applicant) {
+            abort(404, 'Licence details not found.');
+        }
 
-         $equiplist = Mst_equipment_tbl::where('equip_licence_name', 7)
+        $appltype = strtoupper(trim($applicant->appl_type));
+
+        // 3. QC / QSC staff
+        $QCstaffDetails = DB::table('cl_staff_tbl')
+            ->where('application_id', $application_id)
+            ->whereRaw("UPPER(TRIM(staff_category)) IN ('QC', 'QSC')")
+            ->where('staff_flag', '1')
+            ->orderBy('id')
+            ->get();
+
+        // 4. Other staff
+        $staffDetails = DB::table('cl_staff_tbl')
+            ->where('application_id', $application_id)
+            ->whereRaw("UPPER(TRIM(staff_category)) NOT IN ('QC', 'QSC')")
+            ->where('staff_flag', '1')
+            ->orderByRaw("
+            CASE
+                WHEN UPPER(TRIM(staff_category)) = 'B' THEN 1
+                WHEN UPPER(TRIM(staff_category)) = 'C' THEN 2
+                WHEN UPPER(TRIM(staff_category)) = 'OTHERS' THEN 3
+                ELSE 4
+            END
+        ")
+            ->orderBy('id')
+            ->get();
+
+        // 5. Bank solvency
+        $bankvalidity = Tnelb_banksolvency_a::where(
+            'application_id',
+            $application_id
+        )->first();
+
+        // 6. Proprietor / Partner / Director
+        $proprietors = DB::table('cl_ownership_table')
+            ->where('application_id', $application_id)
+            ->where('proprietor_flag', '1')
+            ->orderBy('id')
+            ->pluck('proprietor_name');
+
+        // 7. Equipment
+        $equiplist = Mst_equipment_tbl::where('equip_licence_name', 8)
             ->where('status', 1)
             ->orderBy('id')
             ->get();
 
-            $equipmentlist = DB::table('equipmentforma_tbls')
-            // ->where('login_id', Auth::user()->login_id)
+        $equipmentlist = DB::table('tnelb_equimentsuser_cl')
             ->where('application_id', $application_id)
-            ->get();
+            ->get()
+            ->keyBy('equipment_id');
 
-            dd(
-                $application,
-                $proprietors,
-                $staffs,
-                $document,
-                $license_details,
-                $banksolvency,
-                $equiplist,
-                $equipmentlist
-            );
+        // 8. Licence grade
+        $gradeNames = [
+            'EA'  => 'Electrical Contractors Licence Grade A',
+            'ESA' => 'ESA Grade Contractor Licence',
+            'ESB' => 'ESB Grade Contractor Licence',
+            'EB'  => 'EB Grade Contractor Licence',
+        ];
+
+        $grade_name_txt = $gradeNames[$applicant->license_name] ?? $applicant->license_name;
+
+        $applicationTypes = [
+            'R' => 'Renewal',
+            'A' => 'Alteration',
+            'N' => 'New',
+            'D' => 'Digitisation',
+        ];
+
+        $licencehistory = DB::table('cl_forma_lic')
+            ->where('license_number', $applicant->license_number)
+            ->orderBy('dateof_issue', 'asc')
+            ->get()
+            ->map(function ($licence) {
+
+                $licence->status = (
+                    !empty($licence->valid_to) &&
+                    \Carbon\Carbon::parse($licence->valid_to)->startOfDay()
+                    ->gte(now()->startOfDay())
+                ) ? 'Active' : 'Inactive';
+
+                return $licence;
+            });
+
+        // dd($licencehistory); exit;
 
 
+        $appl_txt = $applicationTypes[$appltype] ?? 'Other';
 
-        }
-        else{
-            dd('No Data Found');
-        }
-
-
-
-
+        // 9. Return web page
+        return view('user_login.certificate_qr.verifycontractorlicense', compact(
+            'applicant',
+            'application_id',
+            'appltype',
+            'grade_name_txt',
+            'appl_txt',
+            'bankvalidity',
+            'proprietors',
+            'QCstaffDetails',
+            'staffDetails',
+            'equiplist',
+            'equipmentlist',
+            'licencehistory'
+        ));
     }
 }
