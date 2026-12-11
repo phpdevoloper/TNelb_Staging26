@@ -16,8 +16,28 @@ class CertificateController extends Controller
 
     public function verifyCertificate($application_id)
     {
-        $application = app(CompetencyApplicationService::class)
-            ->licensePdfApplication((string) $application_id);
+
+    $tables = ['cc_forms_meta'];
+     $application = null;
+        $table_name = null;
+         $application = DB::table('cc_forms_cert')
+            ->join($table_name, 'cc_forms_cert.application_id', '=', $table_name . '.application_id')
+            ->where('cc_forms_cert.application_id', $application_id)
+            ->select(
+                'cc_forms_cert.application_id',
+                'cc_forms_cert.issued_by',
+                'cc_forms_cert.valid_from',
+                'cc_forms_cert.valid_to',
+                'cc_forms_cert.dateof_issue',
+                'cc_forms_cert.certificate_no',
+                $table_name . '.applicant_name AS name',
+                $table_name . '.license_name',
+                $table_name . '.form_name',
+                $table_name . '.appl_type'
+            )
+            ->first();
+
+            dd($application);exit;
 
         if (!$application) {
             abort(404, 'Application not found.');

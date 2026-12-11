@@ -996,10 +996,7 @@ class LoginController extends BaseController
                 'required',
                 'date_format:Y-m-d'
             ],
-            'captcha' => [
-                'required',
-                'captcha'
-            ],
+           
         ], [
             'phone.required' => 'Enter Mobile Number.',
             'phone.digits' => 'Enter a valid 10-digit mobile number.',
@@ -1007,8 +1004,18 @@ class LoginController extends BaseController
             'dob.required' => 'Enter Date of Birth.',
             'dob.date_format' => 'Enter a valid Date of Birth.',
             'captcha.required' => 'Enter CAPTCHA.',
-            'captcha.captcha' => 'Invalid CAPTCHA. Please try again.',
+            // 'captcha.captcha' => 'Invalid CAPTCHA. Please try again.',
         ]);
+
+        // Case-sensitive CAPTCHA validation
+        $enteredCaptcha = $request->input('captcha');
+
+        if (!captcha_check($enteredCaptcha)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid CAPTCHA. Please enter the exact characters shown.'
+            ], 422);
+        }
 
         if ($validator->fails()) {
             $errors = $validator->errors();
