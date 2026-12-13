@@ -435,6 +435,188 @@
         #applicationHistoryModal .ah-date { text-align: left; }
     }
 
+    .swal2-popup.unmap-popup {
+        width: 520px;
+        max-width: 94vw;
+        padding: 0;
+        border-radius: 18px;
+        overflow: hidden;
+        text-align: left;
+        box-shadow: 0 24px 60px rgba(15, 23, 42, .28);
+    }
+
+    .unmap-popup .swal2-html-container {
+        margin: 0;
+        padding: 0;
+        text-align: left;
+    }
+
+    .unmap-popup .um-head {
+        display: flex;
+        gap: .9rem;
+        align-items: center;
+        padding: 1.25rem 1.5rem;
+        background: linear-gradient(135deg, #fff4e0, #ffeccc);
+        border-bottom: 1px solid #f6dfb4;
+    }
+
+    .unmap-popup .um-icon {
+        flex: 0 0 46px;
+        width: 46px;
+        height: 46px;
+        border-radius: 50%;
+        background: #fff;
+        color: #c77700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 4px 12px rgba(199, 119, 0, .25);
+    }
+
+    .unmap-popup .um-title {
+        margin: 0;
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: #3d2a00;
+    }
+
+    .unmap-popup .um-sub {
+        margin: .15rem 0 0;
+        font-size: .86rem;
+        color: #7a5a1a;
+    }
+
+    .unmap-popup .um-body {
+        padding: 1.25rem 1.5rem 0;
+        background: #fff;
+    }
+
+    .unmap-popup .um-licence {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .75rem;
+        background: #f4f6fb;
+        border: 1px solid #e3e8f4;
+        border-radius: 12px;
+        padding: .75rem 1rem;
+        margin-bottom: .9rem;
+    }
+
+    .unmap-popup .um-k {
+        font-size: .68rem;
+        font-weight: 700;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+        color: #8a93a3;
+    }
+
+    .unmap-popup .um-lic {
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: #1e2a55;
+    }
+
+    .unmap-popup .um-contractor {
+        font-size: .82rem;
+        color: #5b6472;
+        text-align: right;
+    }
+
+    .unmap-popup .um-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: .6rem .9rem;
+        margin-bottom: .9rem;
+    }
+
+    .unmap-popup .um-v {
+        font-size: .92rem;
+        font-weight: 600;
+        color: #2b3445;
+        word-break: break-word;
+    }
+
+    .unmap-popup .um-why {
+        margin: 0 0 1rem;
+        padding: .6rem .8rem;
+        list-style: none;
+        background: #fff8f0;
+        border: 1px solid #f6e1c4;
+        border-radius: 10px;
+        font-size: .82rem;
+        color: #7a4b00;
+    }
+
+    .unmap-popup .um-why li {
+        padding: .1rem 0;
+    }
+
+    .unmap-popup .um-why li::before {
+        content: "\2022";
+        margin-right: .5rem;
+        color: #c77700;
+    }
+
+    .unmap-popup .um-declare {
+        display: flex;
+        gap: .7rem;
+        align-items: flex-start;
+        padding: .85rem 1rem;
+        margin-bottom: 1.1rem;
+        border: 1.5px solid #e3e8f4;
+        border-radius: 12px;
+        cursor: pointer;
+        font-size: .86rem;
+        line-height: 1.4;
+        color: #3a4356;
+        transition: border-color .15s, background .15s;
+    }
+
+    .unmap-popup .um-declare input {
+        flex: 0 0 18px;
+        width: 18px;
+        height: 18px;
+        margin-top: .1rem;
+        accent-color: #c0392b;
+    }
+
+    .unmap-popup .um-declare.is-checked {
+        border-color: #c0392b;
+        background: #fff5f4;
+    }
+
+    .unmap-popup .swal2-actions {
+        margin: 0;
+        padding: 1rem 1.5rem 1.25rem;
+        justify-content: flex-end;
+        gap: .6rem;
+        background: #fff;
+    }
+
+    .unmap-popup .um-btn {
+        border: 0;
+        border-radius: 10px;
+        padding: .6rem 1.2rem;
+        font-weight: 600;
+        font-size: .9rem;
+    }
+
+    .unmap-popup .um-btn-cancel {
+        background: #eef1f6;
+        color: #4b5563;
+    }
+
+    .unmap-popup .um-btn-ok {
+        background: #c0392b;
+        color: #fff;
+    }
+
+    .unmap-popup .um-btn-ok:disabled {
+        opacity: .45;
+        cursor: not-allowed;
+    }
+
     .applicant-supervisor-page .applicant_details h4>span {
         display: inline-flex;
         align-items: center;
@@ -3025,7 +3207,77 @@
                             return;
                         }
 
-                        function submitApproval() {
+                        function escHtml(v) {
+                            return $('<div>').text(v == null ? '' : String(v)).html();
+                        }
+
+                        // Alteration that changes the till-date electrical-contractor experience: the server asks for
+                        // a declaration before it removes the holder from the contractor and approves.
+                        function askUnmapDeclaration(d) {
+                            // One reason line only: shown when the currently-working (till-date) flag was changed.
+                            const flagChanged = (d.changes || []).some(function (c) {
+                                return /: work_to_till_date changed$/.test(c);
+                            });
+                            const reasons = flagChanged ? ['Currently-working flag changed'] : [];
+
+                            Swal.fire({
+                                customClass: {
+                                    popup: 'unmap-popup',
+                                    confirmButton: 'um-btn um-btn-ok',
+                                    cancelButton: 'um-btn um-btn-cancel'
+                                },
+                                buttonsStyling: false,
+                                showCancelButton: true,
+                                confirmButtonText: 'Declare & approve',
+                                cancelButtonText: 'Cancel',
+                                reverseButtons: true,
+                                allowOutsideClick: false,
+                                html: `
+                                    <div class="um-head">
+                                        <span class="um-icon">
+                                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 6-6h2"/><path d="M16 17h6"/></svg>
+                                        </span>
+                                        <div>
+                                            <h3 class="um-title">Remove staff from contractor?</h3>
+                                            <p class="um-sub">This staff is currently being removed from this contractor licence.</p>
+                                        </div>
+                                    </div>
+                                    <div class="um-body">
+                                        <div class="um-licence">
+                                            <div>
+                                                <div class="um-k">Contractor licence</div>
+                                                <div class="um-lic">${escHtml(d.license_number)}</div>
+                                            </div>
+                                            <div class="um-contractor">${escHtml(d.contractor_name || '')}</div>
+                                        </div>
+                                        <div class="um-grid">
+                                            <div><div class="um-k">Staff</div><div class="um-v">${escHtml(d.staff_name || '\u2014')}</div></div>
+                                            <div><div class="um-k">Certificate</div><div class="um-v">${escHtml(d.certificate_no)}</div></div>
+                                        </div>
+                                        ${reasons.length ? `<ul class="um-why">${reasons.map(function (r) { return '<li>' + r + '</li>'; }).join('')}</ul>` : ''}
+                                        <label class="um-declare" id="umDeclare">
+                                            <input type="checkbox" id="umDeclareCheck">
+                                            <span>I declare that this certificate holder is no longer working with this contractor, and I approve this removal.</span>
+                                        </label>
+                                    </div>`,
+                                didOpen: function () {
+                                    const box = document.getElementById('umDeclareCheck');
+                                    const label = document.getElementById('umDeclare');
+                                    const ok = Swal.getConfirmButton();
+                                    ok.disabled = true;
+                                    box.addEventListener('change', function () {
+                                        ok.disabled = !box.checked;
+                                        label.classList.toggle('is-checked', box.checked);
+                                    });
+                                }
+                            }).then(function (res) {
+                                if (res.isConfirmed) {
+                                    submitApproval(true);
+                                }
+                            });
+                        }
+
+                        function submitApproval(unmapDeclared) {
                             $.ajax({
                                 url: '{{ route('admin.approveApplication') }}',
                                 type: 'POST',
@@ -3040,7 +3292,8 @@
                                     qsc: qsc,
                                     checklists: checklists,
                                     status: status,
-                                    check_id: check_id
+                                    check_id: check_id,
+                                    unmap_declaration: unmapDeclared ? 1 : 0
                                 },
                                 success: function (response) {
                                     if (response.status == "success") {
@@ -3059,6 +3312,10 @@
                                     }
                                 },
                                 error: function (xhr) {
+                                    if (xhr.status === 409 && xhr.responseJSON && xhr.responseJSON.status === 'unmap_required') {
+                                        askUnmapDeclaration(xhr.responseJSON);
+                                        return;
+                                    }
                                     if (checklistGuardServerError(xhr)) {
                                         return;
                                     }

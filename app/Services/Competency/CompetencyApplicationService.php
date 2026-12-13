@@ -301,6 +301,61 @@ class CompetencyApplicationService
     }
 
     /**
+     * Contractor licence each certificate number is currently attached to, keyed by certificate number.
+     * cl_staff_tbl.staff_cc_no -> staff row's Form A application (ccl_forma_meta) -> issued licence (cl_forma_lic).
+     *
+     * @param  list<string>  $certNos
+     * @return array<string, object>
+     */
+    public function contractorMappingsForCertificates(array $certNos): array
+    {
+        // staff_status: A = active with the contractor, D = deactivated. Every Form A application keeps its
+        // own copy of the staff list, so the LATEST A/D row per (certificate, contractor) is what counts.
+        $found = DB::table('cl_staff_tbl as st')
+            ->join('ccl_forma_meta as fa', 'fa.application_id', '=', 'st.application_id')
+            ->join('cl_forma_lic as l', 'l.application_id', '=', 'fa.application_id')
+            ->whereIn('st.staff_cc_no', $certNos)
+            ->whereRaw("TRIM(st.staff_status) IN ('A', 'D')")
+            ->whereRaw("TRIM(fa.application_status) = 'A'")
+            ->orderBy('st.updated_at')
+            ->orderBy('st.id')
+            ->get([
+                'st.staff_cc_no',
+                'st.staff_category',
+                'st.staff_name',
+                DB::raw('TRIM(st.staff_status) as staff_status'),
+                'fa.application_id as forma_application_id',
+                'fa.applicant_name as contractor_name',
+                'fa.login_id as contractor_login',
+                'l.license_number',
+                'l.valid_from',
+                'l.valid_to',
+            ]);
+
+        // Latest status per certificate + contractor login.
+        $latest = [];
+        foreach ($found as $f) {
+            $latest[$f->staff_cc_no . '|' . $f->contractor_login] = $f->staff_status;
+        }
+
+        // Active contractors win; deactivated ones are only a fallback. Within a group the latest valid_to wins.
+        $best = [];
+        foreach ($found as $f) {
+            if (($latest[$f->staff_cc_no . '|' . $f->contractor_login] ?? null) !== $f->staff_status) {
+                continue; // superseded by a later row for the same contractor
+            }
+            $f->staff_deactivated = $f->staff_status === 'D';
+            $cur = $best[$f->staff_cc_no] ?? null;
+            if (! $cur
+                || ($cur->staff_deactivated && ! $f->staff_deactivated)
+                || ($cur->staff_deactivated === $f->staff_deactivated && (string) $f->valid_to >= (string) $cur->valid_to)) {
+                $best[$f->staff_cc_no] = $f;
+            }
+        }
+        return $best;
+    }
+
+    /**
      * Contractor licence each issued certificate is currently attached to.
      * cl_staff_tbl.staff_cc_no (certificate no.) -> staff row's Form A application (ccl_forma_meta)
      * -> issued licence (cl_forma_lic). Only approved staff rows (staff_status = A), approved Form A
@@ -316,52 +371,7 @@ class CompetencyApplicationService
             ->map(fn ($r) => $r->cert_no ?: $r->basis_cert_no)
             ->filter()->unique()->values()->all();
 
-        $map = [];
-        if ($certNos) {
-            // staff_status: A = active with the contractor, D = deactivated. Every Form A application keeps its
-            // own copy of the staff list, so the LATEST A/D row per (certificate, contractor) is what counts.
-            $found = DB::table('cl_staff_tbl as st')
-                ->join('ccl_forma_meta as fa', 'fa.application_id', '=', 'st.application_id')
-                ->join('cl_forma_lic as l', 'l.application_id', '=', 'fa.application_id')
-                ->whereIn('st.staff_cc_no', $certNos)
-                ->whereRaw("TRIM(st.staff_status) IN ('A', 'D')")
-                ->whereRaw("TRIM(fa.application_status) = 'A'")
-                ->orderBy('st.updated_at')
-                ->orderBy('st.id')
-                ->get([
-                    'st.staff_cc_no',
-                    'st.staff_category',
-                    DB::raw('TRIM(st.staff_status) as staff_status'),
-                    'fa.application_id as forma_application_id',
-                    'fa.applicant_name as contractor_name',
-                    'fa.login_id as contractor_login',
-                    'l.license_number',
-                    'l.valid_from',
-                    'l.valid_to',
-                ]);
-
-            // Latest status per certificate + contractor login.
-            $latest = [];
-            foreach ($found as $f) {
-                $latest[$f->staff_cc_no . '|' . $f->contractor_login] = $f->staff_status;
-            }
-
-            // Active contractors win; deactivated ones are only a fallback. Within a group the latest valid_to wins.
-            $best = [];
-            foreach ($found as $f) {
-                if (($latest[$f->staff_cc_no . '|' . $f->contractor_login] ?? null) !== $f->staff_status) {
-                    continue; // superseded by a later row for the same contractor
-                }
-                $f->staff_deactivated = $f->staff_status === 'D';
-                $cur = $best[$f->staff_cc_no] ?? null;
-                if (! $cur
-                    || ($cur->staff_deactivated && ! $f->staff_deactivated)
-                    || ($cur->staff_deactivated === $f->staff_deactivated && (string) $f->valid_to >= (string) $cur->valid_to)) {
-                    $best[$f->staff_cc_no] = $f;
-                }
-            }
-            $map = $best;
-        }
+        $map = $certNos ? $this->contractorMappingsForCertificates($certNos) : [];
 
         return $rows->map(function ($row) use ($map) {
             $effective = $row->cert_no ?: ($row->basis_cert_no ?? null);
