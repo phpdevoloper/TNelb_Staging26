@@ -98,6 +98,289 @@ class CompetencyApplicationService
 
 
 
+    /**
+     * All competency applications (S, W, WH, P) submitted by the same login_id.
+     * login_id maps 1:1 to the registered mobile number.
+     *
+     * @return \Illuminate\Support\Collection<int, object>
+     */
+    public function applicationHistoryForLogin(string $loginId, ?string $currentApplicationId = null): \Illuminate\Support\Collection
+    {
+        $loginId = trim($loginId);
+        if ($loginId === '') {
+            return collect();
+        }
+
+        // Only trust a login_id that resolves to a registered mobile; junk values such as '0'
+        // are shared by unrelated applicants. Some legacy rows stored the mobile number itself
+        // as login_id, so match on both.
+        $mobile = \App\Models\TnelbRegister::getMobileNo($loginId);
+        if (! $mobile) {
+            return collect();
+        }
+        $loginIds = array_values(array_unique([$loginId, $mobile]));
+
+        $rows = collect();
+        foreach ($this->metaService->allMetaTables() as $table) {
+            $rows = $rows->merge(
+                DB::table("{$table} as ta")
+                    ->leftJoin('cc_payments as p', 'p.application_id', '=', 'ta.application_id')
+                    ->whereIn('ta.login_id', $loginIds)
+                    ->select([
+                        'ta.application_id',
+                        'ta.form_name',
+                        'ta.appl_type',
+                        DB::raw("NULLIF(TRIM(ta.old_application), '') as old_application"),
+                        DB::raw('TRIM(ta.app_status) as app_status'),
+                        DB::raw('TRIM(ta.payment_status) as payment_status'),
+                        'ta.submitted_date',
+                        'ta.created_at',
+                        'p.amount_paid',
+                    ])
+                    ->get()
+            );
+        }
+
+        // Form A (ccl_forma_meta) and Form B (tnelb_eb_applications) use their own tables/columns.
+        foreach (['ccl_forma_meta' => 'admin.applicants_detail_forma', 'tnelb_eb_applications' => 'admin.applicants_detail_formb'] as $table => $route) {
+            $abRows = DB::table("{$table} as ta")
+                ->leftJoin('payments as p', 'p.application_id', '=', 'ta.application_id')
+                ->whereIn('ta.login_id', $loginIds)
+                ->select([
+                    'ta.application_id',
+                    'ta.form_name',
+                    DB::raw('TRIM(ta.appl_type) as appl_type'),
+                    $table === 'ccl_forma_meta' ? DB::raw("NULLIF(TRIM(ta.old_application), '') as old_application") : DB::raw('NULL as old_application'),
+                    DB::raw('TRIM(ta.application_status) as app_status'),
+                    DB::raw('TRIM(ta.payment_status) as payment_status'),
+                    $table === 'ccl_forma_meta' ? 'ta.dt_submit as submitted_date' : DB::raw('NULL as submitted_date'),
+                    'ta.created_at',
+                    'p.amount as amount_paid',
+                ])
+                ->get()
+                ->unique('application_id')
+                ->each(fn ($row) => $row->detail_route = $route);
+
+            $rows = $rows->merge($abRows);
+        }
+
+        $rows = $this->attachContractorMapping(
+            $this->attachAlterationParentCertificate($this->attachIssuedCertificates($rows))
+        );
+
+        $current = trim((string) $currentApplicationId);
+
+        return $rows
+            ->reject(fn ($row) => $row->application_id !== $current
+                && (strtoupper((string) $row->app_status) === 'D' || strtolower((string) $row->payment_status) === 'draft'))
+            ->map(function ($row) use ($current) {
+                $row->detail_route ??= 'admin.applicants_detail';
+
+                // code => [label, bucket, badge class]; mirrors the status map in LoginController.
+                [$row->status_label, $row->status_group, $row->status_class] = match (strtoupper((string) $row->app_status)) {
+                    'A' => ['Approved', 'approved', 'success'],
+                    'P' => ['Submitted', 'process', 'primary'],
+                    'F' => ['In progress', 'process', 'primary'],
+                    'RE' => ['Resubmitted', 'process', 'info'],
+                    'QU', 'RET' => ['Returned', 'process', 'warning'],
+                    'RJ' => ['Rejected', 'rejected', 'danger'],
+                    default => [($row->app_status ?: '—'), 'process', 'secondary'],
+                };
+                $row->is_current = $current !== '' && $row->application_id === $current;
+
+                return $row;
+            })
+            ->sortByDesc(fn ($row) => $row->created_at ?? '')
+            ->values();
+    }
+
+    /**
+     * Add cert_no / cert_valid_from / cert_valid_to to approved rows from the issued-certificate
+     * tables (S, W, WH, P => cc_*_cert, A => cl_forma_lic). Latest issue wins per application.
+     */
+    private function attachIssuedCertificates(\Illuminate\Support\Collection $rows): \Illuminate\Support\Collection
+    {
+        $sources = [
+            'S' => ['cc_forms_cert', 'certificate_no'],
+            'W' => ['cc_form_w_cert', 'certificate_no'],
+            'WH' => ['cc_form_wh_cert', 'certificate_no'],
+            'P' => ['cc_form_p_cert', 'certificate_no'],
+            'A' => ['cl_forma_lic', 'license_number'],
+        ];
+
+        $certs = [];
+        foreach ($sources as $form => [$table, $numberColumn]) {
+            $ids = $rows
+                ->filter(fn ($r) => strtoupper(trim((string) $r->form_name)) === $form && strtoupper((string) $r->app_status) === 'A')
+                ->pluck('application_id')
+                ->all();
+            if (! $ids) {
+                continue;
+            }
+
+            foreach (DB::table($table)->whereIn('application_id', $ids)->orderBy('created_at')->get(['application_id', "{$numberColumn} as number", 'dateof_issue', 'valid_from', 'valid_to']) as $c) {
+                $certs[$c->application_id] = $c; // later rows overwrite earlier ones
+            }
+        }
+
+        return $rows->map(function ($row) use ($certs) {
+            $c = $certs[$row->application_id] ?? null;
+            $row->cert_no = $c->number ?? null;
+            $row->cert_issued = $c->dateof_issue ?? null;
+            $row->cert_valid_from = $c->valid_from ?? null;
+            $row->cert_valid_to = $c->valid_to ?? null;
+
+            return $row;
+        });
+    }
+
+    /**
+     * Certificate / licence number of the application an alteration changes (old_application),
+     * as $row->old_cert_no. Looked up in the issued-certificate tables, even when the parent is
+     * not part of this history.
+     */
+    private function attachAlterationParentCertificate(\Illuminate\Support\Collection $rows): \Illuminate\Support\Collection
+    {
+        $sources = [
+            'S' => ['cc_forms_cert', 'certificate_no'],
+            'W' => ['cc_form_w_cert', 'certificate_no'],
+            'WH' => ['cc_form_wh_cert', 'certificate_no'],
+            'P' => ['cc_form_p_cert', 'certificate_no'],
+            'A' => ['cl_forma_lic', 'license_number'],
+        ];
+
+        $numbers = [];
+        foreach ($sources as $form => [$table, $numberColumn]) {
+            $ids = $rows
+                ->filter(fn ($r) => strtoupper(trim((string) $r->form_name)) === $form && ! empty($r->old_application))
+                ->pluck('old_application')->unique()->values()->all();
+            if (! $ids) {
+                continue;
+            }
+            foreach (DB::table($table)->whereIn('application_id', $ids)->orderBy('created_at')->get(['application_id', "{$numberColumn} as number"]) as $c) {
+                $numbers[$c->application_id] = $c->number;
+            }
+        }
+
+        $memo = [];
+        $findCert = function (string $form, string $applicationId) use ($sources, &$memo) {
+            $key = $form . '|' . $applicationId;
+            if (! array_key_exists($key, $memo)) {
+                [$table, $numberColumn] = $sources[$form];
+                $memo[$key] = DB::table($table)->where('application_id', $applicationId)->orderByDesc('created_at')->value($numberColumn) ?: null;
+            }
+
+            return $memo[$key];
+        };
+
+        return $rows->map(function ($row) use ($numbers, $sources, $findCert) {
+            $row->old_cert_no = ! empty($row->old_application) ? ($numbers[$row->old_application] ?? null) : null;
+
+            // A renewal / alteration that has no certificate of its own yet is judged on the certificate of
+            // the application it renews or alters; walk up the old_application chain (max 5 hops).
+            $row->basis_cert_no = null;
+            $row->basis_application_id = null;
+            $form = strtoupper(trim((string) $row->form_name));
+            if (empty($row->cert_no) && isset($sources[$form]) && in_array(strtoupper(trim((string) $row->appl_type)), ['R', 'A'], true)) {
+                $metaTable = $form === 'A' ? 'ccl_forma_meta' : $this->metaService->tableForForm($form);
+                $id = (string) ($row->old_application ?? '');
+                for ($hop = 0; $hop < 5 && $id !== ''; $hop++) {
+                    $cert = $findCert($form, $id);
+                    if ($cert) {
+                        $row->basis_cert_no = $cert;
+                        $row->basis_application_id = $id;
+                        break;
+                    }
+                    $id = (string) (DB::table($metaTable)->where('application_id', $id)->value('old_application') ?? '');
+                    $id = trim($id);
+                }
+            }
+
+            return $row;
+        });
+    }
+
+    /**
+     * Contractor licence each certificate number is currently attached to, keyed by certificate number.
+     * cl_staff_tbl.staff_cc_no -> staff row's Form A application (ccl_forma_meta) -> issued licence (cl_forma_lic).
+     *
+     * @param  list<string>  $certNos
+     * @return array<string, object>
+     */
+    public function contractorMappingsForCertificates(array $certNos): array
+    {
+        // staff_status: A = active with the contractor, D = deactivated. Every Form A application keeps its
+        // own copy of the staff list, so the LATEST A/D row per (certificate, contractor) is what counts.
+        $found = DB::table('cl_staff_tbl as st')
+            ->join('ccl_forma_meta as fa', 'fa.application_id', '=', 'st.application_id')
+            ->join('cl_forma_lic as l', 'l.application_id', '=', 'fa.application_id')
+            ->whereIn('st.staff_cc_no', $certNos)
+            ->whereRaw("TRIM(st.staff_status) IN ('A', 'D')")
+            ->whereRaw("TRIM(fa.application_status) = 'A'")
+            ->orderBy('st.updated_at')
+            ->orderBy('st.id')
+            ->get([
+                'st.staff_cc_no',
+                'st.staff_category',
+                'st.staff_name',
+                DB::raw('TRIM(st.staff_status) as staff_status'),
+                'fa.application_id as forma_application_id',
+                'fa.applicant_name as contractor_name',
+                'fa.login_id as contractor_login',
+                'l.license_number',
+                'l.valid_from',
+                'l.valid_to',
+            ]);
+
+        // Latest status per certificate + contractor login.
+        $latest = [];
+        foreach ($found as $f) {
+            $latest[$f->staff_cc_no . '|' . $f->contractor_login] = $f->staff_status;
+        }
+
+        // Active contractors win; deactivated ones are only a fallback. Within a group the latest valid_to wins.
+        $best = [];
+        foreach ($found as $f) {
+            if (($latest[$f->staff_cc_no . '|' . $f->contractor_login] ?? null) !== $f->staff_status) {
+                continue; // superseded by a later row for the same contractor
+            }
+            $f->staff_deactivated = $f->staff_status === 'D';
+            $cur = $best[$f->staff_cc_no] ?? null;
+            if (! $cur
+                || ($cur->staff_deactivated && ! $f->staff_deactivated)
+                || ($cur->staff_deactivated === $f->staff_deactivated && (string) $f->valid_to >= (string) $cur->valid_to)) {
+                $best[$f->staff_cc_no] = $f;
+            }
+        }
+        return $best;
+    }
+
+    /**
+     * Contractor licence each issued certificate is currently attached to.
+     * cl_staff_tbl.staff_cc_no (certificate no.) -> staff row's Form A application (ccl_forma_meta)
+     * -> issued licence (cl_forma_lic). Only approved staff rows (staff_status = A), approved Form A
+     * applications and issued licences count; the licence with the latest valid_to date wins.
+     * staff_status A = active with the contractor, D = deactivated; the latest A/D row per contractor decides,
+     * and a deactivated link is returned (staff_deactivated = true) only when no active one exists.
+     * Sets $row->contractor (object|null) on every row that has a certificate number.
+     */
+    private function attachContractorMapping(\Illuminate\Support\Collection $rows): \Illuminate\Support\Collection
+    {
+        $certNos = $rows
+            ->filter(fn ($r) => strtoupper(trim((string) $r->form_name)) !== 'A')
+            ->map(fn ($r) => $r->cert_no ?: $r->basis_cert_no)
+            ->filter()->unique()->values()->all();
+
+        $map = $certNos ? $this->contractorMappingsForCertificates($certNos) : [];
+
+        return $rows->map(function ($row) use ($map) {
+            $effective = $row->cert_no ?: ($row->basis_cert_no ?? null);
+            $row->contractor = ($effective && strtoupper(trim((string) $row->form_name)) !== 'A') ? ($map[$effective] ?? null) : null;
+
+            return $row;
+        });
+    }
+
     /** @deprecated Prefer findMeta(); kept for legacy tnelb_form_p fallback. */
 
     public function findFormP(string $applicationId): ?object

@@ -1037,7 +1037,7 @@
                     @if($editTamilTitle)
                         <h5 class="tamil-title">{{ $editTamilTitle }}@if($editApplTypeTa) - {{ $editApplTypeTa }}@endif</h5>
                     @endif
-                    <span class="form-badge">FORM - {{ $editFormName }}@if (!in_array($editFormName, ['W', 'WH'], true)) / Certificate {{ $editLicenseName }}@endif</span>
+                    <span class="form-badge">FORM - {{ $editFormName }}@if (!in_array($editFormName, ['W', 'WH'], true))@endif</span>
                     <h5 class="draft-title">Draft Application</h5>
                 </div>
             </div>
@@ -1091,8 +1091,6 @@
                             $_issued_lic_renew = trim((string) $application_details->certificate_no);
                         } elseif (!empty($application_details->wcc_no ?? null)) {
                             $_issued_lic_renew = trim((string) $application_details->wcc_no);
-                        } elseif (!empty($application_details->previously_number ?? null) && trim((string) $application_details->previously_number) !== '0') {
-                            $_issued_lic_renew = trim((string) $application_details->previously_number);
                         } elseif (!empty($application_details->previous_scc_no ?? null) && trim((string) $application_details->previous_scc_no) !== '0') {
                             $_issued_lic_renew = trim((string) $application_details->previous_scc_no);
                         }
@@ -1799,10 +1797,11 @@
                                         // Renewal draft locked to the parent: always Yes + parent values (server pins the same).
                                         if ($renewLockPrevScc) { $hasSupervisorCert = true; }
                                         $q8Src = $renewLockPrevScc ? $renew_parent_details : null;
-                                        $q8Number = $q8Src ? ($q8Src->previous_scc_no ?? $q8Src->previously_number) : $application_details->previous_scc_no;
-                                        $q8Issue = $q8Src ? ($q8Src->previously_issue_date ?? null) : ($application_details->first_issue_date ?? null);
-                                        $q8From = $q8Src ? ($q8Src->previously_valid_from ?? null) : ($application_details->scc_from_date ?? null);
-                                        $q8To = $q8Src ? ($q8Src->previously_valid_to ?? null) : ($application_details->scc_to_date ?? null);
+                                        $q8Row = $q8Src ?? $application_details;
+                                        $q8Number = $q8Row->previous_scc_no ?? null;
+                                        $q8Issue = $q8Row->first_issue_date ?? null;
+                                        $q8From = $q8Row->scc_from_date ?? null;
+                                        $q8To = $q8Row->scc_to_date ?? null;
                                     @endphp
                                     <input class="form-check-input toggle-details" type="radio" name="previous_license" id="previous_license_yes" data-target="#previously_details" value="yes" {{ $hasSupervisorCert ? 'checked' : '' }}>
                                     <label class="form-check-label" for="previous_license_yes">Yes</label>
@@ -1819,7 +1818,7 @@
                                         <input autocomplete="off" class="form-control text-box single-line verify-input"
                                                id="previously_number" name="previously_number" type="text"
                                                data-type="license" data-cert-digits="20" data-error="#licenseError" data-msg="#license_messagdfde"
-                                               placeholder="Certificate Number" value="{{ $q8Number }}" maxlength="20">
+                                               placeholder="Certificate Number" value="{{ $q8Number }}" maxlength="20" {{ $renewLockPrevScc ? 'readonly' : '' }}>
                                         <span id="licenseError" class="text-danger"></span>
                                         <span id="verify_result"></span>
                                         <span id="license_messagdfde" class="mt-1"></span>
@@ -1891,10 +1890,11 @@
                                         // Renewal draft locked to the parent: always Yes + parent values (server pins the same).
                                         if ($renewLockWiremanCert) { $hasWiremanCert = true; }
                                         $q9Src = $renewLockWiremanCert ? $renew_parent_details : null;
-                                        $q9Number = $q9Src ? ($q9Src->competency_certificate_no ?? $q9Src->wcc_no) : $application_details->wcc_no;
-                                        $q9Issue = $q9Src ? ($q9Src->certificate_issue_date ?? null) : ($application_details->wcc_issue_date ?? null);
-                                        $q9From = $q9Src ? ($q9Src->certificate_valid_from ?? null) : ($application_details->wcc_from ?? null);
-                                        $q9To = $q9Src ? ($q9Src->certificate_valid_to ?? null) : ($application_details->wcc_to ?? null);
+                                        $q9Row = $q9Src ?? $application_details;
+                                        $q9Number = $q9Row->wcc_no ?? null;
+                                        $q9Issue = $q9Row->wcc_issue_date ?? null;
+                                        $q9From = $q9Row->wcc_from ?? null;
+                                        $q9To = $q9Row->wcc_to ?? null;
                                     @endphp
                                     <input class="form-check-input toggle-details" type="radio" name="previous_certificate" id="yesOption" data-target="#wireman_details" value="yes" {{ $hasWiremanCert ? 'checked' : '' }}>
                                     <label class="form-check-label" for="yesOption">Yes</label>

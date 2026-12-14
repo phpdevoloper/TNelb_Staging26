@@ -207,7 +207,8 @@ class LoginController extends BaseController
                 'ta.form_name',
                 DB::raw("{$licenseNameExpr} as license_name"),
                 DB::raw("'C' as license_type"),
-                DB::raw('NULL::timestamp as renewal_expires_at')
+                DB::raw('NULL::timestamp as renewal_expires_at'),
+                DB::raw('NULL::text as lic_status')
             );
 
         return $query;
@@ -1694,6 +1695,14 @@ class LoginController extends BaseController
                     // ATTACH EXTRA DATA
                     $workflow->form_code = $formCode;
                     $workflow->license_number = $licenseNumber;
+                    // 'D' = temporarily stopped (e.g. QC relieved). Read from the LATEST cl_forma_lic row of this licence
+                    // number: renewals and alterations each have their own row.
+                    $workflow->lic_status = $licenseNumber
+                        ? (trim((string) DB::table('cl_forma_lic')
+                            ->where('license_number', $licenseNumber)
+                            ->orderByDesc('id')
+                            ->value('lic_status')) ?: null)
+                        : null;
                     $workflow->expires_at = $expiry;
                     $workflow->alter_application_id = $alterApplicationId;
                     $workflow->renewal_application_id = $renewalApplicationId;
@@ -1886,7 +1895,8 @@ class LoginController extends BaseController
                     'ta.form_name',
                     'ta.license_name',
                     DB::raw("'CL' as license_type"),
-                    DB::raw('NULL::timestamp as renewal_expires_at')
+                    DB::raw('NULL::timestamp as renewal_expires_at'),
+                    DB::raw("(SELECT NULLIF(TRIM(l2.lic_status), '') FROM cl_forma_lic l2 WHERE l2.license_number = l.license_number ORDER BY l2.id DESC LIMIT 1) as lic_status")
                 );
 
             foreach ($certFormConfig as $formName => $cfg) {

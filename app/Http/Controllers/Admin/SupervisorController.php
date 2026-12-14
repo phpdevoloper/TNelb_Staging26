@@ -25,6 +25,7 @@ use App\Models\EA_Application_model;
 use App\Models\TnelbApplicantPhoto;
 use App\Models\TnelbApplicantsSign;
 use App\Models\TnelbAppsInstitute;
+use App\Services\Competency\AlterationContractorUnmapService;
 use App\Services\Competency\ChecklistCompleteness;
 use App\Services\Competency\CompetencyAdminQueryService;
 use App\Services\Competency\CompetencyApplicationService;
@@ -4240,6 +4241,24 @@ class SupervisorController extends Controller
             return response()->json(['error' => 'Invalid form/licence mapping for this application.'], 422);
         }
 
+        // Alteration only: if the alteration changes the till-date electrical-contractor experience, the holder
+        // is removed from that contractor. Ask for a declaration first; nothing is written until it is given.
+        $contractorUnmap = null;
+        if (strtoupper(trim((string) ($application->appl_type ?? ''))) === 'A') {
+            $contractorUnmap = app(AlterationContractorUnmapService::class)->detect((string) $request->application_id);
+            if ($contractorUnmap && ! $request->boolean('unmap_declaration')) {
+                return response()->json([
+                    'status' => 'unmap_required',
+                    'message' => 'This staff is currently being removed from contractor licence ' . $contractorUnmap['license_number'] . '.',
+                    'staff_name' => $contractorUnmap['staff_name'],
+                    'certificate_no' => $contractorUnmap['certificate_no'],
+                    'license_number' => $contractorUnmap['license_number'],
+                    'contractor_name' => $contractorUnmap['contractor_name'],
+                    'changes' => $contractorUnmap['changes'],
+                ], 409);
+            }
+        }
+
         DB::beginTransaction();
 
         try {
@@ -4271,6 +4290,14 @@ class SupervisorController extends Controller
                 $qcForApproval,
                 $qscForApproval
             );
+
+            // Declared by the approver: remove the holder from the contractor. Rolled back with everything else
+            // if a later step (e.g. the PDF) fails.
+            $unmapNote = '';
+            if ($contractorUnmap) {
+                app(AlterationContractorUnmapService::class)->apply($contractorUnmap, (string) Auth::id());
+                $unmapNote = ' <br>Certificate holder removed from contractor licence ' . e($contractorUnmap['license_number']) . '.';
+            }
 
 
             // Issue or renew licence and get final number + dates
@@ -4447,7 +4474,7 @@ class SupervisorController extends Controller
             if ($appl_type === 'A') {
                 return response()->json([
                     'status' => 'success',
-                    'message' => 'Alteration approved successfully! Certificate has been regenerated.',
+                    'message' => 'Alteration approved successfully! Certificate has been regenerated.' . $unmapNote,
                     'license_number' => $licenseNumber,
                     'issued_at' => $issuedAt,
                     'expires_at' => $expiresAt,

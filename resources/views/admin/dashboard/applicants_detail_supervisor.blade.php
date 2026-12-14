@@ -76,6 +76,547 @@
         line-height: 1.5;
     }
 
+    .applicant-supervisor-page .asp-history-link {
+        margin-left: .5rem;
+        font-size: .82rem;
+        font-weight: 600;
+        text-decoration: underline;
+        color: inherit;
+    }
+
+    #applicationHistoryModal .modal-content {
+        border: 0;
+        border-radius: 18px;
+        box-shadow: 0 24px 60px rgba(15, 23, 42, .25);
+        overflow: hidden;
+    }
+
+    #applicationHistoryModal .modal-header {
+        border-bottom: 1px solid #eef1f5;
+        padding: 1.1rem 1.5rem;
+        align-items: center;
+    }
+
+    #applicationHistoryModal .modal-body {
+        background: #f7f8fb;
+        padding: 1.25rem 1.5rem;
+    }
+
+    #applicationHistoryModal .ah-avatar {
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        background: #e8eefc;
+        color: #3b5bdb;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-right: .8rem;
+    }
+
+    #applicationHistoryModal .ah-title {
+        font-size: 1.05rem;
+        font-weight: 700;
+        margin: 0;
+    }
+
+    #applicationHistoryModal .ah-sub {
+        font-size: .82rem;
+        color: #6b7280;
+    }
+
+    #applicationHistoryModal .ah-stats {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: .75rem;
+        margin-bottom: 1rem;
+    }
+
+    #applicationHistoryModal .ah-stat {
+        background: #fff;
+        border: 1px solid #eceff4;
+        border-radius: 14px;
+        padding: .8rem 1rem;
+        text-align: left;
+        cursor: pointer;
+        transition: box-shadow .15s, transform .15s, border-color .15s;
+    }
+
+    #applicationHistoryModal .ah-stat:hover,
+    #applicationHistoryModal .ah-stat.active {
+        box-shadow: 0 6px 16px rgba(15, 23, 42, .08);
+        transform: translateY(-1px);
+        border-color: #c9d4f5;
+    }
+
+    #applicationHistoryModal .ah-stat .n {
+        font-size: 1.5rem;
+        font-weight: 700;
+        line-height: 1.1;
+    }
+
+    #applicationHistoryModal .ah-stat .l {
+        font-size: .76rem;
+        color: #6b7280;
+        display: flex;
+        align-items: center;
+        gap: .35rem;
+    }
+
+    #applicationHistoryModal .ah-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        display: inline-block;
+    }
+
+    #applicationHistoryModal .ah-types {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .5rem;
+        margin-bottom: .9rem;
+    }
+
+    #applicationHistoryModal .ah-type {
+        border: 1px solid #e3e7ee;
+        background: #fff;
+        border-radius: 999px;
+        padding: .3rem .85rem;
+        font-size: .82rem;
+        font-weight: 600;
+        color: #475569;
+        transition: background .15s, color .15s, border-color .15s;
+    }
+
+    #applicationHistoryModal .ah-type b {
+        margin-left: .4rem;
+        color: #3b5bdb;
+    }
+
+    #applicationHistoryModal .ah-step {
+        font-size: .74rem;
+        font-weight: 700;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+        color: #8a93a3;
+        margin: 0 0 .4rem;
+    }
+
+    #applicationHistoryModal .ah-hint {
+        text-transform: none;
+        letter-spacing: 0;
+        font-weight: 500;
+        margin-left: .4rem;
+    }
+
+    #applicationHistoryModal .ah-type:disabled {
+        opacity: .45;
+        cursor: not-allowed;
+    }
+
+    #applicationHistoryModal .ah-type.active {
+        background: #3b5bdb;
+        border-color: #3b5bdb;
+        color: #fff;
+    }
+
+    #applicationHistoryModal .ah-type.active b {
+        color: #fff;
+    }
+
+    #applicationHistoryModal .ah-licence {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        flex-wrap: wrap;
+        background: linear-gradient(135deg, #eef3ff, #f6f9ff);
+        border: 1px solid #d9e3fb;
+        border-radius: 14px;
+        padding: .85rem 1.1rem;
+        margin-bottom: 1rem;
+    }
+
+    #applicationHistoryModal .ah-licence .k {
+        font-size: .72rem;
+        font-weight: 700;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+        color: #6b7a99;
+    }
+
+    #applicationHistoryModal .ah-licence .v {
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: #1e2a55;
+    }
+
+    #applicationHistoryModal .ah-cert {
+        display: block;
+        font-size: .76rem;
+        font-weight: 500;
+        color: #6b7280;
+        margin-top: .1rem;
+    }
+
+    #applicationHistoryModal a.ah-pdf {
+        color: #3b5bdb;
+        font-weight: 600;
+        text-decoration: none;
+    }
+
+    #applicationHistoryModal a.ah-pdf:hover {
+        text-decoration: underline;
+    }
+
+    #applicationHistoryModal .ah-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .6rem;
+        margin-bottom: .9rem;
+    }
+
+    #applicationHistoryModal .ah-search {
+        position: relative;
+        flex: 1 1 260px;
+    }
+
+    #applicationHistoryModal .ah-search svg {
+        position: absolute;
+        left: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #9aa3b2;
+    }
+
+    #applicationHistoryModal .ah-search input {
+        padding-left: 36px;
+        border-radius: 12px;
+        border: 1px solid #e3e7ee;
+        height: 40px;
+    }
+
+    #applicationHistoryModal #ahStatus {
+        flex: 0 0 190px;
+        border-radius: 12px;
+        border: 1px solid #e3e7ee;
+        height: 40px;
+    }
+
+    #applicationHistoryModal .ah-tabs {
+        display: flex;
+        gap: .4rem;
+        overflow-x: auto;
+        padding-bottom: .35rem;
+        margin-bottom: .6rem;
+    }
+
+    #applicationHistoryModal .ah-tab {
+        border: 0;
+        background: #e9ecf3;
+        color: #4b5563;
+        border-radius: 999px;
+        padding: .4rem .95rem;
+        font-size: .84rem;
+        font-weight: 600;
+        white-space: nowrap;
+        transition: background .15s, color .15s;
+    }
+
+    #applicationHistoryModal .ah-tab em {
+        font-style: normal;
+        font-size: .72rem;
+        margin-left: .35rem;
+        padding: .05rem .45rem;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, .7);
+    }
+
+    #applicationHistoryModal .ah-tab.active {
+        background: #3b5bdb;
+        color: #fff;
+    }
+
+    #applicationHistoryModal .ah-tab.active em {
+        background: rgba(255, 255, 255, .25);
+    }
+
+    #applicationHistoryModal .ah-group {
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        font-size: .74rem;
+        font-weight: 700;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+        color: #8a93a3;
+        margin: 1rem 0 .45rem;
+    }
+
+    #applicationHistoryModal .ah-group::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: #e6e9f0;
+    }
+
+    #applicationHistoryModal .ah-row {
+        display: grid;
+        grid-template-columns: minmax(170px, 1.6fr) 80px 120px 100px 110px;
+        align-items: center;
+        gap: .75rem;
+        background: #fff;
+        border: 1px solid #eceff4;
+        border-radius: 12px;
+        padding: .65rem 1rem;
+        margin-bottom: .4rem;
+        font-size: .86rem;
+        transition: box-shadow .15s, border-color .15s;
+    }
+
+    #applicationHistoryModal .ah-row:hover {
+        box-shadow: 0 4px 14px rgba(15, 23, 42, .07);
+        border-color: #d5dcf0;
+    }
+
+    #applicationHistoryModal .ah-row.ah-current {
+        border-color: #f5c451;
+        background: #fffbeb;
+    }
+
+    #applicationHistoryModal .ah-row a {
+        font-weight: 600;
+        color: #3b5bdb;
+        text-decoration: none;
+    }
+
+    #applicationHistoryModal .ah-row a:hover {
+        text-decoration: underline;
+    }
+
+    #applicationHistoryModal .ah-form {
+        font-weight: 600;
+        color: #475569;
+    }
+
+    #applicationHistoryModal .ah-date {
+        color: #6b7280;
+        text-align: right;
+        font-size: .82rem;
+    }
+
+    #applicationHistoryModal .ah-pill {
+        display: inline-block;
+        padding: .18rem .65rem;
+        border-radius: 999px;
+        font-size: .75rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    #applicationHistoryModal .ah-pill.success { background: #e3f7ea; color: #1a7f45; }
+    #applicationHistoryModal .ah-pill.primary { background: #e6edff; color: #2f4cc0; }
+    #applicationHistoryModal .ah-pill.info { background: #e0f4fb; color: #0b7a9b; }
+    #applicationHistoryModal .ah-pill.warning { background: #fff2d6; color: #9a6700; }
+    #applicationHistoryModal .ah-pill.danger { background: #fde6e6; color: #b42323; }
+    #applicationHistoryModal .ah-pill.secondary { background: #eceef2; color: #5b6472; }
+
+    #applicationHistoryModal .ah-empty {
+        display: none;
+        text-align: center;
+        color: #8a93a3;
+        padding: 2.5rem 0;
+        font-size: .9rem;
+    }
+
+    @media (max-width: 767px) {
+        #applicationHistoryModal .ah-stats { grid-template-columns: repeat(2, 1fr); }
+        #applicationHistoryModal .ah-row { grid-template-columns: 1fr 1fr; }
+        #applicationHistoryModal .ah-date { text-align: left; }
+    }
+
+    .swal2-popup.unmap-popup {
+        width: 520px;
+        max-width: 94vw;
+        padding: 0;
+        border-radius: 18px;
+        overflow: hidden;
+        text-align: left;
+        box-shadow: 0 24px 60px rgba(15, 23, 42, .28);
+    }
+
+    .unmap-popup .swal2-html-container {
+        margin: 0;
+        padding: 0;
+        text-align: left;
+    }
+
+    .unmap-popup .um-head {
+        display: flex;
+        gap: .9rem;
+        align-items: center;
+        padding: 1.25rem 1.5rem;
+        background: linear-gradient(135deg, #fff4e0, #ffeccc);
+        border-bottom: 1px solid #f6dfb4;
+    }
+
+    .unmap-popup .um-icon {
+        flex: 0 0 46px;
+        width: 46px;
+        height: 46px;
+        border-radius: 50%;
+        background: #fff;
+        color: #c77700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 4px 12px rgba(199, 119, 0, .25);
+    }
+
+    .unmap-popup .um-title {
+        margin: 0;
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: #3d2a00;
+    }
+
+    .unmap-popup .um-sub {
+        margin: .15rem 0 0;
+        font-size: .86rem;
+        color: #7a5a1a;
+    }
+
+    .unmap-popup .um-body {
+        padding: 1.25rem 1.5rem 0;
+        background: #fff;
+    }
+
+    .unmap-popup .um-licence {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .75rem;
+        background: #f4f6fb;
+        border: 1px solid #e3e8f4;
+        border-radius: 12px;
+        padding: .75rem 1rem;
+        margin-bottom: .9rem;
+    }
+
+    .unmap-popup .um-k {
+        font-size: .68rem;
+        font-weight: 700;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+        color: #8a93a3;
+    }
+
+    .unmap-popup .um-lic {
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: #1e2a55;
+    }
+
+    .unmap-popup .um-contractor {
+        font-size: .82rem;
+        color: #5b6472;
+        text-align: right;
+    }
+
+    .unmap-popup .um-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: .6rem .9rem;
+        margin-bottom: .9rem;
+    }
+
+    .unmap-popup .um-v {
+        font-size: .92rem;
+        font-weight: 600;
+        color: #2b3445;
+        word-break: break-word;
+    }
+
+    .unmap-popup .um-why {
+        margin: 0 0 1rem;
+        padding: .6rem .8rem;
+        list-style: none;
+        background: #fff8f0;
+        border: 1px solid #f6e1c4;
+        border-radius: 10px;
+        font-size: .82rem;
+        color: #7a4b00;
+    }
+
+    .unmap-popup .um-why li {
+        padding: .1rem 0;
+    }
+
+    .unmap-popup .um-why li::before {
+        content: "\2022";
+        margin-right: .5rem;
+        color: #c77700;
+    }
+
+    .unmap-popup .um-declare {
+        display: flex;
+        gap: .7rem;
+        align-items: flex-start;
+        padding: .85rem 1rem;
+        margin-bottom: 1.1rem;
+        border: 1.5px solid #e3e8f4;
+        border-radius: 12px;
+        cursor: pointer;
+        font-size: .86rem;
+        line-height: 1.4;
+        color: #3a4356;
+        transition: border-color .15s, background .15s;
+    }
+
+    .unmap-popup .um-declare input {
+        flex: 0 0 18px;
+        width: 18px;
+        height: 18px;
+        margin-top: .1rem;
+        accent-color: #c0392b;
+    }
+
+    .unmap-popup .um-declare.is-checked {
+        border-color: #c0392b;
+        background: #fff5f4;
+    }
+
+    .unmap-popup .swal2-actions {
+        margin: 0;
+        padding: 1rem 1.5rem 1.25rem;
+        justify-content: flex-end;
+        gap: .6rem;
+        background: #fff;
+    }
+
+    .unmap-popup .um-btn {
+        border: 0;
+        border-radius: 10px;
+        padding: .6rem 1.2rem;
+        font-weight: 600;
+        font-size: .9rem;
+    }
+
+    .unmap-popup .um-btn-cancel {
+        background: #eef1f6;
+        color: #4b5563;
+    }
+
+    .unmap-popup .um-btn-ok {
+        background: #c0392b;
+        color: #fff;
+    }
+
+    .unmap-popup .um-btn-ok:disabled {
+        opacity: .45;
+        cursor: not-allowed;
+    }
+
     .applicant-supervisor-page .applicant_details h4>span {
         display: inline-flex;
         align-items: center;
@@ -824,12 +1365,16 @@
                                         <span>{{ !empty($applicant->applicant_email) ? e($applicant->applicant_email) : '—' }}</span>
                                         <strong>Applied For:</strong> <span>{{ \App\Support\FormDisplayName::adminTitle($applicant->form_name, $editFormName === 'W' ? 'Form W: Wireman Competency certificate (B)' : ($editFormName === 'WH' ? 'FORM WH Certificate H' : 'FORM ' . ($applicant->form_name ?: '—') . ' : ' . (($applicant->formName ?? '') ?: '—'))) }}</span>
                                         <strong>Mobile No:</strong> <span>{{ $applicant->mobile_no }}</span>
+                                        @if (isset($applicationHistory) && $applicationHistory->count() > 1)
+                                            <a href="#" class="asp-history-link" data-bs-toggle="modal"
+                                                data-bs-target="#applicationHistoryModal">View History ({{ $applicationHistory->count() }})</a>
+                                        @endif
                                     </h4>
                                 </div>
                                 @if($applicant->appl_type == 'D')
                                     @if(!empty($cc_digitization))
                                         <div class="col-xl-6 col-md-6 col-sm-12 col-12">
-                                            <h3 class="digi_title">{{ $editFormName === 'W' ? 'Details of old Wireman Competency Certificate(B)' : 'Digitisation Old Certificate Details' }} </h3>
+                                            <h3 class="digi_title">{{ $editFormName === 'W' ? 'Preview of Digitization of Wireman Competency certificate' : 'Digitisation Old Certificate Details' }} </h3>
                                             <div class="table-responsive digi_data">
                                                 <table class="table table-bordered table-sm">
                                                     <tbody>
@@ -2032,6 +2577,289 @@
         </div>
 
 
+        <!-- Application History Modal -->
+        @if (isset($applicationHistory) && $applicationHistory->count() > 1)
+            @php
+                $ahTypes = ['N' => 'New', 'R' => 'Renewal', 'D' => 'Digitization', 'A' => 'Alteration'];
+                $ahKnown = array_keys($ahTypes);
+                $ahByForm = $applicationHistory->groupBy(fn ($r) => strtoupper(trim((string) $r->form_name)));
+                $ahPanes = collect(['ALL' => $applicationHistory])->merge($ahByForm->sortKeys());
+                $ahStats = [
+                    '' => ['Total', $applicationHistory->count(), '#3b5bdb'],
+                    'approved' => ['Approved', $applicationHistory->where('status_group', 'approved')->count(), '#1a7f45'],
+                    'process' => ['In process', $applicationHistory->where('status_group', 'process')->count(), '#e0a100'],
+                    'rejected' => ['Rejected', $applicationHistory->where('status_group', 'rejected')->count(), '#d33a3a'],
+                ];
+            @endphp
+            <div class="modal fade" id="applicationHistoryModal" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <span class="ah-avatar">{{ strtoupper(mb_substr(trim((string) $applicant->applicant_name), 0, 1)) }}</span>
+                            <div class="me-auto">
+                                <h5 class="ah-title">Application History</h5>
+                                <div class="ah-sub">{{ $applicant->applicant_name }} &middot; {{ $applicant->mobile_no }}</div>
+                            </div>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            @php
+                                $ahToday = now()->toDateString();
+                                // Same routes the completed-applications page uses for each form's PDF.
+                                $ahPdfUrl = function ($r) {
+                                    return match (strtoupper(trim((string) $r->form_name))) {
+                                        'A' => route('admin.licencepdf_cl.stored', ['application_id' => $r->application_id]),
+                                        'P' => route('admin.formp.licence.en', ['application_id' => $r->application_id]),
+                                        default => route('admin.licence.stored', ['application_id' => $r->application_id]),
+                                    };
+                                };
+                                $ahValidity = function ($r) use ($ahToday) {
+                                    if (empty($r->cert_valid_to)) {
+                                        return null;
+                                    }
+                                    $expired = substr((string) $r->cert_valid_to, 0, 10) < $ahToday;
+
+                                    return [$expired, format_date($r->cert_valid_to)];
+                                };
+                            @endphp
+                            @php
+                                $ahCur = $applicationHistory->firstWhere('is_current', true);
+                                // Step 1: certificate of the opened application; a renewal / alteration without its own
+                                // certificate yet uses the certificate of the application it renews or alters.
+                                $ahOwnCert = $ahCur && !empty($ahCur->cert_no);
+                                $ahBasis = !$ahOwnCert && $ahCur && !empty($ahCur->basis_cert_no);
+                                $ahHasCert = $ahOwnCert || $ahBasis;
+                                $ahCertNo = $ahOwnCert ? $ahCur->cert_no : ($ahBasis ? $ahCur->basis_cert_no : null);
+                                // Step 2: only then, is that certificate mapped to a contractor licence?
+                                $ahMap = $ahHasCert ? ($ahCur->contractor ?? null) : null;
+                                $ahMv = $ahMap ? $ahValidity((object) ['cert_valid_to' => $ahMap->valid_to]) : null;
+                            @endphp
+                            <div class="ah-licence">
+                                <div>
+                                    <div class="k">Mapped contractor licence</div>
+                                    @if ($ahMap)
+                                        <div class="v">
+                                            <a href="{{ route('admin.licencepdf_cl.stored', ['application_id' => $ahMap->forma_application_id]) }}"
+                                                class="ah-pdf" target="certpdf" title="Open licence PDF in a new window"
+                                                onclick="window.open(this.href, 'certpdf', 'width=1000,height=800,resizable=yes,scrollbars=yes'); return false;">{{ $ahMap->license_number }} &#128196;</a>
+                                        </div>
+                                        <div class="ah-sub">{{ $ahMap->contractor_name }} &middot; certificate {{ $ahCertNo }}</div>
+                                        @if (!empty($ahMap->staff_deactivated))
+                                            <div class="ah-sub"><span class="ah-pill danger">Deactivated</span> removed from this contractor's staff list</div>
+                                        @endif
+                                        @if ($ahBasis)
+                                            <div class="ah-sub">Based on the {{ strtoupper(trim((string) $ahCur->appl_type)) === 'A' ? 'altered' : 'renewed' }} application {{ $ahCur->basis_application_id }}</div>
+                                        @endif
+                                    @elseif ($ahHasCert)
+                                        <div class="v text-muted">Not mapped to any contractor</div>
+                                        <div class="ah-sub">Certificate {{ $ahCertNo }}@if ($ahBasis) (of {{ $ahCur->basis_application_id }})@endif is not on an approved contractor staff list</div>
+                                    @else
+                                        <div class="v text-muted">No issued certificate yet</div>
+                                        <div class="ah-sub">Mapping is available once the certificate is issued</div>
+                                    @endif
+                                </div>
+                                @if ($ahMap)
+                                    <div>
+                                        <div class="k">Valid</div>
+                                        <div class="v" style="font-size:.9rem">
+                                            {{ !empty($ahMap->valid_from) ? format_date($ahMap->valid_from) : '—' }}
+                                            &rarr; {{ $ahMv ? $ahMv[1] : '—' }}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        @if (!empty($ahMap->staff_deactivated))
+                                            <span class="ah-pill secondary">Staff deactivated</span>
+                                        @elseif ($ahMv)
+                                            <span class="ah-pill {{ $ahMv[0] ? 'danger' : 'success' }}">{{ $ahMv[0] ? 'Expired' : 'Active' }}</span>
+                                        @endif
+                                    </div>
+                                    <div class="ms-auto">
+                                        <span class="ah-sub">Via Form A:
+                                            <a href="{{ route('admin.applicants_detail_forma', $ahMap->forma_application_id) }}" target="_blank">{{ $ahMap->forma_application_id }}</a></span>
+                                    </div>
+                                @endif
+                            </div>
+                            <div class="ah-stats">
+                                @foreach ($ahStats as $key => [$label, $count, $color])
+                                    <button type="button" class="ah-stat {{ $key === '' ? 'active' : '' }}"
+                                        data-filter="{{ $key }}">
+                                        <div class="n">{{ $count }}</div>
+                                        <div class="l"><span class="ah-dot" style="background: {{ $color }}"></span>{{ $label }}</div>
+                                    </button>
+                                @endforeach
+                            </div>
+                            <div class="ah-toolbar">
+                                <div class="ah-search">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+                                    <input type="text" id="ahSearch" class="form-control" placeholder="Search application id">
+                                </div>
+                                <select id="ahStatus" class="form-select">
+                                    <option value="">All statuses</option>
+                                    <option value="approved">Approved</option>
+                                    <option value="process">In process</option>
+                                    <option value="rejected">Rejected</option>
+                                </select>
+                            </div>
+                            <div class="ah-step">1 &middot; Select form</div>
+                            <div class="ah-tabs" role="tablist">
+                                @foreach ($ahPanes as $code => $rows)
+                                    <button class="ah-tab {{ $loop->first ? 'active' : '' }}" type="button"
+                                        data-form="{{ $code }}" data-pane="ah-pane-{{ $loop->index }}">
+                                        {{ $code === 'ALL' ? 'All forms' : 'Form ' . $code }}<em>{{ $rows->count() }}</em>
+                                    </button>
+                                @endforeach
+                            </div>
+                            <div class="ah-step">2 &middot; Select type <span class="ah-hint" id="ahTypeHint">choose a form first</span></div>
+                            @foreach ($ahPanes as $code => $rows)
+                                @php
+                                    $typeCounts = [];
+                                    foreach (array_keys($ahTypes) as $tc) {
+                                        $typeCounts[$tc] = $rows->filter(fn ($r) => strtoupper(trim((string) $r->appl_type)) === $tc)->count();
+                                    }
+                                    $typeCounts['O'] = $rows->count() - array_sum($typeCounts);
+                                    $firstPane = $loop->first;
+                                @endphp
+                                <div class="ah-types" data-form="{{ $code }}" @if (!$firstPane) style="display:none" @endif>
+                                    <button type="button" class="ah-type active" data-type="" @if ($firstPane) disabled @endif>All types<b>{{ $rows->count() }}</b></button>
+                                    @foreach ($ahTypes + ['O' => 'Other'] as $tc => $tl)
+                                        @continue($tc === 'O' && $typeCounts['O'] === 0)
+                                        @continue(!$firstPane && $typeCounts[$tc] === 0)
+                                        <button type="button" class="ah-type" data-type="{{ $tc }}" @if ($firstPane) disabled @endif>{{ $tl }}<b>{{ $typeCounts[$tc] }}</b></button>
+                                    @endforeach
+                                </div>
+                            @endforeach
+                            @foreach ($ahPanes as $code => $rows)
+                                <div class="ah-pane" id="ah-pane-{{ $loop->index }}" @if (!$loop->first) style="display:none" @endif>
+                                    @foreach (['N', 'R', 'D', 'A', 'O'] as $t)
+                                        @php
+                                            $grp = $rows->filter(fn ($r) => $t === 'O'
+                                                ? !in_array(strtoupper(trim((string) $r->appl_type)), $ahKnown, true)
+                                                : strtoupper(trim((string) $r->appl_type)) === $t);
+                                        @endphp
+                                        @continue($grp->isEmpty())
+                                        <div class="ah-section">
+                                            <div class="ah-group">{{ $ahTypes[$t] ?? 'Other' }} &middot; {{ $grp->count() }}</div>
+                                            @foreach ($grp as $h)
+                                                <div class="ah-row {{ $h->is_current ? 'ah-current' : '' }}"
+                                                    data-id="{{ strtolower($h->application_id) }}"
+                                                    data-status="{{ $h->status_group }}"
+                                                    data-type="{{ $t }}">
+                                                    <div>
+                                                        @if ($h->is_current)
+                                                            {{ $h->application_id }}
+                                                            <span class="ah-pill warning ms-1">Viewing</span>
+                                                        @else
+                                                            <a href="{{ route($h->detail_route, $h->application_id) }}"
+                                                                target="_blank">{{ $h->application_id }}</a>
+                                                        @endif
+                                                        @if (strtoupper(trim((string) $h->appl_type)) === 'A' && !empty($h->old_application))
+                                                            <span class="ah-cert">Alteration of
+                                                                {{ strtoupper(trim((string) $h->form_name)) === 'A' ? 'licence' : 'certificate' }}:
+                                                                <a href="{{ route($h->detail_route, $h->old_application) }}" target="_blank" class="ah-pdf"
+                                                                    title="Original application {{ $h->old_application }}">{{ $h->old_cert_no ?: $h->old_application }}</a></span>
+                                                        @endif
+                                                        @if (!empty($h->cert_no))
+                                                            @php $cv = $ahValidity($h); @endphp
+                                                            <span class="ah-cert">
+                                                                {{ strtoupper(trim((string) $h->form_name)) === 'A' ? 'Licence' : 'Certificate' }}
+                                                                <a href="{{ $ahPdfUrl($h) }}" class="ah-pdf" target="certpdf"
+                                                                    title="Open PDF in a new window"
+                                                                    onclick="window.open(this.href, 'certpdf', 'width=1000,height=800,resizable=yes,scrollbars=yes'); return false;">{{ $h->cert_no }} &#128196;</a>@if ($cv) &middot; {{ $cv[0] ? 'expired' : 'valid till' }} {{ $cv[1] }}@endif
+                                                            </span>
+                                                            @if (!empty($h->contractor))
+                                                                <span class="ah-cert">Contractor licence {{ $h->contractor->license_number }} &middot; {{ $h->contractor->contractor_name }}</span>
+                                                            @endif
+                                                        @endif
+                                                    </div>
+                                                    <div class="ah-form">Form {{ $h->form_name }}</div>
+                                                    <div><span class="ah-pill {{ $h->status_class }}">{{ $h->status_label }}</span></div>
+                                                    <div>
+                                                        @if (in_array(strtolower((string) $h->payment_status), ['y', 'b', 'success'], true))
+                                                            <span class="ah-pill success">Paid</span>
+                                                        @else
+                                                            <span class="ah-pill secondary">Pending</span>
+                                                        @endif
+                                                    </div>
+                                                    <div class="ah-date">{{ !empty($h->submitted_date) ? format_date($h->submitted_date) : '—' }}</div>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    @endforeach
+                                    <div class="ah-empty">No matching applications</div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <script>
+                (function() {
+                    var modal = document.getElementById('applicationHistoryModal');
+                    if (!modal) return;
+                    var q = document.getElementById('ahSearch'),
+                        st = document.getElementById('ahStatus'),
+                        type = '';
+
+                    function apply() {
+                        var term = q.value.trim().toLowerCase(),
+                            status = st.value;
+                        modal.querySelectorAll('.ah-type').forEach(function(b) {
+                            b.classList.toggle('active', b.dataset.type === type);
+                        });
+                        modal.querySelectorAll('.ah-stat').forEach(function(b) {
+                            b.classList.toggle('active', b.dataset.filter === status);
+                        });
+                        modal.querySelectorAll('.ah-pane').forEach(function(pane) {
+                            var any = false;
+                            pane.querySelectorAll('.ah-section').forEach(function(sec) {
+                                var vis = 0;
+                                sec.querySelectorAll('.ah-row').forEach(function(r) {
+                                    var ok = (!term || r.dataset.id.indexOf(term) !== -1) &&
+                                        (!status || r.dataset.status === status) &&
+                                        (!type || r.dataset.type === type);
+                                    r.style.display = ok ? '' : 'none';
+                                    if (ok) vis++;
+                                });
+                                sec.style.display = vis ? '' : 'none';
+                                if (vis) any = true;
+                            });
+                            pane.querySelector('.ah-empty').style.display = any ? 'none' : 'block';
+                        });
+                    }
+                    q.addEventListener('input', apply);
+                    st.addEventListener('change', apply);
+                    modal.querySelectorAll('.ah-stat').forEach(function(b) {
+                        b.addEventListener('click', function() {
+                            st.value = b.dataset.filter;
+                            apply();
+                        });
+                    });
+                    modal.querySelectorAll('.ah-type').forEach(function(b) {
+                        b.addEventListener('click', function() {
+                            if (b.disabled) return;
+                            type = b.dataset.type;
+                            apply();
+                        });
+                    });
+                    modal.querySelectorAll('.ah-tab').forEach(function(t) {
+                        t.addEventListener('click', function() {
+                            modal.querySelectorAll('.ah-tab').forEach(function(x) { x.classList.remove('active'); });
+                            modal.querySelectorAll('.ah-pane').forEach(function(x) { x.style.display = 'none'; });
+                            modal.querySelectorAll('.ah-types').forEach(function(x) {
+                                x.style.display = x.dataset.form === t.dataset.form ? '' : 'none';
+                            });
+                            t.classList.add('active');
+                            document.getElementById(t.dataset.pane).style.display = '';
+                            type = ''; // changing the form clears the selected type
+                            document.getElementById('ahTypeHint').style.display = t.dataset.form === 'ALL' ? '' : 'none';
+                            apply();
+                        });
+                    });
+                })();
+            </script>
+        @endif
+
         <!-- Return to Applicant Modal -->
         <div class="modal fade" id="returnToApplicantModal" tabindex="-1" aria-labelledby="returnToApplicantModalLabel"
             aria-hidden="true">
@@ -2379,7 +3207,77 @@
                             return;
                         }
 
-                        function submitApproval() {
+                        function escHtml(v) {
+                            return $('<div>').text(v == null ? '' : String(v)).html();
+                        }
+
+                        // Alteration that changes the till-date electrical-contractor experience: the server asks for
+                        // a declaration before it removes the holder from the contractor and approves.
+                        function askUnmapDeclaration(d) {
+                            // One reason line only: shown when the currently-working (till-date) flag was changed.
+                            const flagChanged = (d.changes || []).some(function (c) {
+                                return /: work_to_till_date changed$/.test(c);
+                            });
+                            const reasons = flagChanged ? ['Currently-working flag changed'] : [];
+
+                            Swal.fire({
+                                customClass: {
+                                    popup: 'unmap-popup',
+                                    confirmButton: 'um-btn um-btn-ok',
+                                    cancelButton: 'um-btn um-btn-cancel'
+                                },
+                                buttonsStyling: false,
+                                showCancelButton: true,
+                                confirmButtonText: 'Declare & approve',
+                                cancelButtonText: 'Cancel',
+                                reverseButtons: true,
+                                allowOutsideClick: false,
+                                html: `
+                                    <div class="um-head">
+                                        <span class="um-icon">
+                                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 6-6h2"/><path d="M16 17h6"/></svg>
+                                        </span>
+                                        <div>
+                                            <h3 class="um-title">Remove staff from contractor?</h3>
+                                            <p class="um-sub">This staff is currently being removed from this contractor licence.</p>
+                                        </div>
+                                    </div>
+                                    <div class="um-body">
+                                        <div class="um-licence">
+                                            <div>
+                                                <div class="um-k">Contractor licence</div>
+                                                <div class="um-lic">${escHtml(d.license_number)}</div>
+                                            </div>
+                                            <div class="um-contractor">${escHtml(d.contractor_name || '')}</div>
+                                        </div>
+                                        <div class="um-grid">
+                                            <div><div class="um-k">Staff</div><div class="um-v">${escHtml(d.staff_name || '\u2014')}</div></div>
+                                            <div><div class="um-k">Certificate</div><div class="um-v">${escHtml(d.certificate_no)}</div></div>
+                                        </div>
+                                        ${reasons.length ? `<ul class="um-why">${reasons.map(function (r) { return '<li>' + r + '</li>'; }).join('')}</ul>` : ''}
+                                        <label class="um-declare" id="umDeclare">
+                                            <input type="checkbox" id="umDeclareCheck">
+                                            <span>I declare that this certificate holder is no longer working with this contractor, and I approve this removal.</span>
+                                        </label>
+                                    </div>`,
+                                didOpen: function () {
+                                    const box = document.getElementById('umDeclareCheck');
+                                    const label = document.getElementById('umDeclare');
+                                    const ok = Swal.getConfirmButton();
+                                    ok.disabled = true;
+                                    box.addEventListener('change', function () {
+                                        ok.disabled = !box.checked;
+                                        label.classList.toggle('is-checked', box.checked);
+                                    });
+                                }
+                            }).then(function (res) {
+                                if (res.isConfirmed) {
+                                    submitApproval(true);
+                                }
+                            });
+                        }
+
+                        function submitApproval(unmapDeclared) {
                             $.ajax({
                                 url: '{{ route('admin.approveApplication') }}',
                                 type: 'POST',
@@ -2394,7 +3292,8 @@
                                     qsc: qsc,
                                     checklists: checklists,
                                     status: status,
-                                    check_id: check_id
+                                    check_id: check_id,
+                                    unmap_declaration: unmapDeclared ? 1 : 0
                                 },
                                 success: function (response) {
                                     if (response.status == "success") {
@@ -2413,6 +3312,10 @@
                                     }
                                 },
                                 error: function (xhr) {
+                                    if (xhr.status === 409 && xhr.responseJSON && xhr.responseJSON.status === 'unmap_required') {
+                                        askUnmapDeclaration(xhr.responseJSON);
+                                        return;
+                                    }
                                     if (checklistGuardServerError(xhr)) {
                                         return;
                                     }

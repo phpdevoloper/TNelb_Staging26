@@ -961,6 +961,9 @@
                                     foreach ($expiredStaffDates as $expired) {
                                         $licFlags[] = 'QC Staff CC ' . $expired['number'] . ' expired on ' . $expired['date'];
                                     }
+                                    if (trim((string) ($licence->lic_status ?? '')) === 'D') {
+                                        $licFlags[] = 'Your licence temporarily stopped for QC relieved';
+                                    }
                                     @endphp
                                     @include('user_login.license-row', ['licence' => $licence, 'codes' => $contractorCodes, 'flags' => $licFlags])
                                 @empty
@@ -1460,6 +1463,10 @@
 
                                                                 <br>
 
+                                                                @if (trim((string) ($workflow->lic_status ?? '')) === 'D')
+                                                                    <small class="text-danger d-block">Your licence temporarily stopped for QC relieved</small>
+                                                                @endif
+
                                                                 @if (!empty($workflow->renewals))
 
                                                                     <span class="text-muted" style="font-size: 12px;">
@@ -1609,6 +1616,10 @@
                                                                         </a>
 
                                                                         <br>
+
+                                                                        @if (trim((string) ($workflow->lic_status ?? '')) === 'D')
+                                                                            <small class="text-danger d-block">Your licence temporarily stopped for QC relieved</small>
+                                                                        @endif
 
                                                                     @endif
 
