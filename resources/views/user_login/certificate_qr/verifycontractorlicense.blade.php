@@ -112,6 +112,14 @@
             float: right;
         }
 
+        .text-info{
+            font-weight: 600;
+            color: #2681f5;
+        }
+        .text-right{
+            text-align: right;
+        }
+
         .status-badge {
                 display: inline-block;
                 padding: 5px 12px;
@@ -170,11 +178,14 @@
 
         <tr>
             <td>Licence Number</td>
-            <td>{{ $applicant->license_number }} -  @if($applicant->status == 'Active')
+            <td>{{ $applicant->license_number }} - 
+                            @if($applicant->status == 'Active')
                                 <span class="status-badge active">Active</span>
                             @else
                                 <span class="status-badge inactive">Inactive</span>
-                            @endif</td>
+                            @endif
+                <span class="text text-info text-right"> Reason : {{ $applicant->approve_reason }}</span>
+            </td>
         </tr>
 
           <tr>
@@ -285,6 +296,7 @@
                     <th>Validity From</th>
                     <th>Validity To</th>
                     <th>Status</th>
+                    <th>Reason</th>
                 </tr>
             </thead>
 
@@ -313,6 +325,9 @@
                             @else
                                 <span class="status-badge inactive">Inactive</span>
                             @endif
+                        </td>
+                        <td>
+                          <span class="text text-info"> {{ $applicant->approve_reason ?? '-' }}</span>
                         </td>
                     </tr>
                 @empty

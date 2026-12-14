@@ -984,66 +984,83 @@ class LoginController extends BaseController
         return view('login');
     }
 
+   
+
     public function check(Request $request, SMSTemplateService $smsTemplateService)
     {
+        // Step 1: Validate input fields
         $validator = Validator::make($request->all(), [
             'phone' => [
                 'required',
                 'digits:10',
                 'regex:/^[6-9]\d{9}$/'
             ],
+
             'dob' => [
                 'required',
                 'date_format:Y-m-d'
             ],
-           
+
+            'captcha' => [
+                'required',
+                'string'
+            ],
+
         ], [
             'phone.required' => 'Enter Mobile Number.',
             'phone.digits' => 'Enter a valid 10-digit mobile number.',
             'phone.regex' => 'Enter a valid mobile number.',
+
             'dob.required' => 'Enter Date of Birth.',
             'dob.date_format' => 'Enter a valid Date of Birth.',
+
             'captcha.required' => 'Enter CAPTCHA.',
-            // 'captcha.captcha' => 'Invalid CAPTCHA. Please try again.',
         ]);
 
-        // Case-sensitive CAPTCHA validation
-        $enteredCaptcha = $request->input('captcha');
-
-        if (!captcha_check($enteredCaptcha)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Invalid CAPTCHA. Please enter the exact characters shown.'
-            ], 422);
-        }
-
         if ($validator->fails()) {
-            $errors = $validator->errors();
 
             return response()->json([
                 'success' => false,
-                'message' => $errors->first(),
-                'errors' => $errors
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors()
             ], 422);
         }
 
         try {
 
-            // Check whether mobile number belongs to a registered user.
+            // Step 2: Case-sensitive CAPTCHA validation
+            if (!captcha_check($request->input('captcha'))) {
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Invalid CAPTCHA. Please enter the exact characters shown.',
+                    'errors' => [
+                        'captcha' => [
+                            'Invalid CAPTCHA. Please enter the exact characters shown.'
+                        ]
+                    ]
+                ], 422);
+            }
+
+            // Step 3: Check registered mobile number
             $user = Register::where('mobile', $request->phone)->first();
 
             if (!$user) {
+
                 return response()->json([
                     'success' => false,
                     'message' => 'You are not a valid user. Please register now.'
                 ], 422);
             }
 
-            // Validate DOB.
+            // Step 4: Validate DOB
             try {
-                $databaseDob = \Carbon\Carbon::parse($user->date_of_birth)->format('Y-m-d');
-                $requestDob = \Carbon\Carbon::parse($request->dob)->format('Y-m-d');
+
+                $databaseDob = Carbon::parse($user->date_of_birth)->format('Y-m-d');
+
+                $requestDob = Carbon::parse($request->dob)->format('Y-m-d');
             } catch (\Throwable $e) {
+
                 return response()->json([
                     'success' => false,
                     'message' => 'Enter a valid Date of Birth.'
@@ -1051,26 +1068,28 @@ class LoginController extends BaseController
             }
 
             if ($databaseDob !== $requestDob) {
+
                 return response()->json([
                     'success' => false,
                     'message' => 'Date of Birth mismatching. Please enter the correct Date of Birth.'
                 ], 422);
             }
 
-            // Get the latest login trial record.
+            // Step 5: Get latest login trial record
             $trial = DB::table('user_login_trial_tbl')
                 ->where('mobile', $request->phone)
                 ->orderByDesc('id')
                 ->first();
 
-            // Check whether user is blocked.
+            // Step 6: Check whether user is blocked
             if ($trial && $trial->blocked_until) {
 
-                $blockedUntil = \Carbon\Carbon::parse($trial->blocked_until);
+                $blockedUntil = Carbon::parse($trial->blocked_until);
 
                 if (now()->lt($blockedUntil)) {
 
                     $remainingSeconds = now()->diffInSeconds($blockedUntil);
+
                     $remainingMinutes = (int) ceil($remainingSeconds / 60);
 
                     return response()->json([
@@ -1082,22 +1101,19 @@ class LoginController extends BaseController
                 }
             }
 
-            // Generate OTP.
+            // Step 7: Generate OTP
             $otp = (string) random_int(100000, 999999);
 
             $otpExpiry = now()->addMinutes(5);
 
-            // Generate SMS message using template ID 14.
+            // Step 8: Generate SMS
             $smsMessage = $smsTemplateService->generateMessage(14, [
                 'var1' => $otp
             ]);
 
             $smsMessage = str_replace('{#var#}', $otp, $smsMessage);
 
-            // Preserve failed attempts unless:
-            // 1. There is no previous record.
-            // 2. Previous OTP was verified.
-            // 3. Previous block has expired.
+            // Step 9: Preserve failed attempts
             $failedAttempts = 0;
 
             if ($trial) {
@@ -1106,40 +1122,55 @@ class LoginController extends BaseController
                     !$trial->verified_at &&
                     (
                         !$trial->blocked_until ||
-                        \Carbon\Carbon::parse($trial->blocked_until)->isPast()
+                        Carbon::parse($trial->blocked_until)->isPast()
                     )
                 ) {
+
                     $failedAttempts = (int) $trial->failed_attempts;
                 }
             }
 
-            // IMPORTANT:
-            // Insert a new row for every OTP request.
-            // Do not use updateOrInsert here.
+            // Step 10: Insert new OTP trial record
             DB::table('user_login_trial_tbl')->insert([
+
                 'mobile' => $request->phone,
+
                 'dob' => $requestDob,
+
                 'otp' => hash('sha256', $otp),
+
                 'otp_expires_at' => $otpExpiry,
+
                 'failed_attempts' => $failedAttempts,
+
                 'blocked_until' => null,
+
                 'verified_at' => null,
+
                 'ip_address' => $request->ip(),
+
                 'user_agent' => $request->userAgent(),
+
                 'created_at' => now(),
+
                 'updated_at' => now()
+
             ]);
 
-            // Store temporary login details in session.
+            // Step 11: Store login details in session
             Session::put('login_user', $user->login_id);
+
             Session::put('login_mobile', $request->phone);
+
             Session::put('login_dob', $requestDob);
 
             /*
          * Keep your existing SMS gateway integration here.
-         * $smsMessage contains the generated message.
+         *
+         * $smsMessage contains the generated SMS.
          */
 
+            // Step 12: Success response
             return response()->json([
                 'success' => true,
                 'message' => 'OTP sent successfully.',
@@ -1478,9 +1509,11 @@ class LoginController extends BaseController
                     $alterApplicationId = null;
                     $renewalApplicationId = null;
                     $isValid = false;
-                    $isValid_staffQC_alterationallow =false;
+                    $isValid_staffQC_alterationallow = false;
 
                     $isValidextension = false;
+
+                    $isValidreissue = false;
 
                     $licenceID = MstLicence::where(
                         'cert_licence_code',
@@ -1498,7 +1531,7 @@ class LoginController extends BaseController
                     //     ->select('license_number', 'valid_from', 'actual_validityto', 'valid_to')
                     //     ->first();
 
-                        // dd($license); exit;
+                    // dd($license); exit;
 
                     if ($license) {
                         $licenseNumber = $license->license_number;
@@ -1515,7 +1548,7 @@ class LoginController extends BaseController
 
                     if ($licenceID && $actual_validityto && $expiry) {
 
-                    // dd('111'); exit;
+                        // dd('111'); exit;
 
                         $validity = DB::table('mst_fees_validity')
                             ->where('licence_id', $licenceID)
@@ -1525,45 +1558,46 @@ class LoginController extends BaseController
                             ->orderByDesc('validity_start_date')
                             ->first();
 
-                            // dd($workflow->license_number); exit;
+                        // dd($workflow->license_number); exit;
 
                         // dd($validity); exit;
 
                         $licensevalidity = DB::table('cl_forma_lic')
-                        ->where('application_id', $workflow->application_id)
-                        ->whereDate('valid_to', '<=', Carbon::today())
-                        ->whereDate('actual_validityto', '>=', Carbon::today())
-                        ->select('license_number', 'valid_from', 'actual_validityto', 'valid_to')
-                        ->first();
+                            ->where('application_id', $workflow->application_id)
+                            ->whereDate('valid_to', '<=', Carbon::today())
+                            ->whereDate('actual_validityto', '>=', Carbon::today())
+                            ->select('license_number', 'valid_from', 'actual_validityto', 'valid_to')
+                            ->first();
 
                         // dd($licensevalidity); exit;
 
 
                         $staffQc = DB::table('cl_staff_tbl')
-                        ->where('application_id', $workflow->application_id)
-                        ->where('staff_category', 'QC')
-                        ->where('staff_status', 'A')
-                        ->where('staff_flag', '1')
-                        ->count();
+                            ->where('application_id', $workflow->application_id)
+                            ->where('staff_category', 'QC')
+                            ->where('staff_status', 'A')
+                            ->where('staff_flag', '1')
+                            ->count();
 
                         // $staffQc ='0';
 
+                        $actualvalidity_date = null;
                         $isWithinSixMonths = false;
 
                         if ($licensevalidity) {
                             $isWithinSixMonths = Carbon::today()->lessThanOrEqualTo(
                                 Carbon::parse($licensevalidity->actual_validityto)->subMonths(6)
                             );
+
+                          
                         }
-
+// dd($actualvalidity_date); exit;
                         $isValid_staffQC_alterationallow =
-                        $licensevalidity && $staffQc == 0 && $isWithinSixMonths;
-                            
-
-                            // dd($isValid_staffQC_alterationallow); exit;
+                            $licensevalidity && $staffQc == 0 && $isWithinSixMonths;
 
 
-                            
+                        // dd($isValid_staffQC_alterationallow); exit;
+
                         if ($validity) {
 
                             $monthsToAdd = (int) $validity->validity;
@@ -1572,6 +1606,11 @@ class LoginController extends BaseController
                             //     ->addMonths($validity->validity)->subDay();
 
                             $configuredExpiry = Carbon::parse($actual_validityto);
+
+                             $actualvalidity_date = Carbon::parse($actual_validityto)
+                             ->addMonths(12);
+
+                            // dd($actualvalidity_date); exit;
 
                             $configuredExpiryextension = Carbon::parse($expiry);
                             // dd($configuredExpiryextension); exit;
@@ -1589,31 +1628,41 @@ class LoginController extends BaseController
 
                             $validityOpenDate = $configuredExpiry->copy()
                                 ->subMonths($validity_open->validity);
+                                
 
                             $validityOpenDateextension = $configuredExpiryextension->copy()
                                 ->subMonths(3);
 
-                            // dd($validityOpenDateextension); exit;
-                            // $today = Carbon::parse('2027-10-20');
+
+                            // dd($configuredExpiry); exit;
+                            // $today = Carbon::parse('2030-12-20');
                             $today = Carbon::today();
 
-                            $isValid = $today->greaterThanOrEqualTo($validityOpenDate)
-                                && $today->lessThanOrEqualTo($configuredExpiry);
+                            // $isValid = $today->greaterThanOrEqualTo($validityOpenDate)
+                            //     && $today->lessThanOrEqualTo($configuredExpiry);
 
-                          $isValidextension = (
-                            $today->greaterThanOrEqualTo($validityOpenDateextension)
-                            && $today->lessThanOrEqualTo($configuredExpiryextension)
-                        ) && $staffQc > 0;
+                             $isValid = $today->greaterThanOrEqualTo($validityOpenDate)
+                                && $today->lessThanOrEqualTo($actualvalidity_date);
 
+                        //    $isValidextension = (
+                        //             $today->greaterThanOrEqualTo($validityOpenDateextension)
+                        //             && $today->lessThanOrEqualTo($configuredExpiry)
+                        //         ) && $staffQc > 0;
 
+                        $isValidextension = (
+                                    $today->greaterThanOrEqualTo($validityOpenDateextension)
+                                    && $today->lessThanOrEqualTo($validityOpenDate)
+                                ) && $staffQc > 0;
 
-                            // dd($isValidextension); exit;
+                         $isValidreissue = $today->greaterThan($actualvalidity_date);
+                                
 
-                           
+                            // dd($isValidreissue); exit;
+
                         }
                     }
-                // dd($isValidextension); exit;
-                      // ==========================================
+                    // dd($isValidextension); exit;
+                    // ==========================================
                     // FIND EXISTING RENEWAL APPLICATION
                     // ==========================================
 
@@ -1654,6 +1703,8 @@ class LoginController extends BaseController
 
                     $workflow->isValid_staffQC_alterationallow = $isValid_staffQC_alterationallow;
 
+                    $workflow->isValidreissue = $isValidreissue;
+
                     // dd($workflow->is_under_validityextensionperiod); exit;
 
                     $licenceRow = DB::table('mst_licences')
@@ -1669,8 +1720,6 @@ class LoginController extends BaseController
                         : ('Form ' . $formCode);
 
                     return $workflow;
-
-                    
                 });
 
             $workflows_cl = $workflows_cl->merge($records);

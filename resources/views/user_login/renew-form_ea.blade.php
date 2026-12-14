@@ -4243,7 +4243,8 @@ exit; -->
 
 <footer class="main-footer">
     @include('include.footer')
-
+    <script src="{{ url('assets/js/formainstructions.js') }}"></script>
+<script src="{{ url('assets/js/formainstructions.js') }}"></script>
     <script>
         $(document).ready(async function() {
             var modalEl = document.getElementById('rolePop');

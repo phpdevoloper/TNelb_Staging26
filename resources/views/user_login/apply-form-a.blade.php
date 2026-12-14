@@ -4221,7 +4221,10 @@ exit; -->
 <footer class="main-footer">
     @include('include.footer')
 
-       {{-- <script src="{{ url('assets/js/digitization_cl.js') }}"></script> --}}
+       
+  @if (request()->is('apply-form-a'))
+    <script src="{{ url('assets/js/formainstructions.js') }}"></script>
+    @endif
         {{-- Structured applicant address (section 4); exposes window.fsComposeApplicantAddress for form_s.js. --}}
     <script src="{{ url('assets/js/applicant_address.js') }}?v={{ filemtime(public_path('assets/js/applicant_address.js')) }}"></script>
     {{-- COMPETENCY_FORM_CONFIG (footer) supplies env-safe AJAX URLs; form_s.js reads that first. --}}

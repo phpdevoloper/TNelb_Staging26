@@ -1544,6 +1544,25 @@
                                                                         (Apply for Alteration)
                                                                     </a>
 
+                                                                 @elseif (
+                                                                   $workflow->isValidreissue
+                                                                )
+
+                                                                    {{-- <a href="{{ route('forma_alter', [
+                                                                        'old_applicationid' => $workflow->application_id,
+                                                                        'license_number' => $workflow->license_number
+                                                                    ]) }}" class="text-success">
+                                                                        (Apply for Alteration)
+                                                                    </a> --}}
+                                                                     <p>Your Licence has expired - Apply for New Licence of your choice </p>
+
+                                                                    <br>
+                                                                
+                                                                    
+
+                                                                 
+
+
                                                                 @elseif (
                                                                     empty($workflow->renewal_application_id)
                                                                     && $workflow->is_under_validity_period

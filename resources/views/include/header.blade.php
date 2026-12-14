@@ -1335,7 +1335,58 @@ use Illuminate\Support\Facades\Auth;
         }
 
         /* --------digi CL---------- */
+ #contractorInstructionsModal .modal-dialog {
+    width: 95%;
+    max-width: 1140px;
+}
 
+#contractorInstructionsModal .modal-body {
+    max-height: 70vh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    white-space: normal !important;
+}
+
+#contractorInstructionsModal .instruct {
+    width: 100%;
+    max-width: 100%;
+    overflow-wrap: break-word;
+    word-break: normal;
+    white-space: normal !important;
+}
+
+#contractorInstructionsModal .instruct p,
+#contractorInstructionsModal .instruct li {
+    white-space: normal !important;
+    overflow-wrap: break-word;
+    word-break: normal;
+    line-height: 1.8;
+    margin-bottom: 12px;
+    max-width: 100%;
+}
+
+#contractorInstructionsModal .modal-body * {
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+#contractorInstructionsModal .form-check {
+    white-space: normal;
+}
+/* Images and other content */
+#contractorInstructionsModal .instruct img {
+    max-width: 100%;
+    height: auto;
+}
+
+/* Mobile responsive */
+@media (max-width: 767px) {
+    #contractorInstructionsModal .modal-body {
+        max-height: 70vh;
+        padding: 15px;
+        font-size: 14px;
+    }
+}
     </style>
 </head>
 <script>
@@ -2195,7 +2246,7 @@ use Illuminate\Support\Facades\Auth;
                 </div>
                 <div class="modal-body" style="padding: 30px; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 15px; line-height: 1.8; color: #333;">
 
-                    <ol class="instruct" style="color:#000!important;"></ol>
+                    <div class="instruct" style="color:#000!important;"></div>
 
 
                     <div class="form-check mt-4">

@@ -1855,6 +1855,35 @@ class SupervisorController extends Controller
             $newSerial = null;
             $digitisationMapping = null;
 
+            $approveReason = null;
+
+            $getApproveReason = function ($selectedDate, array $candidates) {
+
+                if (empty($selectedDate)) {
+                    return null;
+                }
+
+                $reasons = [];
+
+                foreach ($candidates as $candidate) {
+
+                    if (empty($candidate['date'])) {
+                        continue;
+                    }
+
+                    if (
+                        Carbon::parse($selectedDate)->toDateString() ===
+                        Carbon::parse($candidate['date'])->toDateString()
+                    ) {
+                        $reasons[] = $candidate['reason'];
+                    }
+                }
+
+                return !empty($reasons)
+                    ? implode(', ', array_unique($reasons))
+                    : null;
+            };
+
             // ======================================================
             // UPDATE APPLICATION STATUS
             // ======================================================
@@ -2104,6 +2133,21 @@ class SupervisorController extends Controller
                     ->min()
                     ->toDateString();
 
+                $approveReason = $getApproveReason($expiresAt, [
+                    [
+                        'date' => $configuredExpiry,
+                        'reason' => 'Actual Validity Date'
+                    ],
+                    [
+                        'date' => $request->qc_validity_date,
+                        'reason' => 'QC Validity'
+                    ],
+                    [
+                        'date' => $request->bank_validity,
+                        'reason' => 'Bank Validity'
+                    ],
+                ]);
+
                 // ==============================================
                 // GET PREVIOUS LICENCE DETAILS
                 // ==============================================
@@ -2156,6 +2200,8 @@ class SupervisorController extends Controller
                         'cert_status' => 'A',
 
                          'actual_validityto' => $configuredExpiry,
+
+                         'approve_reason' => $approveReason,
 
                         'cert_pdf' => '',
 
@@ -2275,6 +2321,17 @@ class SupervisorController extends Controller
                 //     'updated_at'    => $now,
                 // ]);
 
+                $approveReason = $getApproveReason($request->validity_to, [
+                    [
+                        'date' => $configuredExpiry,
+                        'reason' => 'Actual Validity Date'
+                    ],
+                ]);
+
+                if (empty($approveReason)) {
+                        $approveReason = 'Digitisation Validity';
+                    }
+
                   DB::table('cl_forma_lic')->insert([
 
                     'application_id' => $request->application_id,
@@ -2286,6 +2343,7 @@ class SupervisorController extends Controller
                     'actual_validityto' => $configuredExpiry,
                     'cert_status'   => 'A',
                     'cert_pdf'      => '',
+                    'approve_reason' => $approveReason,
                     'created_at'    => $now,
                     'updated_at'    => $now,
                 ]);
@@ -2486,6 +2544,34 @@ class SupervisorController extends Controller
                     ->min()
                     ->toDateString();
 
+                $approveCandidates = [
+                        [
+                            'date' => $configuredExpiry,
+                            'reason' => 'Actual Validity Date'
+                        ],
+                        [
+                            'date' => $request->qc_validity_date,
+                            'reason' => 'QC Validity'
+                        ],
+                        [
+                            'date' => $request->bank_validity,
+                            'reason' => 'Bank Validity'
+                        ],
+                    ];
+
+                    // 80 years age limit
+                    if (isset($ageExpiryDate)) {
+                        $approveCandidates[] = [
+                            'date' => $ageExpiryDate,
+                            'reason' => '80 Years Age Limit'
+                        ];
+                    }
+
+                    $approveReason = $getApproveReason(
+                        $expiresAt,
+                        $approveCandidates
+                    );
+
                 // Get existing application licence number.
                 $newSerial = $application->license_number;
 
@@ -2510,6 +2596,7 @@ class SupervisorController extends Controller
                         'actual_validityto' => $configuredExpiry,
                         'cert_status'    => 'A',
                         'cert_pdf'       => '',
+                        'approve_reason' => $approveReason,
                         'created_at'     => $now,
                         'updated_at'     => $now,
                     ]);
@@ -2573,6 +2660,21 @@ class SupervisorController extends Controller
                         ->min()
                         ->toDateString();
 
+                        $approveReason = $getApproveReason($newValidTo, [
+                                [
+                                    'date' => $oldExpiry,
+                                    'reason' => 'Previous Licence Validity'
+                                ],
+                                [
+                                    'date' => $request->qc_validity_date,
+                                    'reason' => 'QC Validity'
+                                ],
+                                [
+                                    'date' => $request->bank_validity,
+                                    'reason' => 'Bank Validity'
+                                ],
+                            ]);
+
                     // dd($newValidTo); exit;
 
                     // Check whether licence already exists
@@ -2596,6 +2698,7 @@ class SupervisorController extends Controller
                                 'actual_validityto' => $previousLicense->actual_validityto,
                                 'cert_status'    => 'A',
                                 'cert_pdf'       => '',
+                                'approve_reason' => $approveReason,
                                 'created_at'     => $now,
                                 'updated_at'     => $now,
                             ]);
@@ -2612,6 +2715,7 @@ class SupervisorController extends Controller
                                 'actual_validityto' => $previousLicense->actual_validityto,
                                 'cert_status'    => 'A',
                                 'cert_pdf'       => '',
+                                'approve_reason' => $approveReason,
                                 'created_at'     => $now,
                                 'updated_at'     => $now,
                             ]);

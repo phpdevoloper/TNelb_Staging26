@@ -1420,8 +1420,23 @@
                                                                     ,
                                                                     {{ \Carbon\Carbon::parse($applicant->previous_validity_to)->format('d-m-Y') }}
 
+                                                                     <div class="row">
 
 
+
+                                                                <div class="col-lg-12 col-12 d-flex align-items-center">
+                                                                        <div class="verify-result_EA "></div>  <!-- Result on left -->
+                                                                            <button type="button"
+                                                                                class="btn btn-sm btn-primary verify-btn_EA"
+                                                                                data-license_number="{{ $applicant->previous_application_number }}"
+                                                                                data-first_issue="{{ $applicant->previous_validity_first_issue }}"
+                                                                                data-validity_from="{{ $applicant->previous_validity_from }}"
+                                                                                data-validity_to="{{ $applicant->previous_validity_to }}">
+                                                                                Verify
+                                                                            </button>
+                                                                        </div>
+                                                                </div>
+                                                                
 
 
                                                                 @endif
@@ -5120,56 +5135,69 @@ confirmForwardPres.click(function() {
         });
     });
 
-    $(document).on('click', '.verify-btn_EA', function(e) {
-        e.preventDefault();
+    $(document).on('click', '.verify-btn_EA', function (e) {
+    e.preventDefault();
 
-        let btn = $(this);
+    let btn = $(this);
 
-        let license = btn.data('license');
-        let firstIssue = btn.data('firstissue');
-        let validityFrom = btn.data('validity_from');
-        let validityTo = btn.data('validity_to');
+    // Read the correct data attributes
+    let license = btn.attr('data-license_number');
+    let firstIssue = btn.attr('data-first_issue');
+    let validityFrom = btn.attr('data-validity_from');
+    let validityTo = btn.attr('data-validity_to');
 
-        let resultDiv = btn.siblings('.verify-result_EA');
+    let resultDiv = btn.siblings('.verify-result_EA');
 
-        resultDiv.html('<span class="text-info">Checking...</span>');
+    resultDiv.html('<span class="text-info">Checking...</span>');
 
-        $.ajax({
-            url: "{{ route('admin.verifylicenseformAea_admin') }}",
-            method: "POST",
-            data: {
-                _token: "{{ csrf_token() }}",
-                license_number: license,
-                first_issue: firstIssue,
-                validity_from: validityFrom,
-                validity_to: validityTo
-            },
-            success: function(response) {
-                if (response.exists) {
-                    resultDiv.html(
-                        '<span class="text-success">Valid License</span>'
-                    );
-                } else {
-                    resultDiv.html(
-                        '<span class="text-danger">Invalid License</span>'
-                    );
-                }
-            },
-            error: function(xhr) {
-                let message = 'Error checking license';
+    btn.prop('disabled', true);
 
-                if (xhr.responseJSON && xhr.responseJSON.errors) {
-                    message = Object.values(xhr.responseJSON.errors)
-                        .flat()
-                        .join('<br>');
-                }
+    $.ajax({
+        url: "{{ route('admin.verifylicenseformAea_admin') }}",
+        method: "POST",
+        data: {
+            _token: "{{ csrf_token() }}",
+            license_number: license,
+            first_issue: firstIssue,
+            validity_from: validityFrom,
+            validity_to: validityTo
+        },
 
+        success: function (response) {
+
+            if (response.exists) {
                 resultDiv.html(
-                    '<span class="text-danger">' + message + '</span>'
+                    '<span class="text-success">Valid License</span>'
+                );
+            } else {
+                resultDiv.html(
+                    '<span class="text-danger">Invalid License</span>'
                 );
             }
-        });
+        },
+
+        error: function (xhr) {
+
+            let message = 'Error checking license';
+
+            if (xhr.responseJSON && xhr.responseJSON.errors) {
+                message = Object.values(xhr.responseJSON.errors)
+                    .flat()
+                    .join('<br>');
+            } else if (xhr.responseJSON && xhr.responseJSON.message) {
+                message = xhr.responseJSON.message;
+            }
+
+            resultDiv.html(
+                '<span class="text-danger">' + message + '</span>'
+            );
+        },
+
+        complete: function () {
+            btn.prop('disabled', false);
+        }
     });
+});
 
     $(document).on('click', '.verify-btn_staff', function() {
         let btn = $(this);

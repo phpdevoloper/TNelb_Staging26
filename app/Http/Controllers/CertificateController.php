@@ -132,6 +132,7 @@ class CertificateController extends Controller
                 'cl_forma_lic.valid_to',
                 'cl_forma_lic.dateof_issue',
                 'cl_forma_lic.license_number',
+                'cl_forma_lic.approve_reason',
                 $table_name . '.applicant_name AS name',
                 $table_name . '.license_name',
                 $table_name . '.form_name',
