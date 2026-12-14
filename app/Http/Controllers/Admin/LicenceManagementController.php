@@ -286,7 +286,6 @@ class LicenceManagementController extends BaseController
 
     public function getPaymentDetails(Request $request){
 
-    // dd($request->all()); exit;
 
         try {
             
@@ -354,7 +353,7 @@ class LicenceManagementController extends BaseController
             $bindIssued = ($appl_type === 'R') ? $issued_licence : null;
 
             $paymentDetails = DB::select("
-                SELECT * FROM calc_fees(:appl_type, :licence_id, :issued_licence)
+                SELECT * FROM calc_fees_test(:appl_type, :licence_id, :issued_licence)
             ", [
                 'appl_type' => $appl_type,
                 'licence_id' => $licence->id,

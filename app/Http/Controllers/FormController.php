@@ -3408,7 +3408,7 @@ class FormController extends BaseController
             $issued = trim((string) ($application_details->license_number
                 ?? $application_details->certificate_no
                 ?? $application_details->wcc_no
-                ?? $application_details->previously_number
+                ?? $application_details->previous_scc_no
                 ?? ''));
         }
         if ($issued === '' || $issued === '0') {
@@ -3518,23 +3518,23 @@ class FormController extends BaseController
                 'city' => (string) ($savedParts['city'] ?? ''), 'state' => (string) ($savedParts['state'] ?? ''),
                 'district' => (string) ($savedParts['district'] ?? ''), 'pincode' => (string) ($savedParts['pincode'] ?? '')]
             : null;
-        $row->previously_number = $row->previously_number ?? $row->previous_scc_no ?? null;
-        $row->previously_issue_date = $row->previously_issue_date ?? $row->first_issue_date ?? null;
-        $row->previously_valid_from = $row->previously_valid_from ?? $row->scc_from_date ?? null;
-        $row->previously_valid_to = $row->previously_valid_to ?? $row->scc_to_date ?? null;
-        $row->previously_date = $row->previously_date ?? $row->scc_to_date ?? null;
-        $row->competency_certificate_no = $row->competency_certificate_no ?? $row->wcc_no ?? null;
-        $row->certificate_no = $row->certificate_no ?? $row->wcc_no ?? null;
-        $row->certificate_valid_to = $row->certificate_valid_to ?? $row->wcc_to ?? null;
-        $row->certificate_issue_date = $row->certificate_issue_date ?? $row->wcc_issue_date ?? null;
-        $row->certificate_valid_from = $row->certificate_valid_from ?? $row->wcc_from ?? null;
-        $row->certificate_date = $row->certificate_date ?? $row->wcc_to ?? null;
+        $row->previous_scc_no = $row->previous_scc_no ?? null;
+        $row->first_issue_date = $row->first_issue_date ?? null;
+        $row->scc_from_date = $row->scc_from_date ?? null;
+        $row->scc_to_date = $row->scc_to_date ?? null;
+        
+        
+        $row->certificate_no = $row->wcc_no ?? null;
+        $row->certificate_valid_to = $row->wcc_to ?? null;
+        $row->certificate_issue_date = $row->wcc_issue_date ?? null;
+        $row->certificate_valid_from = $row->wcc_from ?? null;
+        
         $row->payment_status = $this->normalizeCcPaymentStatusForEdit($row->payment_status ?? null);
         $row->id = $row->id ?? $row->app_id ?? null;
         $row->form_id = $row->form_id ?? null;
         $row->license_verify = isset($row->license_verify)
             ? (int) $row->license_verify
-            : (! empty($row->previously_number) ? 1 : 0);
+            : (! empty($row->previous_scc_no) ? 1 : 0);
         $row->cert_verify = isset($row->cert_verify)
             ? (int) $row->cert_verify
             : (! empty($row->certificate_no) ? 1 : 0);
@@ -3725,23 +3725,7 @@ class FormController extends BaseController
         ) {
             $parentMeta = CC_Forms_Meta::findByApplicationId($parentApplId, 'S');
             if ($parentMeta) {
-                $renew_parent_details = $this->normalizeCcMetaRowForEdit((object) $parentMeta->toArray());
-                // Same effective Q8 number the renewal-draft server pin uses (prepareFormSApplicantInput).
-                // Legacy '0' stays as stored ('0' => view leaves Q8 unlocked).
-                $effectivePrevScc = $this->effectiveRenewalPreviousSccNo($parentMeta, $parentApplId);
-                if ($effectivePrevScc !== '') {
-                    $renew_parent_details->previously_number = $effectivePrevScc;
-                    $renew_parent_details->previous_scc_no = $effectivePrevScc;
-                }
-                // Q8 dates and Q9 number + dates for the view prefill (already Y-m-d via the normaliser).
-                $renew_parent_details->previously_issue_date = $renew_parent_details->previously_issue_date ?? null;
-                $renew_parent_details->previously_valid_from = $renew_parent_details->previously_valid_from ?? null;
-                $renew_parent_details->previously_valid_to = $renew_parent_details->previously_valid_to ?? null;
-                $renew_parent_details->wcc_no = $renew_parent_details->wcc_no ?? null;
-                $renew_parent_details->competency_certificate_no = $renew_parent_details->wcc_no;
-                $renew_parent_details->certificate_issue_date = $this->calendarDateYmd($renew_parent_details->wcc_issue_date ?? null);
-                $renew_parent_details->certificate_valid_from = $this->calendarDateYmd($renew_parent_details->wcc_from ?? null);
-                $renew_parent_details->certificate_valid_to = $this->calendarDateYmd($renew_parent_details->wcc_to ?? null);
+                $renew_parent_details = (object) $parentMeta->toArray();
             }
         }
 
@@ -7533,14 +7517,14 @@ public function update(Request $request, $id)
      * Form S renewal: the Q8 previous Supervisor certificate number carried over from the PARENT application.
      * Shared by editApplication ($renew_parent_details, drives the view lock) and the renewal-draft server pin
      * (prepareFormSApplicantInput), so the locked value and the pinned value are always the same.
-     *  - stored previously_number / previous_scc_no non-empty => that number;
+     *  - stored previous_scc_no non-empty => that number;
      *  - legacy '0' => '' (no number on record; Q8 left unlocked and as posted);
      *  - blank => the parent's issued certificate (license_number ?? certificate_no), else the parent row's
      *    certificate_no ?? wcc_no; '' when none.
      */
     private function effectiveRenewalPreviousSccNo(object $parentRow, string $parentApplId): string
     {
-        $stored = trim((string) ($parentRow->previously_number ?? $parentRow->previous_scc_no ?? ''));
+        $stored = trim((string) ($parentRow->previous_scc_no ?? ''));
         if ($stored === '0') {
             return '';
         }

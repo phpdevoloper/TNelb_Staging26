@@ -2190,8 +2190,14 @@ class LoginController extends Controller
             default      => abort(403, 'Unauthorized'),
         };
 
+        $applicationHistory = $appService->applicationHistoryForLogin(
+            (string) ($applicant->login_id ?? ''),
+            (string) $applicant_id
+        );
+
         return view($view, compact(
             'applicant',
+            'applicationHistory',
             'educationalQualifications',
             'workExperience',
             'uploadedPhoto',
