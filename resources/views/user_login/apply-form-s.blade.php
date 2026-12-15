@@ -1725,8 +1725,8 @@
                                                 <div class="col-12 col-sm-6 mb-3 mb-sm-0">
                                                     <input autocomplete="off" class="form-control" id="d_o_b" name="d_o_b"
                                                         type="text" placeholder="DD-MM-YYYY"
-                                                        value="{{ isset($application) ? $application->d_o_b : '' }}">
-                                                    <span id="dob-error" class="text-danger" style="font-size:.78rem;"></span>
+                                                        value="{{ registered_dob_display() }}" readonly tabindex="-1">
+                                                    <span id="dob-error" class="text-danger" style="font-size:.78rem;">{{ registered_dob_display() === '' ? 'Date of birth is not available in your registration. Please update your registration profile.' : '' }}</span>
                                                 </div>
                                                 <div class="col-12 col-sm-6">
                                                     <input autocomplete="off" class="form-control" id="age" name="age" type="number" value="{{ isset($application) ? $application->age : '' }}" readonly>

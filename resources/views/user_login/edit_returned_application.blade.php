@@ -1250,7 +1250,7 @@
                         $addressSavedVal = isset($application_details)
                             ? trim((string) ($application_details->applicants_address ?? $application_details->applicant_address ?? ''))
                             : '';
-                        $dobIsoVal = !empty($application_details->d_o_b) ? \Carbon\Carbon::parse($application_details->d_o_b)->format('Y-m-d') : '';
+                        $dobIsoVal = registered_dob_ymd();
                         $dobDisplayVal = $dobIsoVal ? \Carbon\Carbon::parse($dobIsoVal)->format('d-m-Y') : '';
                         $ageVal = isset($application_details) ? $application_details->age : '';
                     @endphp
@@ -1411,8 +1411,8 @@
                                                 </div>
                                                 <input class="form-control" type="text" autocomplete="off" placeholder="DD-MM-YYYY"
                                                     id="d_o_b" name="d_o_b"
-                                                    value="{{ $dobDisplayVal }}">
-                                                <span id="dob-error" class="text-danger" style="font-size:.78rem;"></span>
+                                                    value="{{ $dobDisplayVal }}" readonly tabindex="-1">
+                                                <span id="dob-error" class="text-danger" style="font-size:.78rem;">{{ $dobDisplayVal === '' ? 'Date of birth is not available in your registration. Please update your registration profile.' : '' }}</span>
                                             </div>
                                             <div class="col-12 col-sm-5">
                                                 <div class="fs-field-label"><span class="fs-field-num-sub">(ii)</span>Age <span class="req">*</span></div>

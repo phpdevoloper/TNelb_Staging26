@@ -1001,10 +1001,17 @@ class FormSAlterationService
 
         $addressParts = $this->alterationAddressPartsPayload($request, $parent, $alterAddress, true);
 
+        // Date of birth always comes from the applicant's registration (tnelb_registers).
+        $registeredDob = \App\Models\TnelbRegister::dateOfBirthFor($loginId);
+        if ($registeredDob === null) {
+            throw new RuntimeException('Your date of birth is not available in your registration. Please update your registration profile before applying.');
+        }
+
         return DB::transaction(function () use (
             $request,
             $parent,
             $loginId,
+            $registeredDob,
             $alterName,
             $alterAddress,
             $alterWork,
@@ -1025,7 +1032,7 @@ class FormSAlterationService
                 'applicant_email' => $this->resolveAlterationApplicantEmail($request, $parent),
                 'applicant_address' => $alterAddress ? $newAddress : $parentAddress,
                 ...$addressParts,
-                'd_o_b' => $parent->d_o_b,
+                'd_o_b' => $registeredDob,
                 'age' => $parent->age,
                 'previous_scc_no' => $parent->previous_scc_no ?? $parent->previously_number ?? null,
                 'scc_to_date' => $parent->scc_to_date ?? $parent->previously_valid_to ?? null,
@@ -1489,7 +1496,7 @@ class FormSAlterationService
             'applicant_email' => $parent->applicant_email,
             'applicant_address' => $parentAddress,
             ...$this->addressPartsForForm($this->rowAddressParts($parent), $formName),
-            'd_o_b' => $parent->d_o_b,
+            'd_o_b' => \App\Models\TnelbRegister::dateOfBirthFor($loginId) ?? $parent->d_o_b,
             'age' => $parent->age,
             'previous_scc_no' => $parent->previous_scc_no ?? $parent->previously_number ?? null,
             'scc_to_date' => $parent->scc_to_date ?? $parent->previously_valid_to ?? null,

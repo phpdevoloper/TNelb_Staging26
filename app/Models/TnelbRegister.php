@@ -45,4 +45,15 @@ class TnelbRegister extends Model
     {
         return static::where('login_id', $loginId)->value('mobile');
     }
+
+    /** Registered date of birth (Y-m-d) for a login, or null when none is on record. */
+    public static function dateOfBirthFor(string $loginId): ?string
+    {
+        $loginId = trim($loginId);
+        if ($loginId === '') {
+            return null;
+        }
+
+        return \App\Casts\CalendarDate::ymd(static::where('login_id', $loginId)->value('date_of_birth'));
+    }
 }

@@ -262,6 +262,10 @@ $(document).ready(function() {
             }
             if (dobInput.readOnly || dobInput.disabled) {
                 dobInput.setAttribute('tabindex', '-1');
+                // Registered (read-only) DOB: still derive the age and show any DOB error on load.
+                if ((dobInput.value || '').trim() !== '') {
+                    validateDOB(dobInput.value);
+                }
             } else {
                 var dobMax = new Date();
                 dobMax.setFullYear(dobMax.getFullYear() - 18);

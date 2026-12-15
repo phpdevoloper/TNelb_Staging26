@@ -24,6 +24,7 @@ use App\Models\CC_Doc_Log;
 use App\Models\CC_Education;
 use App\Models\CC_Experience;
 use App\Models\CC_Forms_Meta;
+use App\Models\TnelbRegister;
 use App\Models\CC_Proof_doc;
 use App\Models\Competency\CC_CompetencyMeta;
 use App\Services\ApplicationOwnerResolver;
@@ -5241,6 +5242,16 @@ class FormController extends BaseController
         $returnedEditableSections = ReturnedApplicationEditScope::editableSectionsFromReasons($queryReasonsForSubmit);
         $this->mergeReturnedCompetencyRequestFromDb($request, $appl_id, $returnedEditableSections);
 
+        // Date of birth always comes from the registration, also for sections locked on a returned application.
+        $registeredDob = TnelbRegister::dateOfBirthFor((string) $loginId);
+        if ($registeredDob === null) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Your date of birth is not available in your registration. Please update your registration profile before applying.',
+            ], 422);
+        }
+        $request->merge(['d_o_b' => $registeredDob]);
+
         /* Sections the applicant cannot edit are restored from the database above, so rows identical to
            what is already saved under this application are exempt; edited rows are checked. */
         // Board-meeting date/details are not re-validated on a returned (QU) application; draft_update() below
@@ -7406,7 +7417,16 @@ public function update(Request $request, $id)
             return response()->json(['status' => 'error', 'message' => 'Unauthorized.'], 401);
         }
 
-        $request->merge(['login_id' => $loginId]);
+        // Date of birth comes only from the applicant's registration (tnelb_registers); a posted value is ignored.
+        $registeredDob = TnelbRegister::dateOfBirthFor($loginId);
+        if ($registeredDob === null) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Your date of birth is not available in your registration. Please update your registration profile before applying.',
+            ], 422);
+        }
+
+        $request->merge(['login_id' => $loginId, 'd_o_b' => $registeredDob]);
 
         return null;
     }

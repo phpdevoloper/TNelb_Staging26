@@ -16,6 +16,29 @@ if (!function_exists('calendar_date_ymd')) {
     }
 }
 
+if (!function_exists('registered_dob_ymd')) {
+    /**
+     * The logged-in applicant's date of birth from tnelb_registers (Y-m-d), '' when none is on record.
+     * Application forms show this read-only; the server overwrites any posted d_o_b with it.
+     */
+    function registered_dob_ymd(): string
+    {
+        $loginId = trim((string) (\Illuminate\Support\Facades\Auth::user()->login_id ?? ''));
+
+        return (string) (\App\Models\TnelbRegister::dateOfBirthFor($loginId) ?? '');
+    }
+}
+
+if (!function_exists('registered_dob_display')) {
+    /** Registered date of birth as DD-MM-YYYY for the read-only DOB input, '' when none is on record. */
+    function registered_dob_display(): string
+    {
+        $ymd = registered_dob_ymd();
+
+        return $ymd !== '' ? Carbon::parse($ymd)->format('d-m-Y') : '';
+    }
+}
+
 if (!function_exists('institute_calendar_ymd')) {
     /**
      * Inclusive calendar length as years.months.days. From/To are Y-m-d.
