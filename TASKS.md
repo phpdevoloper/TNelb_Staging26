@@ -22,6 +22,15 @@ Read this before starting work. Update it when you start or finish an item.
 - [ ] Review (reviewer)
 -->
 
+### Form P: Till date + Appointment/Relieving letters in the Power Station section (New / Renewal / Digitisation / Alteration)
+Matches Form S rules: Appointment/Experience letter required per filled row; Relieving/Self-Relieving letter required unless Till date; Till date stores To = today + `work_to_till_date`. Renewal rows carried from the parent are exempt. Letters are PDF-only, 200 KB (same as the rest of Form P). No migrations (cc_exp already has `work_to_till_date`, `releive_document`).
+- [x] Backend: `mapWorkExperienceRow` till date for P, `validateFormPWorkRowDocuments`, returned-edit merge `P` layout (laravel-backend)
+- [x] Shared row partial `partials/form-p-work-row`, shared JS in `form_p_script.js`, views: apply, apply_d, edit/returned, renew, alteration (blade-ui)
+- [x] Preview modal + admin detail/completed views show Till date and both letters (blade-ui)
+- [x] Unit tests: tests/Unit/FormPWorkExperienceTillDateTest.php, 10 pass (tester)
+- [ ] Manual browser checklist for all four types (tester)
+- [ ] Review (reviewer)
+
 ### Renewal returned application: lock old (carried-over) education/experience rows, keep new rows editable
 Full-stack. Pages: edit_returned_application (S/W/WH). Reference: renew-form (fs-renew-existing-edu, lockExistingRows), FormController persistChildEducationSnapshot/persistChildExperienceSnapshot/overlayLockedTillDateExperienceFromParent, existing `renewal_draft_lock` carried-over logic. No migrations (cc_exp/cc_edu already have created_at).
 Plan approved by user: scope S, W, WH and P. Renewal start = meta `created_at` (first draft save); `submitted_date` is NOT the boundary (rows added during the draft come before it). Fallback parent-match for already-submitted renewals accepted.

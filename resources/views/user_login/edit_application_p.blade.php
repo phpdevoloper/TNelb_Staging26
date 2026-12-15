@@ -297,6 +297,8 @@
     #education-table .fp-old-row input[type="file"],
     #work-table .fp-old-row .remove-work,
     #work-table .fp-old-row .remove-doc_work,
+    #work-table .fp-old-row .remove-work-doc,
+    #work-table .fp-old-row .remove-work-relieve,
     #work-table .fp-old-row input[type="file"] {
         display: none !important;
     }
@@ -836,7 +838,8 @@
                                             <th>To (date)</th>
                                             <th>Year / Month / Day</th>
                                             <th>Designation</th>
-                                            <th class="text-center">Upload Document<br><span class="file-limit">File type: PDF, PNG (Max 200 KB)</span></th>
+                                            <th class="text-center fp-doc-th">Appointment / Experience Letter etc.<br><span class="file-limit">File type: PDF (Max 200 KB)</span></th>
+                                            <th class="text-center fp-doc-th">Relieving Letter / Self-Relieving<br><span class="file-limit">File type: PDF (Max 200 KB)</span></th>
                                             <th class="text-center p-1">
                                                 <div class="form-s-actions-stack">
                                                     <button type="button" class="btn-tbl-add add-more-work py-1 px-2" title="Add row"><i class="fa fa-plus"></i></button>
@@ -847,75 +850,18 @@
                                     <tbody id="work-container">
                                         @if ($exp_details->isNotEmpty())
                                             @foreach ($exp_details as $exp)
-                                                @php
-                                                    $expFromDate = !empty($exp->from_date) ? \Carbon\Carbon::parse($exp->from_date)->format('Y-m-d') : '';
-                                                    $expToDate = !empty($exp->to_date) ? \Carbon\Carbon::parse($exp->to_date)->format('Y-m-d') : '';
-                                                    $expTotal = $exp->total_exp ?? $exp->experience ?? '';
-                                                @endphp
                                                 @php $isOldWork = $oldWorkCheck($exp); @endphp
-                                                <tr class="work-fields text-center{{ $isOldWork ? ' fp-old-row' : '' }}"@if($isOldWork) data-old-row="1"@endif>
-                                                    <td>{{ $loop->iteration }}</td>
-                                                    <td>
-                                                        <input autocomplete="off" class="form-control" name="work_level[]" type="text" value="{{ $exp->company_name ?? $exp->emp_cate ?? '' }}">
-                                                    </td>
-                                                    <td>
-                                                        <input type="date" class="form-control work-date-from" name="work_date_from[]" value="{{ $expFromDate }}">
-                                                    </td>
-                                                    <td>
-                                                        <input type="date" class="form-control work-date-to" name="work_date_to[]" value="{{ $expToDate }}">
-                                                    </td>
-                                                    <td>
-                                                        @include('user_login.partials.form-p-ymd')
-                                                        <input type="hidden" class="work-experience-total-hidden" name="work_experience_total[]" value="{{ $expTotal }}">
-                                                        <input type="hidden" name="experience[]" class="experience-sync" value="{{ $exp->experience ?? $exp->total_exp ?? '' }}">
-                                                    </td>
-                                                    <td>
-                                                        <input autocomplete="off" class="form-control" name="designation[]" type="text" value="{{ $exp->designation ?? '' }}">
-                                                    </td>
-                                                    <td>
-                                                        @if (!empty($exp->upload_document))
-                                                            <div class="fs-doc-existing">
-                                                                <a href="{{ competency_document_url($exp->upload_document ?? $exp->support_document ?? null, 'experience', (int) ($exp->id ?? $exp->exp_id ?? 0), 'experience_doc', [$formPAppPk]) }}" target="_blank">
-                                                                    <i class="fa fa-file-pdf-o"></i> View
-                                                                </a>
-                                                                <button type="button" class="btn-tbl-remove remove-doc_work py-1 px-2">Remove</button>
-                                                            </div>
-                                                        @else
-                                                            <input class="form-control" name="work_document[]" type="file" accept=".pdf,application/pdf">
-                                                        @endif
-                                                    </td>
-                                                    <td class="text-center p-1">
-                                                        <div class="form-s-actions-stack">
-                                                            <button type="button" class="btn-tbl-remove remove-work remove_exp py-1 px-2" data-exp_id="{{ $exp->id }}" data-url="{{ route('delete_experience') }}" title="Remove row">
-                                                                <i class="fa fa-trash-o"></i>
-                                                            </button>
-                                                        </div>
-                                                    </td>
-                                                    <input type="hidden" name="work_id[]" value="{{ $exp->id ?? '' }}">
-                                                    <input type="hidden" name="existing_work_document[]" value="{{ $exp->upload_document ?? '' }}">
-                                                </tr>
+                                                @include('user_login.partials.form-p-work-row', [
+                                                    'exp' => $exp,
+                                                    'rowIndex' => $loop->index,
+                                                    'showSerial' => true,
+                                                    'rowClass' => $isOldWork ? 'fp-old-row' : '',
+                                                    'rowAttrs' => $isOldWork ? 'data-old-row="1"' : '',
+                                                    'formPAppPk' => $formPAppPk,
+                                                ])
                                             @endforeach
                                         @else
-                                            <tr class="work-fields text-center">
-                                                <td>1</td>
-                                                <td><input autocomplete="off" class="form-control" name="work_level[]" type="text"></td>
-                                                <td><input type="date" class="form-control work-date-from" name="work_date_from[]"></td>
-                                                <td><input type="date" class="form-control work-date-to" name="work_date_to[]"></td>
-                                                <td>
-                                                    @include('user_login.partials.form-p-ymd')
-                                                    <input type="hidden" class="work-experience-total-hidden" name="work_experience_total[]">
-                                                    <input type="hidden" name="experience[]" class="experience-sync">
-                                                </td>
-                                                <td><input autocomplete="off" class="form-control" name="designation[]" type="text"></td>
-                                                <td><input class="form-control" name="work_document[]" type="file" accept=".pdf,application/pdf"></td>
-                                                <td class="text-center p-1">
-                                                    <div class="form-s-actions-stack">
-                                                        <button type="button" class="btn-tbl-remove remove-work py-1 px-2" title="Remove row"><i class="fa fa-trash-o"></i></button>
-                                                    </div>
-                                                </td>
-                                                <input type="hidden" name="work_id[]">
-                                                <input type="hidden" name="existing_work_document[]">
-                                            </tr>
+                                            @include('user_login.partials.form-p-work-row', ['exp' => null, 'rowIndex' => 0, 'showSerial' => true, 'formPAppPk' => $formPAppPk])
                                         @endif
                                     </tbody>
                                 </table>
@@ -1441,51 +1387,7 @@
 
         if (e.target.closest(".add-more-work")) {
 
-            if (workRows.length >= 3) {
-
-                $('#work-table').next('.work-error').remove();
-
-                $('<div class="text-danger mt-2 work-error">You can add a maximum of 3 work experience entries.</div>')
-                .insertAfter('#work-table');
-
-                setTimeout(() => {
-                    $('.work-error').fadeOut();
-                }, 7000);
-
-                return;
-            }
-
-            let serialNo = $('#work-container .work-fields').length + 1;
-            let newRowIndex = serialNo - 1;
-            let newRow = `
-                    <tr class="work-fields text-center">
-                        <td>${serialNo}</td>
-                        <td><input type="text" class="form-control" name="work_level[]"></td>
-                        <td><input type="date" class="form-control work-date-from" name="work_date_from[]"></td>
-                        <td><input type="date" class="form-control work-date-to" name="work_date_to[]"></td>
-                        <td>
-                            ${formPYmdBoxHtml()}
-                            <input type="hidden" class="work-experience-total-hidden" name="work_experience_total[]">
-                            <input type="hidden" name="experience[]" class="experience-sync">
-                        </td>
-                        <td><input type="text" class="form-control" name="designation[]"></td>
-                        <td class="text-center">
-                            <input type="file" class="form-control" name="work_document[${newRowIndex}]" accept=".pdf,.png,.jpg,.jpeg">
-                        </td>
-                        <td class="text-center p-1">
-                            <div class="form-s-actions-stack">
-                                <button type="button" class="btn-tbl-remove remove-work py-1 px-2" title="Remove row"><i class="fa fa-trash-o"></i></button>
-                            </div>
-                        </td>
-                        <input type="hidden" name="work_id[]">
-                        <input type="hidden" name="existing_work_document[]">
-                    </tr>
-                `;
-            $('#work-container').append(newRow);
-
-            $('#work-container .work-fields').each(function (index) {
-                $(this).find('.work-file').attr('name', `work_document[${index}]`);
-            });
+            formPAddWorkRow();
         }
 
         if (e.target.closest(".remove-work")) {
@@ -1608,7 +1510,7 @@
         $input.after($preview);
     }
 
-    $(document).on('change', 'input[type="file"][name^="education_document"], input[type="file"][name^="institute_document"], input[type="file"][name^="work_document"]', function () {
+    $(document).on('change', 'input[type="file"][name^="education_document"], input[type="file"][name^="institute_document"], input[type="file"][name^="work_document"], input[type="file"][name^="work_relieving_letter"]', function () {
         const file = this.files && this.files[0] ? this.files[0] : null;
         showLocalFilePreviewEditP($(this), file);
     });
@@ -1728,7 +1630,7 @@
         var maxKB = 250; // default for PDF docs
         var name = (input.name || '').toLowerCase();
         if (name === 'upload_photo' || name === 'upload_sign') maxKB = 50;
-        else if (name.indexOf('education_document') === 0 || name.indexOf('institute_document') === 0 || name.indexOf('work_document') === 0) maxKB = 200;
+        else if (name.indexOf('education_document') === 0 || name.indexOf('institute_document') === 0 || name.indexOf('work_document') === 0 || name.indexOf('work_relieving_letter') === 0) maxKB = 200;
         var sizeKB = file.size / 1024;
         if (sizeKB > maxKB) {
             $inp.addClass('file-invalid');

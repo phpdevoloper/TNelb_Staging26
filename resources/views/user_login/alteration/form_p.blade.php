@@ -1914,7 +1914,8 @@
                                             <th>To (date)</th>
                                             <th>Year / Month / Day</th>
                                             <th>Designation</th>
-                                            <th class="text-center">Document</th>
+                                            <th class="text-center fp-doc-th">Appointment / Experience Letter etc.<br><span class="file-limit">File type: PDF (Max 200 KB)</span></th>
+                                            <th class="text-center fp-doc-th">Relieving Letter / Self-Relieving<br><span class="file-limit">File type: PDF (Max 200 KB)</span></th>
                                             <th class="text-center p-1">
                                                 <button type="button" class="btn-tbl-add add-more-work py-1 px-2" title="Add row"><i class="fa fa-plus"></i></button>
                                             </th>
@@ -1922,54 +1923,14 @@
                                     </thead>
                                     <tbody id="work-container" class="js-work-container">
                                         @forelse($exp_details as $expRow)
-                                        @php
-                                            $pFrom = !empty($expRow->from_date) ? \Carbon\Carbon::parse($expRow->from_date)->format('Y-m-d') : '';
-                                            $pTo = !empty($expRow->to_date) ? \Carbon\Carbon::parse($expRow->to_date)->format('Y-m-d') : '';
-                                            $pStation = $expRow->company_name ?? $expRow->org_name ?? $expRow->emp_cate ?? '';
-                                            $pDoc = $expRow->upload_document ?? $expRow->support_document ?? '';
-                                        @endphp
-                                        <tr class="work-fields fs-alt-existing-work">
-                                            <td><input autocomplete="off" class="form-control" name="work_level[]" type="text" maxlength="80" value="{{ $pStation }}"></td>
-                                            <td><input type="date" class="form-control work-date-from" name="work_date_from[]" value="{{ $pFrom }}"></td>
-                                            <td><input type="date" class="form-control work-date-to" name="work_date_to[]" value="{{ $pTo }}"></td>
-                                            <td>
-                                                @include('user_login.partials.form-p-ymd')
-                                                <input type="hidden" class="work-experience-total-hidden" name="work_experience_total[]" value="{{ $expRow->total_exp ?? $expRow->experience ?? '' }}">
-                                            </td>
-                                            <td><input autocomplete="off" class="form-control" name="designation[]" type="text" maxlength="80" value="{{ $expRow->designation ?? '' }}"></td>
-                                            <td class="text-center">
-                                                @if($pDoc !== '')
-                                                    <a href="{{ competency_document_url($pDoc, 'experience', (int) ($expRow->id ?? 0), 'experience_doc') }}" target="_blank"><i class="fa fa-file-pdf-o text-danger"></i> View Document</a>
-                                                @else
-                                                    —
-                                                @endif
-                                                <input type="hidden" name="existing_work_document[]" value="{{ $pDoc }}">
-                                            </td>
-                                            <td class="text-center p-1">
-                                                <button type="button" class="btn btn-danger btn-sm remove-work py-1 px-2" title="Remove row"><i class="fa fa-trash-o"></i></button>
-                                            </td>
-                                            <input type="hidden" name="work_id[]" value="{{ $expRow->id ?? '' }}">
-                                            <input type="hidden" name="fs_alt_existing_work[]" value="1">
-                                            <input type="hidden" name="removed_document_work[]" value="0">
-                                        </tr>
+                                            @include('user_login.partials.form-p-work-row', [
+                                                'exp' => $expRow,
+                                                'rowIndex' => $loop->index,
+                                                'showSerial' => false,
+                                                'altExisting' => true,
+                                            ])
                                         @empty
-                                        <tr class="work-fields">
-                                            <td><input autocomplete="off" class="form-control" name="work_level[]" type="text" maxlength="80"></td>
-                                            <td><input type="date" class="form-control work-date-from" name="work_date_from[]"></td>
-                                            <td><input type="date" class="form-control work-date-to" name="work_date_to[]"></td>
-                                            <td>
-                                                @include('user_login.partials.form-p-ymd')
-                                                <input type="hidden" class="work-experience-total-hidden" name="work_experience_total[]" value="">
-                                            </td>
-                                            <td><input autocomplete="off" class="form-control" name="designation[]" type="text" maxlength="80"></td>
-                                            <td><input class="form-control" name="work_document[]" type="file" accept=".pdf,application/pdf"></td>
-                                            <td class="text-center p-1">
-                                                <button type="button" class="btn btn-danger btn-sm remove-work py-1 px-2" title="Remove row"><i class="fa fa-trash-o"></i></button>
-                                            </td>
-                                            <input type="hidden" name="work_id[]" value="">
-                                            <input type="hidden" name="existing_work_document[]" value="">
-                                            <input type="hidden" name="removed_document_work[]" value="0">
-                                        </tr>
+                                            @include('user_login.partials.form-p-work-row', ['exp' => null, 'rowIndex' => 0, 'showSerial' => false])
                                         @endforelse
                                     </tbody>
                                 </table>
@@ -3648,6 +3609,11 @@
             var workRows = container.querySelectorAll('.work-fields');
 
             if (e.target.closest('.add-more-work')) {
+                // Form P rows (Till date + two letters) are built by the shared form_p_script.js helper.
+                if ((document.getElementById('form_name') || {}).value === 'P' && typeof window.formPAddWorkRow === 'function') {
+                    window.formPAddWorkRow();
+                    return;
+                }
                 if (workRows.length >= 3) {
                     $('#work-table').next('.work-error').remove();
                     $('<div class="text-danger mt-2 work-error">You can add a maximum of 3 work experience entries.</div>').insertAfter('#work-table');

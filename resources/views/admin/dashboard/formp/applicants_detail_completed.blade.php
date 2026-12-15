@@ -292,7 +292,9 @@
                                                             <th>Company Name</th>
                                                             <th>Designation</th>
                                                             <th>Years of Experience</th>
-                                                            <th>Documents</th>
+                                                            <th>Period</th>
+                                                            <th>Appointment / Experience Letter</th>
+                                                            <th>Relieving / Self-Relieving Letter</th>
                                                         </tr>
                                                     </thead>
                                                     <tbody>
@@ -306,6 +308,11 @@
                                                                 </td>
                                                                 <td>{{ $experience->designation }}</td>
                                                                 <td>{{ (format_total_exp_years($experience->experience ?? $experience->total_exp) ?? '—') }} years</td>
+                                                                <td>
+                                                                    {{ !empty($experience->from_date) ? format_date($experience->from_date) : '—' }}
+                                                                    to
+                                                                    {{ (int) ($experience->work_to_till_date ?? 0) === 1 ? 'Till date' : (!empty($experience->to_date) ? format_date($experience->to_date) : '—') }}
+                                                                </td>
                                                                 <td style="text-align:center;">
                                                                     @if($experience->upload_document)
                                                                         <a href="{{ competency_document_url($experience->upload_document, 'experience', (int) ($experience->exp_id ?? $experience->id ?? 0), 'experience_doc') }}" target="_blank">
@@ -315,10 +322,21 @@
                                                                         No Documents Uploaded
                                                                     @endif
                                                                 </td>
+                                                                <td style="text-align:center;">
+                                                                    @if(!empty($experience->releive_document))
+                                                                        <a href="{{ competency_document_url($experience->releive_document, 'experience', (int) ($experience->exp_id ?? $experience->id ?? 0), 'relieving_doc') }}" target="_blank">
+                                                                            <i class="fa fa-file-pdf-o" style="font-size:28px;color:red"></i>
+                                                                        </a>
+                                                                    @elseif((int) ($experience->work_to_till_date ?? 0) === 1)
+                                                                        <span class="text-muted">Not required (Till date)</span>
+                                                                    @else
+                                                                        No Documents Uploaded
+                                                                    @endif
+                                                                </td>
                                                             </tr>
                                                         @empty
                                                             <tr>
-                                                                <td colspan="3" class="text-center">No work experience available.</td>
+                                                                <td colspan="5" class="text-center">No work experience available.</td>
                                                             </tr>
                                                         @endforelse
                                                     </tbody>
