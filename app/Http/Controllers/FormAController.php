@@ -10332,7 +10332,7 @@ class FormAController extends BaseController
 
 
 
-            // dd($appl_type,  $form->id, $issued_licence); exit;
+             dd($appl_type,  $form->id, $issued_licence); exit;
 
 
             $paymentDetails = DB::select("

@@ -261,7 +261,7 @@ class LicensepdfController extends Controller
 
             [$photoPath, $signPath] = $this->licensePdfMediaPaths($applicant_photo, $applicant_sign ?? null);
 
-            $qrValue = 'TNELB QR TESTING';
+             $qrValue = url('/verify-certificate/' . $applicant->application_id);
 
             $html = '
 
@@ -488,7 +488,7 @@ class LicensepdfController extends Controller
 
             [$photoPath, $signPath] = $this->licensePdfMediaPaths($applicant_photo, $applicant_sign ?? null);
 
-            $qrValue = 'TNELB QR TESTING';
+             $qrValue = url('/verify-certificate/' . $applicant->application_id);
 
             $html = '
 
@@ -768,7 +768,7 @@ class LicensepdfController extends Controller
             </style>', \Mpdf\HTMLParserMode::HEADER_CSS);
 
         [$photoPath, $signPath] = $this->licensePdfMediaPaths($applicant_photo, $applicant_sign ?? null);
-        $qrValue = 'sdfdgsdg';
+         $qrValue = url('/verify-certificate/' . $applicant->application_id);
 
         $html = '
         <div class="card">
@@ -1596,7 +1596,7 @@ class LicensepdfController extends Controller
         ', \Mpdf\HTMLParserMode::HEADER_CSS);
 
         $photoPath = $this->resolveMpdfImagePath($applicantPhoto->upload_path ?? null);
-        $qrValue   = 'TNELB FORM P ' . $applicant->license_number;
+         $qrValue = url('/verify-certificate/' . $applicant->application_id);
 
         $enHtml = '
         <div class="card">

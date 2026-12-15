@@ -53,6 +53,7 @@ use App\Http\Controllers\Admin\FilelocationController;
 use App\Http\Controllers\Admin\FormAprocessController;
 use App\Http\Controllers\Admin\PaymentReports;
 use App\Http\Controllers\Admin\SMSController;
+use App\Http\Controllers\Admin\UserReportsController;
 use App\Http\Controllers\FormAController;
 
 // use App\Models\Admin;
@@ -669,6 +670,15 @@ Route::prefix('admin')->name('admin.')->middleware('web')->group(function () {
         Route::post('/check-competency-certificate_admin', [FormAprocessController::class, 'checkCompetencyCertificateadmin'])->name('checkCompetencyCertificateadmin');
 
         Route::post('/check-competency-othercertificate_admin', [FormAprocessController::class, 'checkCompetencyotherCertificateadmin'])->name('checkCompetencyotherCertificateadmin');
+
+
+        // ------------------------------user mob and lic reports---------------------
+        Route::get('/user_mobreports', [UserReportsController::class, 'user_mobreports'])->name('user_mobreports');
+
+        Route::get('/mob_details/{login_id}', [UserReportsController::class, 'mob_details'])
+             ->name('mob_details');
+
+        Route::get('/user_lic_reports', [UserReportsController::class, 'user_lic_reports'])->name('user_lic_reports');
 
 
 

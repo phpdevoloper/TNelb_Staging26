@@ -1628,7 +1628,7 @@ class generateLicencepdfController extends Controller
 
         $amount = '
                 <tr>
-                    <td><b class="txt_uppercase">Amount</b></td>
+                    <td><b class="txt_uppercase">Bank Solvency Amount</b></td>
                     <td>: Rs. ' . $bankvalidity->bank_amount . '</td>
                 </tr>';
         $html .= '

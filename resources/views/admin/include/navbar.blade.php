@@ -113,10 +113,49 @@
                         </div>
                     </a>
                 </li>
-                @endif
-                @if(Auth::check() && Auth::user()->roles_id == 3)
+                @endif --}}
+                @if(Auth::check() && Auth::user()->roles_id == 3 || Auth::user()->roles_id == 4 )
+                  @php
+                        $sms = ['admin.user_mobreports', 'admin.payments_reports'];
+                         $currentRoute = $currentRoute ?? \Illuminate\Support\Facades\Route::currentRouteName();
+                    @endphp
+                    <li class="menu {{ in_array($currentRoute, $sms) ? 'active' : '' }}">
+                        <a href="#sms" data-bs-toggle="collapse"
+                            aria-expanded="{{ request()->routeIs('admin.licences') ? 'true' : 'false' }}"
+                            class="dropdown-toggle">
+                            <div class="">
+                               <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-home">
+                                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                                <polyline points="9 22 9 12 15 12 15 22"></polyline>
+                            </svg>
+                                <span>User Reports</span>
+                            </div>
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"
+                                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right">
+                                <polyline points="9 18 15 12 9 6"></polyline>
+                            </svg>
+                        </a>
+                        <ul class="collapse submenu list-unstyled {{ in_array($currentRoute, $sms) ? 'show' : '' }}"
+                            id="sms" data-bs-parent="#accordionExample">
+
+
+                            <li class="{{ $currentRoute == 'admin.user_mob_reports' ? 'active' : '' }}">
+                                <a href="{{ route('admin.user_mobreports') }}">Mobile</a>
+                            </li>
+                            <li class="{{ $currentRoute == 'admin.user_lic_reports' ? 'active' : '' }}">
+                                <a href="{{ route('admin.user_lic_reports') }}">
+                                    User reports
+                                </a>
+                            </li>
+
+
+                        </ul>
+                    </li>
+                    @endif
+                {{-- @if(Auth::check() && Auth::user()->roles_id == 3)
                 <li class="menu">
-                    <a href="{{ route('admin.view_completd') }}" class="dropdown-toggle">
+                    <a href="{{ route('admin.mic_report') }}" class="dropdown-toggle">
                         <div class="">
                             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-home">
                                 <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
