@@ -610,10 +610,11 @@
                                     <th>To</th>
                                     <th>Year / Month / Day</th>
                                     <th>Designation</th>
-                                    <th>Document</th>
+                                    <th>Appointment / Experience Letter</th>
+                                    <th>Relieving / Self-Relieving Letter</th>
                                 </tr>
                             </thead>
-                            <tbody id="prvFpWorkBody"><tr><td colspan="7" class="text-muted py-3">—</td></tr></tbody>
+                            <tbody id="prvFpWorkBody"><tr><td colspan="8" class="text-muted py-3">—</td></tr></tbody>
                         </table>
                     </div>
 

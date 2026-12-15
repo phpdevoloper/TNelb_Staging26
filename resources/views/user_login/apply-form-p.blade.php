@@ -452,39 +452,22 @@
                                 <table class="table table-bordered" id="work-table">
                                     <thead>
                                         <tr>
-                                            <th rowspan="2" class="align-middle">Power Station</th>
-                                            <th colspan="3" class="text-center">Year of Experience</th>
-                                            <th rowspan="2" class="align-middle">Designation</th>
-                                            <th rowspan="2" class="text-center align-middle">Upload Document<br><span class="file-limit">File type: PDF, PNG (Max 200 KB)</span></th>
-                                            <th rowspan="2" class="text-center align-middle p-1">
+                                            <th>Power Station</th>
+                                            <th>From (date)</th>
+                                            <th>To (date)</th>
+                                            <th>Year / Month / Day</th>
+                                            <th>Designation</th>
+                                            <th class="text-center fp-doc-th">Appointment / Experience Letter etc.<br><span class="file-limit">File type: PDF (Max 200 KB)</span></th>
+                                            <th class="text-center fp-doc-th">Relieving Letter / Self-Relieving<br><span class="file-limit">File type: PDF (Max 200 KB)</span></th>
+                                            <th class="text-center p-1">
                                                 <div class="form-s-actions-stack">
                                                     <button type="button" class="btn-tbl-add add-more-work py-1 px-2" title="Add row"><i class="fa fa-plus"></i></button>
                                                 </div>
                                             </th>
                                         </tr>
-                                        <tr>
-                                            <th class="text-center" style="font-size:.72rem;font-weight:500;">From (date)</th>
-                                            <th class="text-center" style="font-size:.72rem;font-weight:500;">To (date)</th>
-                                            <th class="text-center" style="font-size:.72rem;font-weight:500;">Year / Month / Day</th>
-                                        </tr>
                                     </thead>
                                     <tbody id="work-container">
-                                        <tr class="work-fields">
-                                            <td><input autocomplete="off" class="form-control" name="work_level[]" type="text" maxlength="80"></td>
-                                            <td><input type="date" class="form-control work-date-from" name="work_date_from[]"></td>
-                                            <td><input type="date" class="form-control work-date-to" name="work_date_to[]"></td>
-                                            <td>
-                                                @include('user_login.partials.form-p-ymd')
-                                                <input type="hidden" class="work-experience-total-hidden" name="work_experience_total[]">
-                                            </td>
-                                            <td><input autocomplete="off" class="form-control" name="designation[]" type="text" maxlength="80"></td>
-                                            <td><input class="form-control" name="work_document[]" type="file" accept=".pdf,application/pdf"></td>
-                                            <td class="text-center p-1">
-                                                <div class="form-s-actions-stack">
-                                                    <button type="button" class="btn-tbl-remove remove-work py-1 px-2" title="Remove row"><i class="fa fa-trash-o"></i></button>
-                                                </div>
-                                            </td>
-                                        </tr>
+                                        @include('user_login.partials.form-p-work-row', ['exp' => null, 'rowIndex' => 0, 'showSerial' => false])
                                     </tbody>
                                 </table>
                             </div>
@@ -880,23 +863,7 @@
             let workRows = container.querySelectorAll(".work-fields");
 
             if (e.target.closest(".add-more-work")) {
-                if (workRows.length >= 3) {
-                    $('#work-table').next('.work-error').remove();
-                    $('<div class="text-danger mt-2 work-error">You can add a maximum of 3 work experience entries.</div>').insertAfter('#work-table');
-                    setTimeout(() => { $('.work-error').fadeOut(); }, 7000);
-                    return;
-                }
-                let newRow = document.createElement("tr");
-                newRow.classList.add("work-fields");
-                newRow.innerHTML = `
-<td><input autocomplete="off" class="form-control" name="work_level[]" type="text" maxlength="80"></td>
-<td><input type="date" class="form-control work-date-from" name="work_date_from[]"></td>
-<td><input type="date" class="form-control work-date-to" name="work_date_to[]"></td>
-<td>${formPYmdBoxHtml()}<input type="hidden" class="work-experience-total-hidden" name="work_experience_total[]"></td>
-<td><input autocomplete="off" class="form-control" name="designation[]" type="text" maxlength="80"></td>
-<td><input class="form-control" name="work_document[]" type="file" accept=".pdf,application/pdf"></td>
-<td class="text-center p-1"><div class="form-s-actions-stack"><button type="button" class="btn-tbl-remove remove-work py-1 px-2" title="Remove row"><i class="fa fa-trash-o"></i></button></div></td>`;
-                container.appendChild(newRow);
+                formPAddWorkRow();
             }
 
             if (e.target.closest(".remove-work")) {

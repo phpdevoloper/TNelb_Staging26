@@ -732,6 +732,228 @@ function refreshFormPWorkYears() {
 }
 window.refreshFormPWorkYears = refreshFormPWorkYears;
 
+/* ── Power Station: "Till date" + Appointment / Relieving letters ─────────────
+   Shared by New, Renewal, Digitisation and Edit/Returned pages. Row markup for server-rendered
+   rows lives in user_login/partials/form-p-work-row.blade.php; keep formPWorkRowHtml() in step. */
+function formPTodayIso() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+function formPWorkHasSerialColumn() {
+    return $('#work-table thead th').first().text().trim().toLowerCase() === 's.no';
+}
+
+function formPWorkRowHtml() {
+    var accept = 'accept=".pdf,application/pdf"';
+    return '<tr class="work-fields text-center">'
+        + (formPWorkHasSerialColumn() ? '<td class="work-serial"></td>' : '')
+        + '<td><input autocomplete="off" class="form-control" name="work_level[]" type="text" maxlength="80"></td>'
+        + '<td><input type="date" class="form-control work-date-from" name="work_date_from[]"></td>'
+        + '<td><input type="date" class="form-control work-date-to" name="work_date_to[]">'
+        + '<label class="fp-till-toggle"><input type="checkbox" class="work-date-till"> <span>Till date (currently working)</span></label>'
+        + '<input type="hidden" class="work-date-till-hidden" name="work_to_till_date[]" value="0"></td>'
+        + '<td>' + formPYmdBoxHtml()
+        + '<input type="hidden" class="work-experience-total-hidden" name="work_experience_total[]">'
+        + '<input type="hidden" name="experience[]" class="experience-sync"></td>'
+        + '<td><input autocomplete="off" class="form-control" name="designation[]" type="text" maxlength="80"></td>'
+        + '<td><input class="form-control work-doc-file" name="work_document[0]" type="file" ' + accept + '></td>'
+        + '<td><input class="form-control work-relieve-file" name="work_relieving_letter[0]" type="file" ' + accept + '>'
+        + '<small class="file-limit work-relieve-note"></small></td>'
+        + '<td class="text-center p-1"><div class="form-s-actions-stack">'
+        + '<button type="button" class="btn-tbl-remove remove-work py-1 px-2" title="Remove row"><i class="fa fa-trash-o"></i></button></div>'
+        + '<input type="hidden" name="work_id[]">'
+        + '<input type="hidden" name="existing_work_document[]">'
+        + '<input type="hidden" name="existing_work_relieving_document[]">'
+        + '<input type="hidden" name="removed_document_work[]" value="0" class="removed-document-work">'
+        + '<input type="hidden" name="removed_document_work_relieving[]" value="0" class="removed-document-work-relieving"></td>'
+        + '</tr>';
+}
+window.formPWorkRowHtml = formPWorkRowHtml;
+
+// Keep serial numbers and indexed file names (work_document[i], work_relieving_letter[i]) in row order,
+// so a row that shows an existing document (no file input) never shifts another row's upload.
+function formPReindexWorkRows() {
+    $('#work-container .work-fields').each(function (i) {
+        var $row = $(this);
+        $row.find('.work-serial').text(i + 1);
+        $row.find('.work-doc-file').attr('name', 'work_document[' + i + ']');
+        $row.find('.work-relieve-file').attr('name', 'work_relieving_letter[' + i + ']');
+    });
+}
+window.formPReindexWorkRows = formPReindexWorkRows;
+
+function formPSyncWorkTill($row) {
+    var $till = $row.find('.work-date-till').first();
+    var on = $till.length && $till.prop('checked');
+    var $to = $row.find('.work-date-to').first();
+    var locked = $row.attr('data-old-row') === '1' || $row.attr('data-renew-locked') === '1';
+    $row.find('.work-date-till-hidden').val(on ? '1' : '0');
+    $to.prop('readonly', !!on || locked);
+    $row.find('.work-relieve-note').text(locked ? '' : (on ? 'Optional: not required when Till date is selected.' : 'Required (PDF, max 200 KB).'));
+}
+
+/**
+ * @param {boolean} required  true on submit: Appointment letter always, Relieving letter unless Till date.
+ *                            false on draft: only validate files that were chosen.
+ * @returns {{isValid: boolean, firstErrorField: (jQuery|null)}}
+ */
+function validateFormPWorkRowDocs(required) {
+    var isValid = true;
+    var firstErrorField = null;
+    var minKB = required ? 5 : 1;
+
+    $('#work-container .work-fields').each(function () {
+        var $row = $(this);
+        var locked = $row.attr('data-old-row') === '1' || $row.attr('data-renew-locked') === '1' || $row.hasClass('fs-alt-existing-work');
+        var isTill = $row.find('.work-date-till').prop('checked');
+        var hasExistingSupport = $row.find('.work-doc-existing').length > 0;
+        var hasExistingRelieve = $row.find('.work-relieve-existing').length > 0;
+        var $supportIn = $row.find('.work-doc-file').first();
+        var $relieveIn = $row.find('.work-relieve-file').first();
+        var hasNewFile = ($supportIn.length && $supportIn[0].files.length > 0) || ($relieveIn.length && $relieveIn[0].files.length > 0);
+        var started = hasNewFile || hasExistingSupport || hasExistingRelieve
+            || ($row.find('input[name="work_level[]"]').val() || '').trim() !== ''
+            || ($row.find('input[name="designation[]"]').val() || '').trim() !== ''
+            || formPDateFieldRaw($row.find('.work-date-from').first()) !== ''
+            || (!isTill && formPDateFieldRaw($row.find('.work-date-to').first()) !== '');
+
+        [
+            { $in: $supportIn, hasExisting: hasExistingSupport, needed: true, label: 'Appointment / Experience letter' },
+            { $in: $relieveIn, hasExisting: hasExistingRelieve, needed: !isTill, label: 'Relieving letter / Self-relieving letter' }
+        ].forEach(function (doc) {
+            if (!doc.$in.length) {
+                return;
+            }
+            var fail = function (msg) {
+                doc.$in.after($('<span class="error-message text-danger d-block mt-1"></span>').text(msg));
+                if (!firstErrorField) firstErrorField = doc.$in;
+                isValid = false;
+            };
+            var file = doc.$in[0].files && doc.$in[0].files[0];
+            if (file) {
+                if (file.type !== 'application/pdf') {
+                    fail('Only PDF files are allowed for ' + doc.label + '.');
+                } else if (file.size < minKB * 1024 || file.size > 200 * 1024) {
+                    fail('File size permitted only ' + minKB + ' KB to 200 KB.');
+                }
+            } else if (required && started && doc.needed && !doc.hasExisting && !locked) {
+                fail(doc.label + ' is required.');
+            }
+        });
+    });
+
+    return { isValid: isValid, firstErrorField: firstErrorField };
+}
+window.validateFormPWorkRowDocs = validateFormPWorkRowDocs;
+
+function formPAddWorkRow() {
+    var $rows = $('#work-container .work-fields');
+    if ($rows.length >= 3) {
+        $('#work-table').next('.work-error').remove();
+        $('<div class="text-danger mt-2 work-error">You can add a maximum of 3 work experience entries.</div>').insertAfter('#work-table');
+        setTimeout(function () { $('.work-error').fadeOut(); }, 7000);
+        return;
+    }
+    var $row = $(formPWorkRowHtml());
+    $('#work-container').append($row);
+    formPReindexWorkRows();
+    formPSyncWorkTill($row);
+}
+window.formPAddWorkRow = formPAddWorkRow;
+
+$(document).ready(function () {
+    if (!document.getElementById('fp-till-style')) {
+        var tillStyle = document.createElement('style');
+        tillStyle.id = 'fp-till-style';
+        tillStyle.textContent = '#competency_form_p label.fp-till-toggle{display:flex!important;align-items:center;justify-content:flex-start;gap:6px;margin:6px 0 0!important;padding:0;font-size:12px!important;font-weight:600!important;line-height:1.3!important;color:#2c3e5e!important;cursor:pointer;text-align:left;white-space:nowrap;}'
+            + '#competency_form_p label.fp-till-toggle input{width:15px;height:15px;margin:0;flex:0 0 auto;accent-color:#035ab3;}'
+            + '#competency_form_p label.fp-till-toggle span{color:#2c3e5e!important;font-size:12px!important;font-weight:600!important;}'
+            + '#competency_form_p #work-experience-certificate-note,#competency_form_p #work-experience-certificate-note .tamil-note{color:#198754!important;}'
+            + '.work-relieve-note{display:block;}.work-relieve-note:empty{display:none;}'
+            + '#competency_form_p tr.work-fields>td{vertical-align:top!important;padding:10px 8px!important;}'
+            + '#competency_form_p tr.work-fields>td input.form-control{box-sizing:border-box!important;width:100%!important;height:40px!important;min-height:40px!important;padding:0 10px!important;font-family:inherit!important;font-size:14px!important;font-weight:400!important;line-height:38px!important;color:#212529!important;background:#fff!important;border:1px solid #ced4da!important;border-radius:6px!important;box-shadow:none!important;}'
+            + '#competency_form_p tr.work-fields>td input.form-control[readonly]{background:#fff!important;}'
+            + '#competency_form_p tr.work-fields>td input[type=file].form-control{padding:0 6px 0 0!important;line-height:38px!important;font-size:13px!important;overflow:hidden;}'
+            + '#competency_form_p tr.work-fields>td input[type=file].form-control::file-selector-button{height:38px;margin:0 8px 0 0;padding:0 12px;border:0;border-right:1px solid #ced4da;border-radius:5px 0 0 5px;background:#eef3fb;color:#2c3e5e;font-size:13px;font-weight:600;cursor:pointer;}'
+            + '#competency_form_p tr.work-fields .fp-ymd{height:40px!important;border-radius:6px!important;box-sizing:border-box;width:100%;}'
+            + '#competency_form_p tr.work-fields .fp-ymd input.form-control{width:2.4ch!important;height:auto!important;min-height:0!important;padding:0!important;border:0!important;background:transparent!important;line-height:1.2!important;text-align:right;font-weight:700!important;}'
+            + '#competency_form_p tr.work-fields .fp-ymd{display:inline-flex;align-items:center;justify-content:center;gap:10px;margin:0;padding:0 14px;height:38px;border-radius:6px;background:#eef3fb;border:1px dashed #b9c9e4;white-space:nowrap;}'
+            + '#competency_form_p tr.work-fields .fp-ymd>div{flex:0 0 auto;min-width:0;display:inline-flex;flex-direction:row-reverse;align-items:baseline;gap:3px;}'
+            + '#competency_form_p tr.work-fields .fp-ymd>div>span{display:inline;font-size:.72rem;font-weight:700;color:#5a7299;line-height:1;margin:0;}'
+            + '#competency_form_p tr.work-fields .fp-ymd input.form-control{width:2.4ch;min-width:0;height:auto;min-height:0;padding:0;border:0;background:transparent;box-shadow:none;text-align:right;font-size:.95rem;font-weight:700;color:#2c3e5e;}'
+            + '#competency_form_p tr.work-fields .fs-doc-existing{display:flex;align-items:center;justify-content:center;gap:8px;min-height:38px;}'
+            + '#competency_form_p tr.work-fields>td:last-child{width:52px;}'
+            + '#competency_form_p tr.work-fields.fp-old-row>td input.form-control,#competency_form_p tr.work-fields.fs-renew-existing-work>td input.form-control{background:#f4f6fb!important;color:#6b7a99!important;}'
+            + '#competency_form_p th{vertical-align:middle!important;}';
+        document.head.appendChild(tillStyle);
+    }
+
+    // Till date: To date becomes today (read-only); unticking clears it so the user can type one.
+    $(document).on('change', '#competency_form_p .work-date-till', function () {
+        var $row = $(this).closest('.work-fields');
+        var $to = $row.find('.work-date-to').first();
+        if ($row.attr('data-old-row') === '1' || $row.attr('data-renew-locked') === '1') {
+            this.checked = !this.checked;
+            return;
+        }
+        $to.next('.error-message').remove();
+        if (this.checked) {
+            $to.val(formPTodayIso());
+        } else {
+            $to.val('');
+        }
+        formPSyncWorkTill($row);
+        $to.trigger('change');
+    });
+
+    // Replace an existing work document with an upload field; flag it removed so the server drops the old one.
+    $(document).on('click', '#competency_form_p .remove-work-doc, #competency_form_p .remove-work-relieve', function () {
+        var $btn = $(this);
+        var $row = $btn.closest('.work-fields');
+        if ($row.attr('data-old-row') === '1' || $row.attr('data-renew-locked') === '1') {
+            return;
+        }
+        var isRelieve = $btn.hasClass('remove-work-relieve');
+        var message = isRelieve ? 'Are you sure you want to remove this relieving letter?' : 'Are you sure you want to remove this experience letter?';
+        var doRemove = function () {
+            $row.find(isRelieve ? '.removed-document-work-relieving' : '.removed-document-work').val('1');
+            $row.find(isRelieve ? 'input[name="existing_work_relieving_document[]"]' : 'input[name="existing_work_document[]"]').val('');
+            $btn.closest('.fs-doc-existing').replaceWith(
+                '<input class="form-control ' + (isRelieve ? 'work-relieve-file' : 'work-doc-file') + '" name="'
+                + (isRelieve ? 'work_relieving_letter' : 'work_document') + '[0]" type="file" accept=".pdf,application/pdf">'
+            );
+            formPReindexWorkRows();
+        };
+        if (typeof confirmWithSwal === 'function') {
+            confirmWithSwal(message, doRemove);
+        } else if (window.confirm(message)) {
+            doRemove();
+        }
+    });
+
+    // Choosing a replacement file after Remove counts as a replacement, not a removal.
+    $(document).on('change', '#competency_form_p .work-doc-file, #competency_form_p .work-relieve-file', function () {
+        if (!(this.files && this.files.length)) {
+            return;
+        }
+        var $row = $(this).closest('.work-fields');
+        $row.find($(this).hasClass('work-relieve-file') ? '.removed-document-work-relieving' : '.removed-document-work').val('0');
+    });
+
+    // Rows are added/removed by several page scripts (some after an async confirm): reindex on any change.
+    var workBody = document.getElementById('work-container');
+    if (workBody && window.MutationObserver) {
+        new MutationObserver(function () {
+            formPReindexWorkRows();
+            refreshFormPWorkYears();
+        }).observe(workBody, { childList: true });
+    }
+
+    $('#work-container .work-fields').each(function () { formPSyncWorkTill($(this)); });
+    formPReindexWorkRows();
+});
+
 // Proceed for Payment
 $(document).ready(function () {
     $(document).on('change', '#competency_form_p input[name="from_date[]"], #competency_form_p input[name="to_date[]"]', function () {
@@ -891,29 +1113,13 @@ $(document).ready(function () {
             }
         });
 
-        // Power Station (work) section is optional – no required validation; only validate file type/size when a file is uploaded
-        $('#work-container .work-fields').each(function () {
-            let workDocument = $(this).find('input[name="work_document[]"]');
-
-            if (workDocument.length && workDocument[0].files.length > 0) {
-                const file = workDocument[0].files[0];
-                if (file) {
-                    const allowedType = 'application/pdf';
-                    const minSize = 5 * 1024;   // 5 KB
-                    const maxSize = 250 * 1024; // 250 KB
-
-                    if (file.type !== allowedType) {
-                        workDocument.after('<span class="error-message text-danger d-block mt-1">Only PDF files are allowed for Experience certificate.</span>');
-                        if (!firstErrorField) firstErrorField = workDocument;
-                        isValid = false;
-                    } else if (file.size < minSize || file.size > maxSize) {
-                        workDocument.after('<span class="error-message text-danger d-block mt-1">File size permitted only 5 KB to 200 KB.</span>');
-                        if (!firstErrorField) firstErrorField = workDocument;
-                        isValid = false;
-                    }
-                }
-            }
-        });
+        // Power Station (work): a started row needs the Appointment / Experience letter, and the
+        // Relieving / Self-relieving letter unless "Till date" is ticked. Type and size are always checked.
+        var workDocCheck = validateFormPWorkRowDocs(true);
+        if (!workDocCheck.isValid) {
+            isValid = false;
+            if (!firstErrorField) firstErrorField = workDocCheck.firstErrorField;
+        }
 
 
         var instituteDateCheck = validateFormPInstituteDateRows(true);
@@ -1330,28 +1536,12 @@ $(document).ready(function () {
             }
         });
 
-        $('#work-container .work-fields').each(function () {
-            let workDocument = $(this).find('input[type="file"][name^="work_document["]');
-
-           if (workDocument.length && workDocument[0].files.length > 0) {
-                const file = workDocument[0].files[0]; // ✅ use raw DOM element
-                if (file) {
-                    const allowedType = 'application/pdf';
-                    const minSize = 1 * 1024;   // 1 KB
-                    const maxSize = 200 * 1024; // 200 KB
-
-                    if (file.type !== allowedType) {
-                        workDocument.after('<span class="error-message text-danger d-block mt-1">Only PDF files are allowed for Experience certificate.</span>');
-                        if (!firstErrorField) firstErrorField = workDocument;
-                        isValid = false;
-                    } else if (file.size < minSize || file.size > maxSize) {
-                        workDocument.after('<span class="error-message text-danger d-block mt-1">File size permitted only 1 KB to 200 KB.</span>');
-                        if (!firstErrorField) firstErrorField = workDocument;
-                        isValid = false;
-                    }
-                }
-            }
-        });
+        // Draft: documents are optional; only validate type/size of files that were chosen.
+        var workDocDraftCheck = validateFormPWorkRowDocs(false);
+        if (!workDocDraftCheck.isValid) {
+            isValid = false;
+            if (!firstErrorField) firstErrorField = workDocDraftCheck.firstErrorField;
+        }
 
         var instituteDraftDateCheck = validateFormPInstituteDateRows(false);
         if (!instituteDraftDateCheck.isValid) {

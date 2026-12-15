@@ -472,7 +472,8 @@
                                                             <th>To Date</th>
                                                             <th>Designation</th>
                                                             <th>Years of Experience</th>
-                                                            <th>Document Upload</th>
+                                                            <th>Appointment / Experience Letter</th>
+                                                            <th>Relieving / Self-Relieving Letter</th>
                                                         </tr>
                                                     </thead>
                                                     <tbody>
@@ -485,7 +486,7 @@
                                                                 @endif
                                                             </td>
                                                             <td>{{ format_date($exp->from_date) }}</td>
-                                                            <td>{{ format_date($exp->to_date) }}</td>
+                                                            <td>{{ (int) ($exp->work_to_till_date ?? 0) === 1 ? 'Till date' : format_date($exp->to_date) }}</td>
                                                             <td>{{ $exp->designation ?? '—' }}</td>
                                                             <td>{{ format_total_exp_years($exp->total_exp ?? $exp->experience ?? null, $exp->from_date ?? null, $exp->to_date ?? null) ?? '—' }}</td>
                                                             <td style="text-align:center;">
@@ -497,10 +498,21 @@
                                                                 — 
                                                                 @endif
                                                             </td>
+                                                            <td style="text-align:center;">
+                                                                @if(!empty($exp->releive_document))
+                                                                <a href="{{ competency_document_url($exp->releive_document, 'experience', (int) ($exp->id ?? $exp->exp_id ?? 0), 'relieving_doc') }}" target="_blank" style="font-size: small;">
+                                                                    <i class="fa fa-file-pdf-o" style="color:red"></i> View Document
+                                                                </a>
+                                                                @elseif((int) ($exp->work_to_till_date ?? 0) === 1)
+                                                                <span class="text-muted" style="font-size: small;">Not required (Till date)</span>
+                                                                @else
+                                                                —
+                                                                @endif
+                                                            </td>
                                                         </tr>
                                                         @empty
                                                         <tr>
-                                                            <td colspan="4" class="text-center">No work experience available.</td>
+                                                            <td colspan="7" class="text-center">No work experience available.</td>
                                                         </tr>
                                                         @endforelse
                                                     </tbody>

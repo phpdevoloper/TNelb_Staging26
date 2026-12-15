@@ -852,7 +852,8 @@ class FormPController extends BaseController
 
         if (! isset($editable[ReturnedApplicationEditScope::SECTION_EXPERIENCE])) {
             $request->files->remove('work_document');
-            ReturnedApplicationPayloadMerge::mergeExperienceArraysIntoRequest($request, $applicationId, 'W');
+            $request->files->remove('work_relieving_letter');
+            ReturnedApplicationPayloadMerge::mergeExperienceArraysIntoRequest($request, $applicationId, 'P');
         }
 
         if (! isset($editable[ReturnedApplicationEditScope::SECTION_PHOTO])) {

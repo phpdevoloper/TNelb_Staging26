@@ -492,6 +492,18 @@
                     return false;
                 }
             }
+            if (isFormPAlteration() && typeof window.validateFormPWorkRowDocs === 'function') {
+                var pWorkDocs = window.validateFormPWorkRowDocs(true);
+                if (!pWorkDocs.isValid) {
+                    Swal.fire(
+                        'Validation',
+                        'Upload the Appointment / Experience letter and, unless Till date is selected, the Relieving letter for each new work row.',
+                        'warning'
+                    );
+                    scrollToSection('#fsAltSectionWork');
+                    return false;
+                }
+            }
             if (typeof window.wxValidateFormSExperienceDateSequence === 'function') {
                 var seqCheck = window.wxValidateFormSExperienceDateSequence();
                 if (!seqCheck.ok) {

@@ -98,6 +98,17 @@
         return '<span class="prv-fp-doc-empty">—</span>';
     }
 
+    // Work rows carry two documents, so look only inside that document's own cell.
+    function scopedDocCellFromRow(row, filePrefix, existingSelector) {
+        var inp = row.querySelector('input[type="file"][name^="' + filePrefix + '"]');
+        if (inp && inp.files && inp.files[0]) {
+            return docPill(URL.createObjectURL(inp.files[0]), 'View');
+        }
+        var link = row.querySelector(existingSelector + ' a[href]');
+        var href = link ? usableHref(link) : '';
+        return href ? docPill(href, 'View') : '<span class="prv-fp-doc-empty">—</span>';
+    }
+
     function existingDocLink(selector) {
         var link = document.querySelector(selector);
         if (!link || !link.getAttribute('href')) return '';
@@ -267,7 +278,7 @@
         var workRows = document.querySelectorAll('#work-container .work-fields');
         workBody.innerHTML = '';
         if (!workRows.length) {
-            workBody.innerHTML = '<tr><td colspan="7" class="text-muted py-3">No power station entries</td></tr>';
+            workBody.innerHTML = '<tr><td colspan="8" class="text-muted py-3">No power station entries</td></tr>';
         } else {
             var workShown = 0;
             workRows.forEach(function (row) {
@@ -279,8 +290,12 @@
                 var fromText = fr ? String(fr.value || '').trim() : '';
                 var toText = to ? String(to.value || '').trim() : '';
                 var desText = des ? String(des.value || '').trim() : '';
-                var hasFile = row.querySelector('input[type="file"][name^="work_document"]');
-                var hasUpload = hasFile && hasFile.files && hasFile.files[0];
+                var tillBox = row.querySelector('.work-date-till');
+                var isTill = !!(tillBox && tillBox.checked);
+                var hasUpload = Array.prototype.some.call(
+                    row.querySelectorAll('input[type="file"][name^="work_document"], input[type="file"][name^="work_relieving_letter"]'),
+                    function (f) { return f.files && f.files[0]; }
+                );
                 if (!stationText && !fromText && !toText && !desText && !hasUpload && !row.querySelector('a[href]')) {
                     return;
                 }
@@ -290,14 +305,17 @@
                     + '<td>' + workShown + '</td>'
                     + '<td class="prv-fp-td-left">' + escHtml(stationText || '—') + '</td>'
                     + '<td>' + escHtml(fmtDate(fromText) || '—') + '</td>'
-                    + '<td>' + escHtml(fmtDate(toText) || '—') + '</td>'
+                    + '<td>' + (isTill ? 'Till date' : escHtml(fmtDate(toText) || '—')) + '</td>'
                     + '<td>' + escHtml(totText || '—') + '</td>'
                     + '<td class="prv-fp-td-left">' + escHtml(desText || '—') + '</td>'
-                    + '<td>' + docCellFromRow(row, 'work_document') + '</td>'
+                    + '<td>' + scopedDocCellFromRow(row, 'work_document', '.work-doc-existing') + '</td>'
+                    + '<td>' + (isTill && !row.querySelector('.work-relieve-existing') && !(row.querySelector('input[name^="work_relieving_letter"]') || {files: []}).files[0]
+                        ? '<span class="prv-fp-doc-empty">Not required</span>'
+                        : scopedDocCellFromRow(row, 'work_relieving_letter', '.work-relieve-existing')) + '</td>'
                     + '</tr>';
             });
             if (!workShown) {
-                workBody.innerHTML = '<tr><td colspan="7" class="text-muted py-3">No power station entries</td></tr>';
+                workBody.innerHTML = '<tr><td colspan="8" class="text-muted py-3">No power station entries</td></tr>';
             }
         }
 

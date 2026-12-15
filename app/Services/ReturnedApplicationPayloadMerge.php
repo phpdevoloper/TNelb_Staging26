@@ -162,6 +162,56 @@ final class ReturnedApplicationPayloadMerge
             return;
         }
 
+        if ($formName === 'P') {
+            $wl = [];
+            $from = [];
+            $to = [];
+            $till = [];
+            $total = [];
+            $designation = [];
+            $workId = [];
+            $existingW = [];
+            $existingRelieve = [];
+            $removedW = [];
+            $removedRelieve = [];
+
+            foreach ($rows as $row) {
+                $wl[] = $row->org_name ?? $row->company_name ?? '';
+                $from[] = $row->from_date ? Carbon::parse($row->from_date)->format('Y-m-d') : '';
+                $to[] = $row->to_date ? Carbon::parse($row->to_date)->format('Y-m-d') : '';
+                $till[] = (int) ($row->work_to_till_date ?? 0) === 1 ? '1' : '0';
+                $total[] = legacy_total_exp_from_duration(
+                    $row->total_exp ?? $row->experience ?? null,
+                    $row->total_y ?? null,
+                    $row->total_m ?? null,
+                    $row->total_d ?? null
+                );
+                $designation[] = $row->designation ?? '';
+                $workId[] = $row->id;
+                $existingW[] = $row->support_document ?? $row->upload_document ?? '';
+                $existingRelieve[] = $row->releive_document ?? '';
+                $removedW[] = '0';
+                $removedRelieve[] = '0';
+            }
+
+            $request->merge([
+                'work_level' => $wl,
+                'work_date_from' => $from,
+                'work_date_to' => $to,
+                'work_to_till_date' => $till,
+                'work_experience_total' => $total,
+                'experience' => $total,
+                'designation' => $designation,
+                'work_id' => $workId,
+                'existing_work_document' => $existingW,
+                'existing_work_relieving_document' => $existingRelieve,
+                'removed_document_work' => $removedW,
+                'removed_document_work_relieving' => $removedRelieve,
+            ]);
+
+            return;
+        }
+
         if ($formName === 'W') {
             $wl = [];
             $from = [];

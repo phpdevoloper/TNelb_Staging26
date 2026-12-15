@@ -1609,13 +1609,16 @@ class FormController extends BaseController
         }
 
         $workToTillDate = 0;
-        if ($isCardWorkForm) {
+        // Form P also has the "Till date (currently working)" tick, without the S/W/WH-only card fields.
+        if ($isCardWorkForm || $normalizedForm === 'P') {
             $tillFlags = $request->work_to_till_date ?? [];
-            $tillRaw = $tillFlags[$key] ?? '0';
+            $tillRaw = is_array($tillFlags) ? ($tillFlags[$key] ?? '0') : '0';
             $workToTillDate = FormSWorkTillDate::isChecked($tillRaw) ? 1 : 0;
             if ($workToTillDate === 1) {
                 $toDate = $this->today;
             }
+        }
+        if ($isCardWorkForm) {
             $intimationDate = '';
         } elseif (strtolower($empType) !== 'contractor') {
             $intimationDate = '';
@@ -3120,16 +3123,28 @@ class FormController extends BaseController
         $fromDates = is_array($request->work_date_from ?? null) ? $request->work_date_from : [];
         $toDates = is_array($request->work_date_to ?? null) ? $request->work_date_to : [];
 
+        $tillFlags = is_array($request->work_to_till_date ?? null) ? $request->work_to_till_date : [];
+        $isRenewal = strtoupper((string) ($request->appl_type ?? '')) === 'R';
+
         $max = max(count($levels), count($exps), count($designations), count($fromDates), count($toDates));
         for ($i = 0; $i < $max; $i++) {
             $wl = trim((string) ($levels[$i] ?? ''));
             $ex = trim((string) ($exps[$i] ?? ''));
             $des = trim((string) ($designations[$i] ?? ''));
             $fromYmd = calendar_date_ymd($fromDates[$i] ?? null);
-            $toYmd = calendar_date_ymd($toDates[$i] ?? null);
+            $isTill = FormSWorkTillDate::isChecked($tillFlags[$i] ?? '0');
+            // "Till date (currently working)": To date is today, never typed.
+            $toYmd = $isTill ? $this->today : calendar_date_ymd($toDates[$i] ?? null);
             $rowStarted = $wl !== '' || $ex !== '' || $des !== '' || $fromYmd !== '' || $toYmd !== '';
             if (! $rowStarted) {
                 continue;
+            }
+
+            // Submit only: Appointment/Experience letter always; Relieving letter unless Till date.
+            // Renewal rows carried over from the parent (work_id set) predate these documents, so skip them.
+            $isCarriedRenewalRow = $isRenewal && trim((string) ($request->work_id[$i] ?? '')) !== '';
+            if ($requireComplete && ! $isCarriedRenewalRow) {
+                $this->validateFormPWorkRowDocuments($request, $validator, $i, $isTill);
             }
 
             $mustHaveDates = $requireComplete || $fromYmd !== '' || $toYmd !== '';
@@ -3158,6 +3173,34 @@ class FormController extends BaseController
                     'To date must be greater than or equal to From date.'
                 );
             }
+        }
+    }
+
+    /**
+     * Form P power-station row documents: Appointment / Experience letter is required; the
+     * Relieving / Self-Relieving letter is required unless the row is "Till date".
+     * A document counts when a valid file is posted, or an existing one is kept (not removed).
+     */
+    private function validateFormPWorkRowDocuments(Request $request, \Illuminate\Validation\Validator $validator, int $i, bool $isTill): void
+    {
+        $hasDoc = function (string $fileField, string $existingField, string $removedField) use ($request, $i): bool {
+            $file = $this->requestWorkRowFile($request, $fileField, $i);
+            if ($file && $file->isValid()) {
+                return true;
+            }
+            $existing = $request->input($existingField, []);
+            $removed = $request->input($removedField, []);
+            $kept = is_array($existing) ? trim((string) ($existing[$i] ?? '')) : '';
+            $isRemoved = is_array($removed) && (string) ($removed[$i] ?? '0') === '1';
+
+            return $kept !== '' && ! $isRemoved;
+        };
+
+        if (! $hasDoc('work_document', 'existing_work_document', 'removed_document_work')) {
+            $validator->errors()->add('work_document.'.$i, 'Appointment / Experience letter is required.');
+        }
+        if (! $isTill && ! $hasDoc('work_relieving_letter', 'existing_work_relieving_document', 'removed_document_work_relieving')) {
+            $validator->errors()->add('work_relieving_letter.'.$i, 'Relieving letter / Self-relieving letter is required.');
         }
     }
 
