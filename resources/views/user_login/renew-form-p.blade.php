@@ -418,8 +418,8 @@
                                         <div class="col-12 col-sm-7 mb-3 mb-sm-0">
                                             <div class="fs-field-label">4. (i) Date of Birth <span class="req">*</span></div>
                                             <div class="fs-field-tamil">பிறந்த நாள், மாதம், வருடம்</div>
-                                            <input autocomplete="off" class="form-control" id="d_o_b" name="d_o_b" type="text" placeholder="DD/MM/YYYY" value="{{ $application_details->d_o_b ?? '' }}" {{ $isRenewFormP ? 'readonly tabindex=-1' : '' }}>
-                                            <span id="dob-error" class="text-danger d-block mt-1" style="display:none;"></span>
+                                            <input autocomplete="off" class="form-control" id="d_o_b" name="d_o_b" type="text" placeholder="DD/MM/YYYY" value="{{ registered_dob_display() }}" readonly tabindex="-1">
+                                            <span id="dob-error" class="text-danger d-block mt-1" style="{{ registered_dob_display() === '' ? '' : 'display:none;' }}">{{ registered_dob_display() === '' ? 'Date of birth is not available in your registration. Please update your registration profile.' : '' }}</span>
                                         </div>
                                         <div class="col-12 col-sm-5">
                                             <div class="fs-field-label">4. (ii) Age <span class="req">*</span></div>

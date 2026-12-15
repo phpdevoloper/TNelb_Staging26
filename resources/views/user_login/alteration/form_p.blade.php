@@ -1357,7 +1357,7 @@
                         if (strcasecmp($altParentAddress, 'Not provided') === 0) {
                             $altParentAddress = '';
                         }
-                        $dobIsoVal = !empty($application_details->d_o_b) ? \Carbon\Carbon::parse($application_details->d_o_b)->format('Y-m-d') : '';
+                        $dobIsoVal = registered_dob_ymd();
                         $dobDisplayVal = $dobIsoVal ? \Carbon\Carbon::parse($dobIsoVal)->format('d-m-Y') : '';
                         $ageVal = isset($application_details) ? $application_details->age : '';
                     @endphp
@@ -1565,7 +1565,7 @@
                                                     id="d_o_b" name="d_o_b"
                                                     min="{{ \Carbon\Carbon::now()->subYears(100)->format('Y-m-d') }}"
                                                     max="{{ \Carbon\Carbon::now()->subYears(18)->format('Y-m-d') }}"
-                                                    value="{{ $dobIsoVal }}">
+                                                    value="{{ $dobIsoVal }}" readonly tabindex="-1">
                                                 <span id="dob-error" class="text-danger" style="display:none;"></span>
                                             </div>
                                             <div class="col-12 col-sm-5">
