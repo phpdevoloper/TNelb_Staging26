@@ -50,7 +50,7 @@ class UserReportsController extends Controller
                     'meta.application_id'
                 )
                 ->where('meta.login_id', $login_id)
-                ->where('meta.payment_status', 'paid')
+                ->whereRaw("LOWER(TRIM(meta.payment_status)) IN (?, ?)", ['paid', 'y'])
                 ->select(
                     'meta.application_id',
                     DB::raw("meta.$dateColumn as submitted_date"),
@@ -72,6 +72,8 @@ class UserReportsController extends Controller
             ->sortByDesc('submitted_date')
             ->values();
 
+        // dd($application_details); exit;
+
         return view(
             'admin.secretary.user_reports.mob_details',
             compact('application_details', 'applications')
@@ -79,61 +81,61 @@ class UserReportsController extends Controller
     }
 
     public function user_lic_reports()
-{
-    $tables = [
-        'cc_form_s_meta'  => 'Form S',
-        'cc_form_w_meta'  => 'Form W',
-        'cc_form_wh_meta' => 'Form WH',
-        'cc_form_p_meta'  => 'Form P',
-        'ccl_forma_meta'  => 'Form A',
-    ];
+    {
+        $tables = [
+            'cc_form_s_meta'  => 'Form S',
+            'cc_form_w_meta'  => 'Form W',
+            'cc_form_wh_meta' => 'Form WH',
+            'cc_form_p_meta'  => 'Form P',
+            'ccl_forma_meta'  => 'Form A',
+        ];
 
-    $applications = collect();
+        $applications = collect();
 
-    foreach ($tables as $table => $formName) {
+        foreach ($tables as $table => $formName) {
 
-        $isFormA = ($table === 'ccl_forma_meta');
+            $isFormA = ($table === 'ccl_forma_meta');
 
-        $dateColumn = $isFormA ? 'dt_submit' : 'submitted_date';
-        $statusColumn = $isFormA ? 'application_status' : 'app_status';
+            $dateColumn = $isFormA ? 'dt_submit' : 'submitted_date';
+            $statusColumn = $isFormA ? 'application_status' : 'app_status';
 
-        $records = DB::table($table . ' as meta')
-            ->leftJoin(
-                'tnelb_registers as users',
-                'users.login_id',
-                '=',
-                'meta.login_id'
-            )
-            ->whereIn('meta.payment_status', ['Y', 'paid'])
-            ->select(
-                'meta.application_id',
-                'meta.login_id',
-                'meta.old_application',
-                DB::raw("meta.$dateColumn as submitted_date"),
-                DB::raw("meta.$statusColumn as application_status"),
-                'users.mobile',
-                'users.date_of_birth'
-            )
-            ->get()
-            ->map(function ($row) use ($table, $formName) {
+            $records = DB::table($table . ' as meta')
+                ->leftJoin(
+                    'tnelb_registers as users',
+                    'users.login_id',
+                    '=',
+                    'meta.login_id'
+                )
+                ->whereIn('meta.payment_status', ['Y', 'paid'])
+                ->select(
+                    'meta.application_id',
+                    'meta.login_id',
+                    'meta.old_application',
+                    DB::raw("meta.$dateColumn as submitted_date"),
+                    DB::raw("meta.$statusColumn as application_status"),
+                    'users.mobile',
+                    'users.date_of_birth'
+                )
+                ->get()
+                ->map(function ($row) use ($table, $formName) {
 
-                $row->table_name = $table;
-                $row->form_name = $formName;
+                    $row->table_name = $table;
+                    $row->form_name = $formName;
 
-                return $row;
-            });
+                    return $row;
+                });
 
-        $applications = $applications->merge($records);
+            $applications = $applications->merge($records);
+        }
+
+        // Latest submitted applications first
+        $applications = $applications
+            ->sortByDesc('submitted_date')
+            ->values();
+
+        return view(
+            'admin.secretary.user_reports.all_userdata',
+            compact('applications')
+        );
     }
-
-    // Latest submitted applications first
-    $applications = $applications
-        ->sortByDesc('submitted_date')
-        ->values();
-
-    return view(
-        'admin.secretary.user_reports.all_userdata',
-        compact('applications')
-    );
-}
 }

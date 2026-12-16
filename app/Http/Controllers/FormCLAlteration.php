@@ -71,9 +71,16 @@ class FormCLAlteration extends BaseController
             // var_dump()
 
             $returnsection = json_decode($application->return_reason, true);
+
+            $authoritysignatory = DB::table('cl_forma_signs')
+            ->where('login_id', Auth::user()->login_id)
+            ->where('application_id', $application_id)
+            ->where('flag', 1)
+            ->orderBy('row_index', 'asc')
+            ->get();
             // $returnsection = json_decode($application->return_reason, true);
         }
 
-        return view('user_login.alteration.EA.form_ea', compact('application', 'proprietors', 'draftCount', 'staffs', 'document', 'banksolvency', 'equipmentlist', 'equiplist', 'form_code', 'attachment_doc', 'Address_proof', 'equipmentDetails', 'returnsection'));
+        return view('user_login.alteration.EA.form_ea', compact('application', 'proprietors', 'draftCount', 'staffs', 'document', 'banksolvency', 'equipmentlist', 'equiplist', 'form_code', 'attachment_doc', 'Address_proof', 'equipmentDetails', 'returnsection','authoritysignatory'));
     }
 }

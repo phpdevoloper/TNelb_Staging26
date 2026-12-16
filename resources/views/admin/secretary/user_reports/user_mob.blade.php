@@ -95,6 +95,10 @@
         filter: brightness(0) invert(1);
     }
 
+    .underline{
+        text-decoration: underline;
+    }
+
     /* .custom-badge {
         display: inline-block;
         min-width: 1.5rem;
@@ -146,7 +150,7 @@
                     <div class="col-12">
                         <div class="card shadow-sm">
                             <div class="card-header bg-info">
-                                <h5 class="mb-0 text-white">Users Reports</h5>
+                                <h5 class="mb-0 text-white">List of Registered User - Drill Down Reports</h5>
                             </div>
                             <div class="card-body" style="padding: 5px 15px;">
                                 <div class="table-responsive">
@@ -174,7 +178,7 @@
                                                 </td>
 
                                               <td>
-                                                    <a href="{{ route('admin.mob_details', ['login_id' => $row->login_id]) }}">
+                                                    <a href="{{ route('admin.mob_details', ['login_id' => $row->login_id]) }}" class="underline">
                                                         {{ $row->mobile }}
                                                     </a>
                                                 </td>

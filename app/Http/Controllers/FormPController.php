@@ -1,1724 +1,2164 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Controller;
+use App\Models\Admin\FeesValidity;
+use App\Models\Admin\Mst_equipment_tbl;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\DB;
+
+use App\Models\B_Application;
+use App\Models\CC_Checklist_applicant;
 use App\Models\CC_Digitisation_Map;
-use App\Models\CC_Education;
-use App\Models\CC_Experience;
-use App\Models\CC_Forms_Meta;
-use App\Models\CC_Proof_doc;
-use App\Models\Tnelb_CC_Digitization;
+use App\Models\MstLicence;
+use App\Models\TnelbFormP;
+use App\Models\Admin\SupervisorModel;
+use App\Models\Tnelb_banksolvency_a;
 use App\Models\TnelbApplicantPhoto;
 use App\Models\TnelbApplicantsSign;
 use App\Models\TnelbAppsInstitute;
-use App\Models\TnelbFormP;
-use App\Services\ApplicationOwnerResolver;
-use App\Services\CcDigitizationLinkService;
-use App\Services\Competency\ApplicantAddressParts;
+use Carbon\Carbon;
+
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+
+use App\Helpers\RoleHelper;
+use App\Models\CC_Forms_Meta;
+use App\Models\Competency\CC_CompetencyMeta;
+use App\Services\Competency\CompetencyApplicationService;
+use App\Services\Competency\CompetencyDocumentReviewService;
 use App\Services\Competency\CompetencyCertificateService;
-use App\Services\Competency\CompetencyDocumentSupport;
+use App\Services\Competency\CompetencyWorkflowService;
+use App\Services\Competency\FormPPaymentStatusRules;
 use App\Services\Competency\FormPSchema;
-use App\Services\Competency\OldRowFlags;
-use App\Services\FileUploadService;
-use App\Services\FormS\FormSDocumentUploadHandler;
-use App\Services\FormS\FormSAlterationService;
+use App\Services\CcDigitizationLinkService;
 use App\Services\FormS\FormSProofDocumentService;
 use App\Services\ReturnedApplicationEditScope;
-use App\Services\ReturnedApplicationPayloadMerge;
-use Carbon\Carbon;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
+use App\Http\Controllers\Admin\LicensepdfController;
+use Illuminate\Support\Carbon as SupportCarbon;
 
-/**
- * Form P applicant facade: New, Renewal, Digitisation, Alteration.
- * Persist/pay stay on FormController + CC tables; institute rows stay on tnelb_applicant_institute.
- */
-class FormPController extends BaseController
+class FormPController extends Controller
 {
-    private const FORM_LABEL = 'Power Generating Station Operation & Maintenance Competency Certificate [Form P]';
+    /** app_status values of a Form P application waiting for the President (see forwardApplicationformp). */
+    private const FORM_P_PRESIDENT_PENDING_STATUSES = ['F', 'RF', 'PRE'];
 
-    protected $today;
+    /** PostgreSQL advisory lock key serialising Form P certificate number generation (see nextFormPCertificateNumber). */
+    private const FORM_P_CERT_NUMBER_LOCK_KEY = 7310501;
 
-    protected $dbNow;
-
-    public function __construct(
-        protected FileUploadService $fileUpload,
-        protected FormSAlterationService $alterationService,
-        protected FormSDocumentUploadHandler $documentHandler
-    ) {
-        parent::__construct();
-        $this->middleware('web');
+    protected $today,$dbNow;
+    public function __construct()
+    {
         $this->today = Carbon::today()->toDateString();
-        $this->dbNow = DB::selectOne(
-            "SELECT date_trunc('second', NOW()::timestamp) AS db_now"
-        )->db_now;
+        $this->dbNow  = DB::selectOne("SELECT date_trunc('second', NOW()::timestamp) AS db_now")->db_now;
     }
-
-    public function apply_form_p()
+    public function view_application_formp($applicant_id)
     {
-        if (! Auth::check()) {
-            return redirect()->route('logout');
-        }
-        $authUser = Auth::user();
-        $user = $this->formPUserPayload($authUser);
 
-        return view('user_login.apply-form-p', compact('user'));
-    }
-
-    public function digitize(Request $request)
-    {
-        if (! Auth::check()) {
-            return redirect()->route('logout');
+        $returnForwardUser = null;
+        $bundle = $this->loadFormPAdminBundle($applicant_id);
+        $applicant = $bundle['applicant'];
+        if (! $applicant) {
+            return abort(403, 'Applicant not found');
         }
 
-        $request->merge(['form' => $request->input('form', FormPSchema::FORM_NAME)]);
-        $request->validate([
-            'form' => 'required|in:P',
-        ]);
+        $educationalQualifications = $bundle['edu'];
+        $workExperience = $bundle['exp'];
+        $documents = $bundle['documents'];
+        $uploadedPhoto = $bundle['photo'];
+        $uploadedSign = $bundle['sign'];
+        $institute_details = $bundle['institutes'];
 
-        $form = $request->form;
-        $authUser = Auth::user();
-        $user = $this->formPUserPayload($authUser);
-        $cc_digitization_temp_id = (string) (app(CcDigitizationLinkService::class)->resolveTempAppId(
-            null,
-            (string) $authUser->login_id,
-            null,
-            FormPSchema::FORM_NAME
-        ) ?? '');
-        $contractorDetails = $this->getContractorDetails(
-            $authUser->login_id,
-            $cc_digitization_temp_id !== '' ? $cc_digitization_temp_id : null
-        );
-        $applicant_photo = null;
-        $proof_doc = null;
 
-        return view('user_login.digitization.apply-form-p_d', compact(
-            'user',
-            'form',
-            'contractorDetails',
-            'applicant_photo',
-            'proof_doc',
-            'cc_digitization_temp_id'
+        // Get the current user's role ID
+        $staff = Auth::user();
+
+
+
+        if (!$staff || !$staff->roles_id) {
+            return abort(403, 'Unauthorized');
+        }
+
+        // Initialize defaults so variables are always defined.
+        $nextForwardUser = null;
+        $returnForwardUser = null;
+
+        // Fetch next role dynamically from the roles table
+        if ($staff->name === "Supervisor") {
+
+            $nextForwardUser = DB::table('mst_login_users')
+            ->where('user_name', 'assistantsecretary')
+            ->select('user_name as name', 'role_id as roles_id')
+            ->first();
+        }
+
+
+        if ($staff->name === "Assistant Secretary") {
+            $nextForwardUser = DB::table('mst__staffs__tbls')
+                ->where('name', 'Secretary')
+                ->select('name', 'roles_id')
+                ->first();
+             $returnForwardUser = DB::table('mst__staffs__tbls')
+                ->where('name', 'Supervisor')
+                ->select('name', 'roles_id')
+                ->first();
+        }
+        if ($staff->name === "Secretary") {
+            // For Form P, always allow Secretary to forward to President
+            $nextForwardUser = DB::table('mst_login_users')
+                ->where('user_name', 'president')
+                ->select('user_name as name', 'role_id as roles_id')
+                ->first();
+
+            $returnForwardUser = DB::table('mst_login_users')
+                ->where('user_name', 'supervisor')
+                ->select('user_name as name', 'role_id as roles_id')
+                ->first();
+        }
+
+        if ($staff->name === "President") {
+
+            $nextForwardUser = DB::table('mst_login_users')
+                ->where('user_name', 'president')
+                ->select('user_name as name', 'role_id as roles_id')
+                ->first();
+
+            $returnForwardUser = DB::table('mst_login_users')
+                ->where('user_name', 'supervisor')
+                ->select('user_name as name', 'role_id as roles_id')
+                ->first();
+        }
+
+        $user_entry = $applicant;
+        $workflows = $this->loadFormPWorkflows($applicant_id);
+        $queries = $this->loadFormPQueries($applicant_id, true);
+        $checklistState = $this->formPChecklistState($applicant);
+        $checklist = $checklistState['checklist'];
+        $checkedList_1 = $checklistState['checked'];
+        $verifyList = $checklistState['verify'];
+        $alterationPreview = $this->formPAlterationPreview($applicant, $workExperience);
+        $cc_digitization = (strtoupper(trim((string) ($applicant->appl_type ?? ''))) === 'D') ? $this->formPDigitizationRow((string) $applicant_id, (string) ($applicant->login_id ?? '')) : null;
+
+        // Determine view based on user role
+        $view = match ($staff->name) {
+            'Supervisor', 'President', 'Secretary' => 'admin.dashboard.formp.applicants_detail',
+            'Assistant Secretary'                  => 'admin.dashboard.formp.applicants_detail',
+
+            default                                => abort(403, 'Unauthorized'),
+        };
+
+        return view($view, compact('applicant', 'educationalQualifications', 'workExperience', 'uploadedPhoto', 'uploadedSign', 'documents', 'nextForwardUser', 'returnForwardUser', 'workflows', 'queries', 'user_entry', 'staff','institute_details', 'checklist', 'checkedList_1', 'verifyList', 'alterationPreview', 'cc_digitization'));
+    }
+
+    /**
+     * View completed Form P application in read-only mode (no action buttons).
+     */
+    public function view_completed_formp($applicant_id)
+    {
+        $staff = Auth::user();
+        if (!$staff) {
+            return abort(403, 'Unauthorized');
+        }
+
+        $bundle = $this->loadFormPAdminBundle($applicant_id);
+        $applicant = $bundle['applicant'];
+        if (! $applicant || strtoupper((string) ($applicant->app_status ?? '')) !== 'A') {
+            return abort(404, 'Applicant not found');
+        }
+
+        $educationalQualifications = $bundle['edu'];
+        $workExperience = $bundle['exp'];
+        $documents = $bundle['documents'];
+        $uploadedPhoto = $bundle['photo'];
+        $uploadedSign = $bundle['sign'];
+        $institute_details = $bundle['institutes'];
+
+        $user_entry = $applicant;
+        $workflows = $this->loadFormPWorkflows($applicant_id);
+        $queries = $this->loadFormPQueries($applicant_id, false);
+        $checklistState = $this->formPChecklistState($applicant);
+        $checklist = $checklistState['checklist'];
+        $checkedList_1 = $checklistState['checked'];
+        $verifyList = $checklistState['verify'];
+        $alterationPreview = $this->formPAlterationPreview($applicant, $workExperience);
+        $cc_digitization = (strtoupper(trim((string) ($applicant->appl_type ?? ''))) === 'D') ? $this->formPDigitizationRow((string) $applicant_id, (string) ($applicant->login_id ?? '')) : null;
+
+        return view('admin.dashboard.formp.applicants_detail_completed', compact(
+            'applicant',
+            'educationalQualifications',
+            'workExperience',
+            'uploadedPhoto',
+            'uploadedSign',
+            'documents',
+            'workflows',
+            'queries',
+            'user_entry',
+            'staff',
+            'institute_details',
+            'checklist',
+            'checkedList_1',
+            'verifyList',
+            'alterationPreview',
+            'cc_digitization'
         ));
     }
 
-    public function getContractorDetails($loginId, $tempAppId = null, $applicationId = null)
+    /**
+     * Forward Form P application to next role (`cc_workflow_formp` + `cc_form_p_meta`).
+     */
+    public function forwardApplicationformp(Request $request, $role)
     {
-        $query = Tnelb_CC_Digitization::where('login_id', $loginId);
+        $staff = Auth::user();
+        $staffID = Auth::user()->id;
 
-        if (! empty($applicationId)) {
-            $query->where('application_id', $applicationId);
-        } elseif (! empty($tempAppId)) {
-            $query->where('temp_app_id', $tempAppId);
-        } else {
-            $query->where('form_name', FormPSchema::FORM_NAME)
-                ->whereNull('application_id');
-        }
-
-        $row = $query->orderByDesc('id')->first();
-
-        if (! $row || $row->licence_no === null || $row->licence_no === '') {
-            return null;
-        }
-
-        return [
-            'cl_type' => $row->cl_type,
-            'licence_no' => $row->licence_no,
-            'contractor_name' => $row->contractor_name,
-        ];
-    }
-
-    public function fetchContractorDetails(Request $request)
-    {
-        if (! Auth::check()) {
-            return response()->json(['contractorDetails' => null], 401);
-        }
-
-        $contractorDetails = $this->getContractorDetails(
-            Auth::user()->login_id,
-            $request->query('temp_app_id'),
-            $request->query('application_id')
-        );
-
-        return response()->json([
-            'contractorDetails' => $contractorDetails,
-        ]);
-    }
-
-    public function storeDigitization(Request $request)
-    {
-        $request->merge([
-            'form_name' => FormPSchema::FORM_NAME,
-            'cert_name' => FormPSchema::LICENSE_NAME,
-        ]);
         $request->validate([
-            'ccnumber' => ['required', 'digits_between:1,6'],
-            // Date of First Issue / Validity From cannot be in the future (Validity To may be).
-            'fissue' => 'required|date|before_or_equal:today',
-            'from_date' => 'required|date|before_or_equal:today|after_or_equal:fissue',
-            // 'to_date' => 'required|date|after_or_equal:from_date',
-              'to_date' => [
-                    'required',
-                    'date',
-                    'after_or_equal:from_date',
-                    function ($attribute, $value, $fail) use ($request) {
-                        if (
-                            $request->filled('from_date') &&
-                            \Carbon\Carbon::parse($value)->gt(
-                                \Carbon\Carbon::parse($request->from_date)->addYears(4)
-                            )
-                        ) {
-                            $fail('Validity To date should not exceed 4 years from Validity From date.');
-                        }
-                    },
-                ],
-            'cc_doc' => 'required|mimes:pdf|max:250',
-            'cl_det' => 'nullable|in:yes,no',
-            'form_name' => 'required|in:P',
-            'cert_name' => 'required|in:P',
-        ], [
-            'ccnumber.required' => 'Certificate Number is required',
-            'ccnumber.digits_between' => 'Certificate Number must be 1 to 6 digits only (numbers only).',
-            'from_date.after_or_equal' => 'Date of First Issue must be less than or equal to Validity From date.',
-            'fissue.before_or_equal' => 'Date of First Issue cannot be a future date.',
-            'from_date.before_or_equal' => 'Validity From date cannot be a future date.',
+            'application_id' => 'required|string',
+            'processed_by'   => 'required|string',
+            'forwarded_to'   => 'required',
+            'role_id'        => 'required|integer',
+            'checkboxes'     => 'nullable|string',
+            'queryswitch'    => 'nullable|string',
+            'queryType'      => 'nullable|array',
+            'remarks'        => 'nullable|string',
         ]);
 
-        $toDate = Carbon::parse($request->to_date);
-        $allowedDate = $toDate->copy()->addYear();
-
-        if (Carbon::today()->gt($allowedDate)) {
+        $applicant = $this->findFormPApplication($request->application_id);
+        if (!$applicant) {
+            return response()->json(['status' => 'error', 'message' => 'Applicant not found.'], 404);
+        }
+        if (strtoupper(trim((string) ($applicant->app_status ?? $applicant->status ?? ''))) === 'QU') {
             return response()->json([
-                'errors' => [
-                    'to_date' => [
-                        'Validity To cannot be more than one year before today.',
-                    ],
-                ],
+                'status' => 'error',
+                'message' => 'This application was returned to the applicant. It cannot be forwarded until the applicant resubmits.',
             ], 422);
         }
 
-        $workingWithContractor = $request->cl_det === 'yes';
-
-        if ($workingWithContractor) {
-            $request->validate([
-                'cl_type' => 'required|in:EA,ESA',
-                'licence_no' => 'required|digits_between:1,5',
-                'contractor_name' => 'required|max:100',
-                'qc_doc' => 'required|mimes:pdf|max:250',
-            ]);
+        // A President "forward" used to set app_status A without issuing a certificate. Approval must go
+        // through approveApplicationformp, which issues the certificate and its PDF in one transaction.
+        if (RoleHelper::matches((string) ($staff->name ?? ''), 'President')) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'The President cannot approve a Form P application by forwarding it. Please use Approve, which issues the certificate.',
+            ], 422);
         }
 
-        $now = db_now();
-        $original_name = null;
-        $fileName = 'pending';
-        $qcFileName = null;
+        $checklistBlock = $this->formPChecklistIncompleteResponse($request, $applicant);
+        if ($checklistBlock) {
+            return $checklistBlock;
+        }
+        
 
-        $record = DB::transaction(function () use (
-            $request,
-            $now,
-            $workingWithContractor,
-            &$original_name,
-            &$fileName,
-            &$qcFileName
-        ) {
-            $qc = 0;
-            $qsc = 0;
-            $clType = $workingWithContractor ? $request->cl_type : null;
-            $licenceNo = $workingWithContractor ? $request->licence_no : null;
-            $contractorName = $workingWithContractor ? $request->contractor_name : null;
+        $queryTypeJson = $request->queryType && is_array($request->queryType) && count($request->queryType) > 0
+            ? json_encode($request->queryType) : null;
 
-            if ($clType === 'EA') {
-                $qc = 1;
-            } elseif ($clType === 'ESA') {
-                $qsc = 1;
+        $processed_by = match ($staff->name) {
+            'President'           => 'PR',
+            'Secretary'           => 'SE',
+            'Supervisor'          => 'S',
+            'Assistant Secretary' => 'AS',
+            default               => abort(403, 'Unauthorized'),
+        };
+
+        $query_status = ($request->queryswitch === 'Yes') ? 'P' : null;
+        $raised_by    = ($request->queryswitch === 'Yes') ? $processed_by : $staffID;
+
+        if ($processed_by === 'AS') {
+            $last_workflow = $this->latestFormPWorkflow($request->application_id);
+            if ($last_workflow && ($last_workflow->query_status ?? null) === 'P') {
+                $query_status = 'P';
+                $queries = $last_workflow->queries ?? null;
+                $queryTypeJson = is_array($queries) ? json_encode($queries) : $queries;
             }
+        }
 
-            $loginId = Auth::user()->login_id;
-            $postedTemp = trim((string) (
-                $request->input('cc_digitization_temp_id')
-                ?: $request->input('temp_app_id')
-                ?: ''
-            ));
-            $unlinked = Tnelb_CC_Digitization::where('login_id', $loginId)
-                ->where('form_name', FormPSchema::FORM_NAME)
-                ->whereNull('application_id');
-            $row = $postedTemp !== ''
-                ? (clone $unlinked)->where('temp_app_id', $postedTemp)->orderByDesc('id')->first()
-                : (clone $unlinked)->orderByDesc('id')->first();
+        $app_status_workflow = ($applicant->app_status ?? '') === 'RE' ? 'RF' : 'F';
+        $status = match ($staff->name) {
+            'President'           => 'A',
+            'Secretary'           => 'F',
+            'Supervisor'          => $app_status_workflow,
+            'Assistant Secretary' => 'F',
+            default               => 'F',
+        };
 
-            if (! $row) {
-                $row = Tnelb_CC_Digitization::create([
-                    'login_id' => $loginId,
-                    'temp_app_id' => 'TEMP'.date('Ymd').'0000',
-                    'form_name' => FormPSchema::FORM_NAME,
-                    'cert_name' => FormPSchema::LICENSE_NAME,
-                    'ccnumber' => $request->ccnumber,
-                    'fissue' => $request->fissue,
-                    'from_date' => $request->from_date,
-                    'to_date' => $request->to_date,
-                    'qc' => $qc,
-                    'qsc' => $qsc,
-                    'cl_type' => $clType,
-                    'licence_no' => $licenceNo,
-                    'contractor_name' => $contractorName,
-                    'cc_doc' => 'pending',
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                    'qc_det' => $workingWithContractor ? 1 : 0,
-                    'cc_type' => FormPSchema::LICENSE_NAME,
+        $this->saveFormPChecklist($request, $applicant);
+
+        $this->recordFormPWorkflow([
+            'application_id' => $request->application_id,
+            'appl_status'    => $app_status_workflow,
+            'processed_by'   => $processed_by,
+            'forwarded_to'   => $request->forwarded_to,
+            'role_id'        => $request->role_id,
+            'is_verified'    => $request->checkboxes ?? 'Yes',
+            'query_status'   => $query_status,
+            'remarks'        => $request->remarks,
+            'created_at'     => $this->dbNow,
+            'login_id'       => $staffID,
+            'queries'        => $queryTypeJson ? json_decode($queryTypeJson, true) : null,
+            'raised_by'      => $query_status === 'P' ? $raised_by : $processed_by,
+        ]);
+
+        $this->updateFormPApplication($request->application_id, [
+            'app_status'   => $status,
+            'processed_by' => $processed_by,
+            'updated_at'   => now(),
+        ]);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => "Application forwarded to {$role} successfully!",
+        ], 201);
+    }
+
+    /**
+     * Return Form P application to Supervisor.
+     */
+    public function returntoSupervisorformp(Request $request)
+    {
+        $staff = Auth::user();
+        $staffID = Auth::user()->id;
+
+        $request->validate([
+            'application_id' => 'required|string',
+            'return_by'      => 'required|string',
+            'forwarded_to'   => 'required',
+            'checkboxes'     => 'nullable|string',
+            'queryswitch'    => 'nullable|string',
+            'queryType'      => 'nullable|array',
+            'remarks'        => 'nullable|string',
+        ]);
+
+        $applicant = $this->findFormPApplication($request->application_id);
+        if (! $applicant) {
+            return response()->json(['status' => 'error', 'message' => 'Applicant not found.'], 404);
+        }
+
+        $this->saveFormPChecklist($request, $applicant);
+
+        $query_status = null;
+        $queryTypeJson = $request->queryType ? json_encode($request->queryType) : null;
+        if ($request->queryswitch === 'Yes' && !empty($request->queryType)) {
+            $query_status = 'P';
+        }
+
+        $processed_by = match ($staff->name) {
+            'President'           => 'PR',
+            'Secretary'           => 'SE',
+            'Assistant Secretary' => 'AS',
+            default               => abort(403, 'Unauthorized'),
+        };
+        $raised_by = ($request->queryswitch === 'Yes') ? $processed_by : $staffID;
+
+        $this->recordFormPWorkflow([
+            'application_id' => $request->application_id,
+            'appl_status'    => 'RE',
+            'processed_by'   => $request->return_by,
+            'forwarded_to'   => $request->forwarded_to,
+            'role_id'        => $staffID,
+            'is_verified'    => $request->checkboxes ?? 'Yes',
+            'query_status'   => $query_status,
+            'remarks'        => $request->remarks,
+            'created_at'     => $this->dbNow,
+            'login_id'       => $staffID,
+            'queries'        => $queryTypeJson ? json_decode($queryTypeJson, true) : null,
+            'raised_by'      => $query_status === 'P' ? $raised_by : '',
+        ]);
+
+        $this->updateFormPApplication($request->application_id, [
+            'app_status'   => 'RE',
+            'processed_by' => $processed_by,
+            'updated_at'   => $this->dbNow,
+        ]);
+
+        $role = DB::table('mst__roles')->where('id', $request->forwarded_to)->value('name');
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Application returned to ' . ($role ?? 'Supervisor') . ' successfully!',
+        ], 201);
+    }
+
+    /**
+     * Return Form P application back to the applicant with query.
+     */
+    public function returnToApplicantFormp(Request $request)
+    {
+        $staff = Auth::user();
+        $staffID = $staff?->id;
+
+        if (!$staff || !$staffID) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized.'], 401);
+        }
+
+        $request->validate([
+            'application_id'           => 'required|string',
+            'return_applicant_query'   => 'required|array|min:1',
+            'return_applicant_query.*' => 'required|string|max:255',
+            'remarks'                  => 'nullable|string|max:500',
+        ]);
+
+        $applicant = $this->findFormPApplication($request->application_id);
+
+        if (!$applicant) {
+            return response()->json(['status' => 'error', 'message' => 'Application not found.'], 404);
+        }
+
+        $processed_by = match ($staff->name) {
+            'President' => 'PR',
+            'Secretary' => 'SE',
+            default     => null,
+        };
+
+        if ($processed_by === null) {
+            return response()->json(['status' => 'error', 'message' => 'Only Secretary or President can return to applicant.'], 403);
+        }
+
+        $queryList     = $request->return_applicant_query;
+        $queryTypeJson = is_array($queryList) ? json_encode($queryList) : json_encode([$queryList]);
+        $remarks       = $request->remarks ?? '';
+
+        // Log return-to-applicant for audit
+        DB::table('tnelb_return_to_applicant_log')->insert([
+            'application_id'        => $request->application_id,
+            'returned_by_staff_id'  => $staffID,
+            'returned_by_role'      => $processed_by,
+            'returned_by_name'      => $staff->name ?? null,
+            'query_types'           => $queryTypeJson,
+            'remarks'               => $remarks,
+            'created_at'            => $this->dbNow,
+        ]);
+
+        $this->recordFormPWorkflow([
+            'application_id' => $request->application_id,
+            'appl_status'    => 'QU',
+            'processed_by'   => $processed_by,
+            'forwarded_to'   => null,
+            'role_id'        => $staff->roles_id,
+            'is_verified'    => 'Yes',
+            'query_status'   => 'P',
+            'remarks'        => $remarks,
+            'created_at'     => $this->dbNow,
+            'login_id'       => $staffID,
+            'queries'        => is_string($queryTypeJson) ? json_decode($queryTypeJson, true) : $queryTypeJson,
+            'raised_by'      => $processed_by,
+        ]);
+
+        // Store query for other views
+        DB::table('tnelb_query_applicable')->insert([
+            'application_id' => $request->application_id,
+            'query_type'     => $queryTypeJson,
+            'raised_by'      => $processed_by,
+            'query_status'   => 'P',
+            'created_at'     => $this->dbNow,
+        ]);
+
+        // Mark Form P app as under query (QU) for applicant
+        $this->updateFormPApplication($request->application_id, [
+            'app_status'   => 'QU',
+            'processed_by' => $processed_by,
+            'updated_at'   => $this->dbNow,
+        ]);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Application returned to applicant with query successfully!',
+        ], 201);
+    }
+
+    /**
+     * Submit corrections for a returned (QU) Form P application from the applicant side.
+     * Reuses the FormPController@update logic to save changes, then marks the application as resubmitted (RE),
+     * preserves payment_status, resolves queries, and adds a workflow entry.
+     */
+    public function submitReturnedApplicationFormP(Request $request, $appl_id)
+    {
+        if (!Auth::check()) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized.'], 401);
+        }
+
+        $app = $this->findFormPApplication($appl_id);
+        if (!$app) {
+            return response()->json(['status' => 'error', 'message' => 'Application not found.'], 404);
+        }
+
+        if ((string) trim($app->app_status) !== 'QU') {
+            return response()->json(['status' => 'error', 'message' => 'This Form P application is not under query.'], 400);
+        }
+
+        $loginId = session('login_id');
+        if (!$loginId || (string) $app->login_id !== (string) $loginId) {
+            return response()->json(['status' => 'error', 'message' => 'You can only submit corrections for your own application.'], 403);
+        }
+
+        // Ensure update() receives the correct application_id
+        $request->merge(['application_id' => $appl_id]);
+
+        /** @var \App\Http\Controllers\FormPController $userFormPController */
+        $userFormPController = app(\App\Http\Controllers\FormPController::class);
+
+        $queryReasonsForSubmit = [];
+        $returnLogRow = ReturnedApplicationEditScope::latestReturnLogRow($appl_id);
+        if ($returnLogRow) {
+            $queryReasonsForSubmit = ReturnedApplicationEditScope::parseQueryTypesJson($returnLogRow->query_types ?? null);
+        }
+        $returnedEditableSections = ReturnedApplicationEditScope::editableSectionsFromReasons($queryReasonsForSubmit);
+        $userFormPController->mergeReturnedPartialSubmitFromDb($request, $appl_id, $returnedEditableSections);
+
+        $response = $userFormPController->update($request);
+        $data = json_decode($response->getContent(), true);
+
+        if (isset($data['status']) && $data['status'] === 'success') {
+            // Preserve original payment_status and mark as resubmitted
+            $this->updateFormPApplication($appl_id, [
+                    'app_status'     => 'RE',
+                    'processed_by'   => 'AP',
+                    'updated_at'     => $this->dbNow,
+                    'payment_status' => $app->payment_status,
+                ]);
+
+            DB::table('tnelb_query_applicable')
+                ->where('application_id', $appl_id)
+                ->where('query_status', 'P')
+                ->update(['query_status' => 'R', 'updated_at' => $this->dbNow]);
+
+            $supervisorRoleId = DB::table('mst__staffs__tbls')
+                ->where('name', 'Supervisor')
+                ->value('roles_id');
+
+            if ($supervisorRoleId) {
+                $this->recordFormPWorkflow([
+                    'application_id' => $appl_id,
+                    'appl_status'    => 'RE',
+                    'processed_by'   => 'AP',
+                    'forwarded_to'   => $supervisorRoleId,
+                    'role_id'        => $supervisorRoleId,
+                    'is_verified'    => 'Yes',
+                    'query_status'   => null,
+                    'remarks'        => 'Resubmitted by applicant after query (Form P).',
+                    'queries'        => null,
+                    'raised_by'      => 'AP',
+                    'login_id'       => $loginId,
+                    'created_at'     => $this->dbNow,
                 ]);
             }
 
-            $temp_app_id = trim((string) ($row->temp_app_id ?? ''));
-            if ($temp_app_id === '' || preg_match('/TEMP\d{8}0000$/', $temp_app_id)) {
-                $temp_app_id = 'TEMP'.date('Ymd').str_pad((string) $row->id, 4, '0', STR_PAD_LEFT);
-            }
-            $digiDir = CompetencyDocumentSupport::digitizationUploadDirectory(FormPSchema::FORM_NAME);
-
-            if ($request->hasFile('cc_doc')) {
-                $file = $request->file('cc_doc');
-                $original_name = $file->getClientOriginalName();
-                $extension = $file->getClientOriginalExtension();
-                $fileName = $temp_app_id.'_'.time().'_'.$request->cert_name.'.'.$extension;
-                $fileName = $this->fileUpload->upload($file, $digiDir, $fileName);
-            } else {
-                $fileName = $row->cc_doc;
-                $original_name = $row->original_name;
-            }
-
-            if ($workingWithContractor && $request->hasFile('qc_doc')) {
-                $qcFile = $request->file('qc_doc');
-                $extension = $qcFile->getClientOriginalExtension();
-                $qcFileName = $temp_app_id.'_QC_'.time().'.'.$extension;
-                $qcFileName = $this->fileUpload->upload($qcFile, $digiDir, $qcFileName);
-            } elseif ($workingWithContractor) {
-                $qcFileName = $row->qc_doc;
-            }
-
-            $mapPayload = [
-                'application_id' => $request->input('application_id') ?: null,
-                'updated_at' => $now,
-                'temp_id' => $temp_app_id,
-                'cc_type' => FormPSchema::LICENSE_NAME,
-            ];
-            if (preg_match('/^\d+$/', (string) $request->ccnumber)) {
-                $mapPayload['old_cc_no'] = $request->ccnumber;
-            }
-            $existingMap = CC_Digitisation_Map::where('temp_id', $temp_app_id)->first();
-            if ($existingMap) {
-                $existingMap->update($mapPayload);
-            } else {
-                CC_Digitisation_Map::create(array_merge($mapPayload, ['created_at' => $now]));
-            }
-
-            $row->update([
-                'temp_app_id' => $temp_app_id,
-                'form_name' => FormPSchema::FORM_NAME,
-                'cert_name' => FormPSchema::LICENSE_NAME,
-                'ccnumber' => $request->ccnumber,
-                'fissue' => $request->fissue,
-                'from_date' => $request->from_date,
-                'to_date' => $request->to_date,
-                'qc' => $qc,
-                'qsc' => $qsc,
-                'cl_type' => $clType,
-                'licence_no' => $licenceNo,
-                'contractor_name' => $contractorName,
-                'cc_doc' => $fileName,
-                'original_name' => $original_name,
-                'qc_doc' => $qcFileName,
-                'qc_det' => $workingWithContractor ? 1 : 0,
-                'cc_type' => FormPSchema::LICENSE_NAME,
-                'updated_at' => $now,
-            ]);
-
-            return $row->fresh();
-        });
-
-        $contractorDetails = null;
-        if (! empty($record->licence_no)) {
-            $contractorDetails = [
-                'cl_type' => $record->cl_type,
-                'licence_no' => $record->licence_no,
-                'contractor_name' => $record->contractor_name,
-            ];
-        }
-
-        return response()->json([
-            'status' => 200,
-            'message' => 'Digitization details saved successfully.',
-            'temp_app_id' => $record->temp_app_id,
-            'digitization_id' => $record->id,
-            'contractorDetails' => $contractorDetails,
-        ]);
-    }
-
-    public function renew(string $appl_id)
-    {
-        return $this->renew_form_p($appl_id);
-    }
-
-    public function renew_form_p(string $appl_id)
-    {
-        
-        if (! Auth::check()) {
-            return redirect()->route('logout');
-        }
-
-        if (!$appl_id) {
-            return redirect()->route('dashboard')->with('error', 'Application ID is required.');
-        }
-
-        $original = CC_Forms_Meta::findByApplicationId($appl_id);
-        
-        if (! $original) {
-            return redirect()->route('dashboard')->with('error', 'Application not found.');
-        }
-
-        $loginId = Auth::user()->login_id;
-        if (strtoupper((string) ($original->appl_type ?? '')) === 'R') {
-            if (! empty($original->old_application)) {
-                return redirect()->route('renew_form_p', ['application_id' => $original->old_application]);
-            }
-
-            return redirect()->route('dashboard')->with('error', 'Invalid renewal application.');
-        }
-
-        if ((string) ($original->login_id ?? '') !== (string) $loginId) {
-            return redirect()->route('dashboard')->with('error', 'Unauthorized access.');
-        }
-
-        if (strtoupper((string) ($original->form_name ?? '')) !== 'P') {
-            return redirect()->route('dashboard')->with('error', 'Invalid form type for renewal.');
-        }
-        if (strtoupper((string) trim($original->app_status ?? '')) !== 'A') {
-            return redirect()->route('dashboard')->with('error', 'Only approved applications can be renewed.');
-        }
-        if (app(FormController::class)->renewalAlreadyInProgress((string) $appl_id, (string) $loginId)) {
-            return redirect()->route('dashboard')->with('error', 'A renewal application is already in progress for this certificate.');
-        }
-
-        $renewalDraft = $this->findFormPRenewalDraft((string) $appl_id, (string) $loginId);
-        $dataSourceId = $renewalDraft ? (string) $renewalDraft->application_id : (string) $appl_id;
-
-        $viewData = $this->loadFormPViewData($dataSourceId);
-        if ($viewData === []) {
-            return redirect()->route('dashboard')->with('error', 'Application not found.');
-        }
-        $this->markFormPRenewalInheritedRows(
-            $viewData,
-            (string) $appl_id,
-            $renewalDraft !== null && (string) $dataSourceId !== (string) $appl_id
-        );
-
-
-        if ($renewalDraft && !empty($appl_id) && (string) $dataSourceId !== (string) $appl_id) {
-            $parentPhoto = TnelbApplicantPhoto::where('application_id', $appl_id)->first();
-            if ($parentPhoto && !empty($parentPhoto->upload_path)) {
-                $currentPhoto = $viewData['applicant_photo'] ?? null;
-                if (!$currentPhoto || empty($currentPhoto->upload_path)) {
-                    $viewData['applicant_photo'] = $parentPhoto;
-                }
-            }
-
-            $parentSign = TnelbApplicantsSign::where('application_id', $appl_id)->first();
-            if ($parentSign && !empty($parentSign->uploaded_doc)) {
-                $currentSign = $viewData['applicant_sign'] ?? null;
-                if (!$currentSign || empty($currentSign->uploaded_doc)) {
-                    $viewData['applicant_sign'] = $parentSign;
-                }
-            }
-
-            $renewalForm = $viewData['application_details'] ?? null;
-            $parentForm = TnelbFormP::where('application_id', $appl_id)->first();
-            if ($renewalForm && $parentForm) {
-                if (empty($renewalForm->pan_doc) && !empty($parentForm->pan_doc)) {
-                    $renewalForm->pan_doc = $parentForm->pan_doc;
-                }
-                if (empty($renewalForm->applicant_email) && !empty($parentForm->applicant_email)) {
-                    $renewalForm->applicant_email = $parentForm->applicant_email;
-                }
-            }
-
-            $parentInstitutes = TnelbAppsInstitute::where('application_id', $appl_id)
-                ->where('institute_status', 1)
-                ->get();
-            $renewalInstitutes = $viewData['institutes'] ?? collect([]);
-            if ($renewalInstitutes->isNotEmpty() && $parentInstitutes->isNotEmpty()) {
-                $viewData['institutes'] = $renewalInstitutes->map(function ($institute) use ($parentInstitutes) {
-                    if (!empty($institute->upload_doc)) {
-                        return $institute;
-                    }
-                    $parentMatch = $parentInstitutes->first(function ($parent) use ($institute) {
-                        return trim((string) ($parent->institute_name_address ?? '')) === trim((string) ($institute->institute_name_address ?? ''));
-                    });
-                    if ($parentMatch && !empty($parentMatch->upload_doc)) {
-                        $institute->upload_doc = $parentMatch->upload_doc;
-                    }
-                    return $institute;
-                });
-            }
-        }
-
-        // Issued number lives on the approved parent (N/D/A), never on the unpaid R draft.
-        $issuedForRenew = $this->formPIssuedCertificateNo((string) $appl_id, $original);
-        if ($issuedForRenew !== '') {
-            if (! $viewData['license_details']) {
-                $viewData['license_details'] = (object) ['license_number' => $issuedForRenew];
-            } else {
-                $viewData['license_details']->license_number = $issuedForRenew;
-            }
-        }
-
-        $applicationid = $renewalDraft ? $renewalDraft->application_id : $appl_id;
-        $old_application_id = $appl_id;
-        $isRenewFormP = true;
-
-        $old_application = $appl_id;
-        $applicationid = $dataSourceId;
-
-
-        return view('user_login.renew-form-p', array_merge($viewData, compact(
-            'old_application',
-            'old_application_id',
-            'applicationid',
-            'isRenewFormP'
-        )));
-    }
-
-    public function store(Request $request)
-    {
-        return $this->persistViaFormController('store', $request);
-    }
-
-    public function saveDraft(Request $request)
-    {
-        $applicationId = trim((string) $request->input('application_id', ''));
-        if ($applicationId !== '') {
-            return $this->persistViaFormController('draft_submit', $request, $applicationId);
-        }
-
-        return $this->persistViaFormController('draft_submit', $request);
-    }
-
-    public function draftSubmit(Request $request, $id = null)
-    {
-        return $this->persistViaFormController('draft_submit', $request, $id);
-    }
-
-    public function draftUpdate(Request $request, $applicationId)
-    {
-        return $this->persistViaFormController('draft_update', $request, $applicationId);
-    }
-
-    public function draft_renewal_submit_p(Request $request, $id = null)
-    {
-        $request->merge(['appl_type' => 'R']);
-
-        return $this->persistViaFormController('draft_renewal_submit', $request, $id);
-    }
-
-    public function draftRenewalSubmit(Request $request, $id = null)
-    {
-        return $this->draft_renewal_submit_p($request, $id);
-    }
-
-    public function update(Request $request)
-    {
-        $id = trim((string) $request->input('application_id', ''));
-
-        return $this->persistViaFormController('update', $request, $id);
-    }
-
-    public function updateApplication(Request $request, $id)
-    {
-        return $this->persistViaFormController('update', $request, $id);
-    }
-
-    public function alterIndex(Request $request)
-    {
-        if (! Auth::check()) {
-            return redirect()->route('logout');
-        }
-
-        $request->merge(['form' => FormPSchema::FORM_NAME]);
-        $parentId = trim((string) $request->query('parent', ''));
-
-        if ($parentId === '') {
-            return view('user_login.alteration.form_p_launcher', [
-                'form_code' => FormPSchema::FORM_NAME,
-                'form_label' => self::FORM_LABEL,
-                'alterVerifyUrl' => route('form_p_alt.verify'),
-                'alterCertificatesUrl' => route('form_p_alt.certificates'),
+            return response()->json([
+                'status'        => 'success',
+                'message'       => 'Application Submitted',
+                'application_id'=> $appl_id,
+                'redirect'      => route('dashboard'),
             ]);
         }
 
-        if (! $this->alterationService->isLauncherVerifiedFor(FormPSchema::FORM_NAME, $parentId)
-            && ! $this->alterationService->hasAlterationDraftFor($parentId, (string) Auth::user()->login_id)) {
-            return redirect()
-                ->route('form_p_alt')
-                ->with('alteration_error', 'Please verify your certificate details first.');
-        }
-
-        $verify = $this->alterationService->verifyParentApplication(
-            $parentId,
-            (string) Auth::user()->login_id
-        );
-
-        if (! $verify['ok'] || ! FormPSchema::isFormP($verify['application']->form_name ?? '')) {
-            return redirect()
-                ->route('form_p_alt')
-                ->with('alteration_error', $verify['message'] ?? 'Invalid application.');
-        }
-
-        $viewData = $this->alterationService->buildAlterationFormViewData(
-            $verify['application'],
-            true
-        );
-        $this->decryptPanForDisplay($viewData['application_details']);
-        $viewData['institute_details'] = $this->alterationInstituteRows($viewData);
-        $viewData['alterStoreUrl'] = route('form_p_alt.store');
-        $viewData['alterDraftUrl'] = route('form_p_alt.draft');
-
-        return view('user_login.alteration.form_p', $viewData);
+        return $response;
     }
 
-    public function listCertificates(Request $request)
+    /**
+     * Reject Form P application.
+     */
+    public function rejectApplicationformp(Request $request)
     {
-        if (! Auth::check()) {
-            return response()->json(['status' => 'error', 'message' => 'Unauthorized.', 'certificates' => []], 401);
-        }
-
-        $loginId = (string) Auth::user()->login_id;
-        $certificates = $this->alterationService->listIssuedCertificatesForLogin($loginId, FormPSchema::FORM_NAME);
-
-        return response()->json([
-            'status' => 'success',
-            'form' => FormPSchema::FORM_NAME,
-            'certificates' => $certificates,
-        ]);
-    }
-
-    public function verifyParent(Request $request)
-    {
-        $request->merge(['form' => FormPSchema::FORM_NAME]);
         $request->validate([
-            'certificate_no' => 'required|string|max:80',
-            'date_of_issue' => 'required|date',
-            'valid_from' => 'required|date',
-            'valid_to' => 'required|date|after_or_equal:valid_from',
+            'application_id' => 'required|string',
+            'appl_status'    => 'required|string|in:RJ',
+            'action_by'       => 'required|string|max:255',
+            'login_id'        => 'required',
+            'reason'          => 'nullable|string',
         ]);
 
-        $certificateDetails = [
-            'certificate_no' => (string) $request->input('certificate_no'),
-            'date_of_issue' => $request->input('date_of_issue'),
-            'valid_from' => $request->input('valid_from'),
-            'valid_to' => $request->input('valid_to'),
-        ];
-
-        $verify = $this->alterationService->verifyLauncherRequest(
-            (string) Auth::user()->login_id,
-            FormPSchema::FORM_NAME,
-            $certificateDetails
-        );
-
-        if (! $verify['ok']) {
-            $status = ! empty($verify['certificate_not_found']) ? 'certificate_not_found' : 'error';
-
-            return response()->json([
-                'status' => $status,
-                'message' => $verify['message'] ?? 'Certificate Details Not Found.',
-            ], 422);
+        if (! $this->findFormPApplication($request->application_id)) {
+            return response()->json(['success' => false, 'message' => 'Applicant not found.'], 404);
         }
 
-        $applicationId = (string) $verify['application']->application_id;
-        $this->alterationService->markLauncherVerified(FormPSchema::FORM_NAME, $applicationId, $certificateDetails);
-
-        return response()->json([
-            'status' => 'success',
-            'message' => 'Certificate verified successfully.',
-            'application_id' => $applicationId,
-            'redirect_url' => route('form_p_alt', [
-                'parent' => $applicationId,
-                'form' => FormPSchema::FORM_NAME,
-            ]),
-        ]);
-    }
-
-    public function storeAlteration(Request $request)
-    {
-        $request->merge(['form' => FormPSchema::FORM_NAME]);
-        $request->validate([
-            'parent_application_id' => 'required|string|max:80',
-            'login_id' => 'required|string',
-            'alter_name' => 'nullable|in:0,1',
-            'alter_address' => 'nullable|in:0,1',
-            'alter_workexp' => 'nullable|in:0,1',
-            'name_alteration_proof' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:200',
-            'address_alteration_proof' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:200',
+        $this->recordFormPWorkflow([
+            'application_id' => $request->application_id,
+            'processed_by'   => $request->action_by,
+            'role_id'        => Auth::user()->roles_id,
+            'appl_status'    => $request->appl_status,
+            'remarks'        => $request->reason ?? '',
+            'created_at'     => $this->dbNow,
+            'login_id'       => $request->login_id,
         ]);
 
-        try {
-            $child = $this->alterationService->storeAlterationRequest($request);
-            if (! $this->childLooksLikeFormP($child)) {
-                throw new \RuntimeException('Alteration is not a Form P application.');
-            }
-
-            $this->persistAlterationInstitutes($request, $child);
-
-            return response()->json([
-                'status' => 'success',
-                'message' => 'Alteration request submitted successfully.',
-                'application_id' => $child->application_id,
-                'applicantName' => $child->applicant_name,
-                'form_name' => $child->form_name,
-                'licence_name' => $child->license_name ?? $child->certificate_name,
-                'type_of_apps' => 'Alteration',
-                'form_type' => 'ALTERATION',
-                'date_apps' => now()->format('d-m-Y'),
+        $this->updateFormPApplication($request->application_id, [
+                'app_status'   => $request->appl_status,
+                'updated_at'   => $this->dbNow,
             ]);
-        } catch (\Throwable $e) {
-            return response()->json([
-                'status' => 'error',
-                'message' => $e->getMessage() ?: 'Unable to submit alteration request.',
-            ], 422);
-        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Application rejected!',
+        ]);
     }
 
-    public function saveAlterationDraft(Request $request)
-    {
-        $request->merge(['form' => FormPSchema::FORM_NAME]);
-        $request->validate([
-            'parent_application_id' => 'required|string|max:80',
-            'login_id' => 'required|string',
-            'name_alteration_proof' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:200',
-            'address_alteration_proof' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:200',
-        ]);
 
-        try {
-            $child = $this->alterationService->saveAlterationDraft($request);
-            $this->alterationService->markLauncherVerifiedForParent(
-                FormPSchema::FORM_NAME,
-                (string) $request->input('parent_application_id')
+
+ // --------------------completed SA ---------------------------------
+    public function completed_formb()
+    {
+
+
+        $userRole = Auth::user()->roles_id;
+
+        // $assignedForms = DB::table('tnelb_eb_applications as ta')
+        // ->whereIn('ta.application_status', ['F', 'RF','A']) // Filter by status
+        // ->select('ta.*') // Select all columns from applicant_formA
+        // ->get();
+
+
+        // var_dump($assignedForms);die;
+
+        $workflows = DB::table('tnelb_eb_applications')
+            ->whereIn('application_status', ['F', 'RF', 'A'])
+            ->orderby('updated_at', 'DESC')
+            ->select('*')
+            ->get();
+
+         $applicationIds = $workflows->pluck('application_id');
+
+
+            $licenses = DB::table('cl_forma_lic')
+                ->whereIn('application_id', $applicationIds)
+                ->select('application_id', 'license_number')
+                ->get()
+                ->keyBy('application_id');
+
+            $renewalLicenses = DB::table('cl_forma_lic')
+                ->whereIn('application_id', $applicationIds)
+                ->select('application_id', 'license_number')
+                ->get()
+                ->keyBy('application_id');
+
+
+        return view('admin.supervisor.formb.completed_formb', compact('workflows',
+                'licenses',
+                'renewalLicenses'));
+    }
+    // -----------Auditor------------------
+
+      public function view_formb_pending()
+    {
+
+
+// dd('111');exit;
+        $userRole = Auth::user()->roles_id;
+
+
+
+        // ESA Applications Query
+        $unionQuery = DB::table('tnelb_eb_applications')
+            ->whereIn('application_status', ['F'])
+            ->whereIn('processed_by', ['S'])
+            ->select(
+                'application_id',
+                'form_name',
+                'application_status',
+                'processed_by',
+                'dt_submit',
+                DB::raw("'EB' as source_table")
             );
 
-            return response()->json([
-                'status' => 'success',
-                'message' => 'Alteration draft saved successfully.',
-                'application_id' => $child->application_id,
-            ]);
-        } catch (\Throwable $e) {
-            return response()->json([
-                'status' => 'error',
-                'message' => $e->getMessage() ?: 'Unable to save alteration draft.',
-            ], 422);
-        }
+        // Combine both queries
+
+
+        // Execute the union and order globally
+        $workflows = DB::query()
+            ->fromSub($unionQuery, 'combined')
+            ->orderBy('dt_submit', 'DESC')
+            ->get();
+
+
+
+        // Identify source (EA or ESA) using the alias we added
+        $sourceTable = $workflows->first()->source_table ?? null;
+
+
+        $workflows_esa = DB::table('tnelb_eb_applications')
+            ->whereIn('application_status', ['F'])
+            ->whereIn('processed_by', ['S'])
+            ->orderBy('dt_submit', 'DESC')
+            ->get();
+
+        // Load view based on type
+
+        return view('admin.auditor.formb.view_formb', compact('workflows_esa'));
+
     }
 
-    public function editApplication($appl_id)
+
+        // ------------secretary-------------------------
+
+     public function view_sec_formsa_completed(Request $request)
     {
-        if (!Auth::check()) {
-            return redirect()->route('logout');
+     $workflows = DB::table('tnelb_eb_applications as ta')
+        ->whereIn('ta.application_status', ['F','A', 'RE'])
+        ->orderByDesc('updated_at')
+            // ->where('ta.form_id', $formId)
+            ->select('ta.*')
+            ->get();
+        // $formId = $request->query('form_id');
+
+       // $workflows = DB::table('tnelb_eb_applications as ta')
+       //      ->whereIn('ta.processed_by', ['A', 'SPRE'])
+       //      ->orWhere('ta.application_status', 'RF')
+       //      // ->where('ta.form_id', $formId)
+       //      ->select('ta.*')
+       //      ->get();
+
+        return view('admin.secretary.formsa.view_completed_formsa', compact('workflows'));
+
+    }
+
+
+    public function view_sec_formb_pending(Request $request)
+    {
+
+        // return $type;
+
+      $workflows_esa = DB::table('tnelb_eb_applications as ta')
+            ->whereIn('ta.processed_by', ['AS', 'SPRE'])
+            // ->orWhere('ta.application_status', 'F')
+            ->orderByDesc('updated_at')
+            // ->where('ta.form_id', $formId)
+            ->select('ta.*')
+
+            ->get();
+
+    // $workflows_esa = DB::table('tnelb_eb_applications as ta')
+    //         ->whereIn('ta.processed_by', ['A', 'SPRE'])
+    //         ->orWhere('ta.application_status', 'F')
+    //         ->orderByDesc('updated_at')
+    //         // ->where('ta.form_id', $formId)
+    //         ->select('ta.*')
+
+    //         ->get();
+
+            // ---------------
+
+    //    $workflows = DB::table('tnelb_eb_applications as ta')
+    // ->where(function($q) {
+    //     $q->where('ta.processed_by', '=', 'A')
+    //       ->orWhereIn('ta.application_status', ['RF', 'F']);
+    // })
+    // ->orderby('updated_at', 'DESC')
+    // // ->where('ta.appl_type', '=', 'N')
+    // ->select('ta.*')
+    // ->get();
+
+        // $workflows = DB::table('tnelb_eb_applications as ta')
+        //     ->where('ta.processed_by', 'A')
+        //     ->orWhere('ta.application_status', 'RF')
+        //     // ->where('ta.form_id', $formId)
+        //     ->select('ta.*')
+        //     ->get();
+
+        // dd($workflows->first()->form_name);
+        // exit;
+
+
+    return view('admin.secretary.formb.view_pending_formb', compact('workflows_esa'));
+
+
+
+
+
+    }
+
+
+        public function view_sec_formb_completed(Request $request)
+    {
+     $workflows = DB::table('tnelb_eb_applications as ta')
+        ->whereIn('ta.application_status', ['F','A', 'RE'])
+        ->orderByDesc('updated_at')
+            // ->where('ta.form_id', $formId)
+            ->select('ta.*')
+            ->get();
+        // $formId = $request->query('form_id');
+
+       // $workflows = DB::table('tnelb_eb_applications as ta')
+       //      ->whereIn('ta.processed_by', ['A', 'SPRE'])
+       //      ->orWhere('ta.application_status', 'RF')
+       //      // ->where('ta.form_id', $formId)
+       //      ->select('ta.*')
+       //      ->get();
+
+       $applicationIds = $workflows->pluck('application_id');
+
+    // Fetch from both tables
+    $licenses = DB::table('cl_forma_lic')
+        ->whereIn('application_id', $applicationIds)
+        ->select('application_id', 'license_number')
+        ->get()
+        ->keyBy('application_id');
+
+    $renewalLicenses = DB::table('cl_forma_lic')
+        ->whereIn('application_id', $applicationIds)
+        ->select('application_id', 'license_number')
+        ->get()
+        ->keyBy('application_id');
+
+        return view('admin.secretary.formb.view_completed_formb', compact('workflows',
+        'licenses',
+        'renewalLicenses'));
+
+    }
+
+
+    // ---------------president----------------
+
+     public function president_completed_formb(Request $request)
+    {
+        // dd($request->application_id);
+        // exit;
+        // return $type;
+
+        $formId = $request->query('form_id');
+
+        $workflows = B_Application::whereIn('application_status', ['A', 'RF'])
+                ->where('processed_by', 'PR')
+                ->orderBy('updated_at', 'DESC')
+                ->get();
+
+                 $applicationIds = $workflows->pluck('application_id');
+
+    // Fetch from both tables
+    $licenses = DB::table('cl_forma_lic')
+        ->whereIn('application_id', $applicationIds)
+        ->select('application_id', 'license_number')
+        ->get()
+        ->keyBy('application_id');
+
+    $renewalLicenses = DB::table('cl_forma_lic')
+        ->whereIn('application_id', $applicationIds)
+        ->select('application_id', 'license_number')
+        ->get()
+        ->keyBy('application_id');
+
+        return view('admin.president.formb.formb_completed', compact( 'workflows',
+        'licenses',
+        'renewalLicenses'));
+
+    }
+
+        public function president_pending_formb(Request $request)
+    {
+
+
+        $formId = $request->query('form_id');
+
+
+        $workflows_esa = B_Application::whereIn('application_status', ['F', 'RF'])
+            ->whereIn('processed_by', ['SE'])
+            ->orderBy('updated_at', 'DESC')
+            ->get();
+
+
+            return view('admin.president.formb.formb_pendings', compact('workflows_esa'));
+
+    }
+
+
+    // ----------completed--------------
+
+     public function applicants_detail_formb_completed($applicant_id)
+    {
+        $returnForwardUser = null;
+
+        $staff = Auth::user();
+
+
+        if (!$staff || !$staff->roles_id) {
+            return abort(403, 'Unauthorized');
         }
-        if (!$appl_id) {
-            return redirect()->route('dashboard')->with('error', 'Application ID is required.');
+
+
+
+
+
+    $applicant = DB::table('tnelb_eb_applications')
+        ->leftJoin('payments', 'tnelb_eb_applications.application_id', '=', 'payments.application_id')
+        ->where('tnelb_eb_applications.application_id', $applicant_id)
+        ->where('payments.payment_status', 'success')
+        ->select(
+            'tnelb_eb_applications.*',
+                'payments.transaction_id',
+                'payments.payment_status',
+                'payments.amount',
+                'payments.payment_mode',
+                'payments.created_at as payment_date',
+                'payments.application_fee',
+                'payments.late_fee',
+
+        )->orderByDesc('dt_submit')
+        ->first();
+
+
+
+
+        $formname = $applicant->form_name;
+
+        $license_name = DB::table('mst_licences')->where('form_code', $formname)->first();
+
+
+
+        if (!$applicant) {
+            return abort(404, 'Applicant not found');
         }
 
-        $viewData = $this->loadFormPViewData((string) $appl_id);
-        if ($viewData === []) {
-            return redirect()->route('dashboard')->with('error', 'Application not found.');
+
+        if ($staff->name === "Supervisor") {
+
+            if ($applicant->application_status == 'RE') {
+                $nextForwardUser = DB::table('mst__staffs__tbls')
+                    ->where('name', 'Secretary')
+                    ->select('name', 'roles_id')
+                    ->first();
+            } else {
+                $nextForwardUser = DB::table('mst__staffs__tbls')
+                    ->where('name', 'Assistant Secretary')
+                    ->select('name', 'roles_id')
+                    ->first();
+            }
         }
 
-        $application_details = $viewData['application_details'];
-        if ((string) ($application_details->login_id ?? '') !== (string) Auth::user()->login_id) {
-            return redirect()->route('dashboard')->with('error', 'Unauthorized access.');
+        if ($staff->name === "Assistant Secretary") {
+            $nextForwardUser = DB::table('mst__staffs__tbls')
+                ->where('name', 'Secretary')
+                ->select('name', 'roles_id')
+                ->first();
+        }
+        if ($staff->name === "Secretary") {
+
+            $nextForwardUser = DB::table('mst__staffs__tbls')
+                ->where('name', 'President')
+                ->select('name', 'roles_id')
+                ->first();
+
+
+            $returnForwardUser = DB::table('mst__staffs__tbls')
+                ->where('name', 'Supervisor')
+                ->select('name', 'roles_id')
+                ->first();
         }
 
-        $applicationid = $appl_id;
-        $user = $this->formPUserPayload(Auth::user());
-        $appStatusRaw = strtoupper(trim((string) ($application_details->app_status ?? '')));
-        $legacyStatus = strtoupper(trim((string) ($application_details->status ?? '')));
-        $appStatus = ($appStatusRaw === 'QU' || $legacyStatus === 'QU')
-            ? 'QU'
-            : ($appStatusRaw !== '' ? $appStatusRaw : $legacyStatus);
-        $isReturnedRoute = request()->routeIs('edit_returned_application_p');
+        if ($staff->name === "President") {
 
-        $queries = collect();
-        $applType = strtoupper(trim((string) ($application_details->appl_type ?? '')));
-        $parentId = trim((string) ($application_details->old_application ?? ''));
-        $pay = strtoupper(trim((string) ($application_details->payment_status ?? '')));
-        $paidOrExempt = in_array($pay, ['Y', 'B', 'SUCCESS', 'PAID', 'S', 'PAYMENT'], true);
-        if (
-            ! $isReturnedRoute
-            && $appStatus !== 'QU'
-            && $applType === 'R'
-            && $parentId !== ''
-            && ! $paidOrExempt
-        ) {
-            return redirect()->route('renew_form_p', ['application_id' => $parentId]);
+            $nextForwardUser = DB::table('mst__staffs__tbls')
+                ->where('name', 'President')
+                ->select('name', 'roles_id')
+                ->first();
+
+            $returnForwardUser = DB::table('mst__staffs__tbls')
+                ->where('name', 'Supervisor')
+                ->select('name', 'roles_id')
+                ->first();
         }
 
-        $queryReasonsForValidation = [];
-        $returnRemarks = '';
-        $returnedEditableSections = [ReturnedApplicationEditScope::SECTION_FULL];
-        $returnedFormPSectionKeys = [];
-        $returnedIsPartialEdit = false;
 
-        if ($appStatus === 'QU' || $isReturnedRoute) {
-            $returnLogRow = ReturnedApplicationEditScope::latestReturnLogRow($appl_id);
-            if ($returnLogRow) {
-                $returnRemarks = trim((string) ($returnLogRow->remarks ?? ''));
-                $queryReasonsForValidation = ReturnedApplicationEditScope::parseQueryTypesJson($returnLogRow->query_types ?? null);
-                if ($queryReasonsForValidation !== [] || $returnRemarks !== '') {
-                    $queries = collect([
-                        (object) [
-                            'query_type' => json_encode($queryReasonsForValidation),
-                            'raised_by' => $returnLogRow->returned_by_role ?? null,
-                        ]
+
+        $cl_ownership_table = DB::table('cl_ownership_table')
+            ->where('application_id', $applicant_id)
+            ->orderBy('id', 'Desc')
+            ->where('proprietor_flag', '1')
+            ->get();
+
+
+         $staffdetails = DB::table('tnelb_applicant_cl_staffdetails')
+            ->where('application_id', $applicant_id)
+            ->orderBy('id')
+            ->get();
+
+        $showQcWarning = false;
+
+
+        $licence_name_validitystaff = MstLicence::where('form_code', $formname)->first();
+
+        if ($licence_name_validitystaff && $staffdetails->count() > 0) {
+
+            $today = Carbon::today()->toDateString();
+            $applType = trim($applicant->appl_type); // N or R
+
+            /* -----------------------------
+       Get fees validity
+    ------------------------------ */
+            $licence_validitystaff = FeesValidity::where('licence_id', $licence_name_validitystaff->id)
+                ->where('form_type', $applType === 'N' ? 'N' : 'R')
+                ->where('status', 1)
+                ->whereDate('validity_start_date', '<=', $today)
+                ->orderBy('validity_start_date', 'desc')
+                ->first();
+
+            if ($licence_validitystaff && $licence_validitystaff->validity) {
+
+                /* -----------------------------
+                Compare FIRST QC validity
+                ------------------------------ */
+                $firstQcValidity = Carbon::parse($staffdetails->first()->cc_validity);
+
+                // dd($staffdetails->first()->cc_validity);
+                // exit;
+
+
+
+                // Licence period (months)
+                $licencePeriodEnd = Carbon::now()->addMonths((int) $licence_validitystaff->validity);
+                // dd($licencePeriodEnd);
+                // exit;
+
+                if ($firstQcValidity->lt($licencePeriodEnd)) {
+                    $showQcWarning = true;
+                }
+            }
+        }
+
+
+
+
+
+        $staff = Auth::user();
+        if (!$staff || !$staff->roles_id) {
+            return abort(403, 'Unauthorized');
+        }
+
+
+        $user_entry = DB::table('tnelb_eb_applications')
+            ->where('application_id', $applicant_id)
+            ->select('*')
+
+        ->first();
+
+        $documents = DB::table('tnelb_applicant_doc_A')
+            ->where('application_id', $applicant_id)
+            ->select('*')
+
+            ->first();
+
+
+        $workflows = DB::table('tnelb_workflow_a')
+            ->leftjoin('tnelb_eb_applications', 'tnelb_workflow_a.application_id', '=', 'tnelb_eb_applications.application_id')
+            ->leftjoin('mst__roles', 'tnelb_workflow_a.forwarded_to', '=', 'mst__roles.id')
+            ->where('tnelb_workflow_a.application_id', $applicant_id)
+            ->select('tnelb_workflow_a.*', 'mst__roles.name', 'tnelb_eb_applications.form_name', 'tnelb_eb_applications.license_name')
+            ->orderBy('tnelb_workflow_a.id', 'desc')
+            ->get();
+
+        // var_dump($workflows);die;
+
+        $queries = DB::table('tnelb_query_applicable as qa')
+            ->leftJoin('tnelb_eb_applications as ta', 'qa.application_id', '=', 'ta.application_id')
+            ->where('qa.application_id', $applicant_id)
+            ->where('qa.query_status', 'P')
+            ->select('qa.*')
+            ->first() ?? null;
+
+        $showbankWarning = false;
+
+        $banksolvency = Tnelb_banksolvency_a::where('application_id', $applicant_id)->where('status', '1')->first();
+
+
+
+        $bankValidity = Carbon::parse($banksolvency->bank_validity);
+
+       $equiplist = Mst_equipment_tbl::where('equip_licence_name', 10)
+            ->where('status', 1)
+            ->orderBy('id')
+            ->get();
+
+            $equipmentlist = DB::table('equipmentforma_tbls')
+            // ->where('login_id', Auth::user()->login_id)
+            ->where('application_id', $applicant_id) // IMPORTANT
+            ->get();
+
+
+
+        // $view = match ($staff->name) {
+        //     'President'  => 'admin.dashboard.applicants_president_forma',
+        //     'Secretary'  => 'admin.dashboard.applicants_detail_sec_forma',
+        //     'Supervisor' => 'admin.dashboard.applicants_detail_forma',
+        //     // 'Supervisor2' => 'admin.dashboard.applicants_detail_supervisor',
+        //     'Accountant'    => 'admin.dashboard.applicants_detail_auditor_forma',
+
+        //     default      => abort(403, 'Unauthorized'),
+        // };
+
+
+
+                    $view = match ($staff->name) {
+                    'President'           => 'admin.completedappls.formb.applicants_formb_completed',
+                    'Secretary'           => 'admin.completedappls.formb.applicants_formb_completed',
+                    'Supervisor'          => 'admin.completedappls.formb.applicants_formb_completed',
+                    'Assistant Secretary' => 'admin.completedappls.formb.applicants_detail_auditor_formb_completed',
+
+                    default               => abort(403, 'Unauthorized'),
+                };
+
+
+        return view($view, compact(
+            'applicant',
+            'cl_ownership_table',
+            'staffdetails',
+            'showQcWarning',
+            'nextForwardUser',
+            'returnForwardUser',
+            'user_entry',
+            'workflows',
+            'queries',
+            'documents',
+            'banksolvency',
+            'equipmentlist',
+            'license_name',
+            'equiplist',
+            'equipmentlist',
+            'showbankWarning'
+        ));
+    }
+
+       // ---------------approve Form P application--------------------
+
+    public function approveApplicationformp(Request $request)
+    {
+
+        $request->validate([
+            'application_id' => 'required|string',
+            'processed_by' => 'required|string',
+            'remarks' => 'nullable|string',
+            'check_id' => 'nullable|array',
+            'checklists' => 'nullable|array',
+            'status' => 'nullable|array',
+        ]);
+
+        // Only the President approves (and so issues the certificate for) a Form P application.
+        $admin = Auth::guard('admin')->user();
+        if (! $admin || ! RoleHelper::matches((string) ($admin->name ?? ''), 'President')) {
+            return response()->json(['error' => 'Only the President can approve Form P applications.'], 403);
+        }
+
+        $application = $this->findFormPApplication($request->application_id);
+        if (! $application) {
+            return response()->json(['error' => 'Application not found.'], 404);
+        }
+
+        // Only an application pending with the President (forwarded F / RF, or PRE) can be approved.
+        $currentStatus = strtoupper(trim((string) ($application->app_status ?? $application->status ?? '')));
+        if (! in_array($currentStatus, self::FORM_P_PRESIDENT_PENDING_STATUSES, true)) {
+            return response()->json(['error' => 'Application already has a certificate issued'], 422);
+        }
+
+        // (W1) A new (N) or renewal (R) application must be paid before a certificate is issued.
+        // D (digitisation) and A (alteration) are not checked here (fee rules not confirmed).
+        $appl_type = strtoupper(trim((string) ($application->appl_type ?? 'N')));
+        if ($this->formPApprovalNeedsPayment($appl_type)
+            && ! FormPPaymentStatusRules::isPaid((string) ($application->payment_status ?? ''))) {
+            return response()->json(['error' => 'Payment has not been completed for this application.'], 422);
+        }
+
+        // The checklist stays editable up to the President: keep whatever the President saw/changed.
+        $this->saveFormPChecklist($request, $application);
+
+        $licenceId = (int) DB::table('mst_licences')->where('cert_licence_code', 'P')->value('id');
+        if ($licenceId <= 0) {
+            return response()->json(['error' => 'Licence configuration for Form P not found.'], 422);
+        }
+
+        $certTable = FormPSchema::CERT_TABLE;
+        $existingCcCert = Schema::hasTable($certTable)
+            ? DB::table($certTable)->where('application_id', $request->application_id)->first()
+            : null;
+
+        if ($appl_type === 'N' && $existingCcCert) {
+            return response()->json([
+                'error' => 'Licence already exists for this application ID, so it cannot be approved again.',
+            ], 422);
+        }
+        // (B4) A second guard here rejected N applications WITHOUT a certificate too ("Certificate not
+        // found ..."), so a new Form P application could never be approved. A new application has no
+        // certificate until this method issues one (final else-branch below), so that guard was removed.
+
+        DB::beginTransaction();
+        try {
+            // (W1) Re-read the application under a row lock so two concurrent approvals cannot both pass
+            // the status / payment checks above; the second one waits here and then sees status A.
+            $locked = $this->lockFormPApplication((string) $request->application_id);
+            if (! $locked) {
+                DB::rollBack();
+
+                return response()->json(['error' => 'Application not found.'], 404);
+            }
+            $lockedStatus = strtoupper(trim((string) ($locked->app_status ?? $locked->status ?? '')));
+            if (! in_array($lockedStatus, self::FORM_P_PRESIDENT_PENDING_STATUSES, true)) {
+                DB::rollBack();
+
+                return response()->json([
+                    'error' => 'This application already issued a certificate'], 422);
+            }
+            if ($this->formPApprovalNeedsPayment($appl_type)
+                && ! FormPPaymentStatusRules::isPaid((string) ($locked->payment_status ?? ''))) {
+                DB::rollBack();
+
+                return response()->json(['error' => 'Payment has not been completed for this application.'], 422);
+            }
+
+            $processed = match (Auth::user()->name) {
+                'President' => 'PR',
+                'Secretary' => 'SE',
+                default => 'SE',
+            };
+
+            $this->updateFormPApplication($request->application_id, [
+                'app_status' => 'A',
+                'processed_by' => $processed,
+                'updated_at' => now(),
+            ]);
+
+            $today = Carbon::today()->toDateString();
+
+            if($appl_type == 'N' || $appl_type == 'R') {
+               
+                $licenseperiod = DB::table('mst_fees_validity')
+                    ->where('licence_id', $licenceId)
+                    ->where('form_type', $appl_type)
+                    ->where('status', 1)
+                    ->whereDate('validity_start_date', '<=', $today)
+                    ->orderByDesc('validity_start_date')
+                    ->first();
+
+                if (! $licenseperiod) {
+                    // Do not leave the transaction (and the A status written above) open.
+                    DB::rollBack();
+
+                    return response()->json([
+                        'error' => 'No validity configuration found for Form P licence; defaulting to 0 months',
+                        'licence_id' => $licenceId,
+                        'form_type' => $appl_type,
                     ]);
                 }
             }
-            if ($queries->isEmpty()) {
-                $queries = DB::table('tnelb_query_applicable')
-                    ->where('application_id', $appl_id)
-                    ->where('query_status', 'P')
-                    ->orderByDesc('id')
-                    ->get();
-            }
-            $returnedEditableSections = ReturnedApplicationEditScope::editableSectionsFromReasons($queryReasonsForValidation);
-            $returnedFormPSectionKeys = $this->mapReturnedFormPSectionKeys($returnedEditableSections);
-            $returnedIsPartialEdit = $returnedFormPSectionKeys !== [];
+                
 
-            $isReturnedApplication = true;
-            $application_details->app_status = 'QU';
-            $viewData['application_details'] = $application_details;
-            // Each edu / exp row gets is_old_row (true = copied from the previous certificate; renewal only).
-            app(OldRowFlags::class)->markOldRows(
-                CC_Forms_Meta::findByApplicationId((string) $appl_id),
-                $viewData['edu_details'] ?? [],
-                $viewData['exp_details'] ?? []
-            );
+            $monthsToAdd = (int) ($licenseperiod->validity ?? 0);
 
-            return view('user_login.edit_returned_application_p', array_merge($viewData, compact(
-                'applicationid',
-                'user',
-                'queries',
-                'queryReasonsForValidation',
-                'returnRemarks',
-                'returnedEditableSections',
-                'returnedFormPSectionKeys',
-                'returnedIsPartialEdit',
-                'isReturnedApplication'
-            )));
-        }
+            $issuedAt = null;
+            $expiresAt = null;
+            $validFrom = null;
+            $newSerial = null;
+            $kept = $this->formPKeptCertificate($application, (string) $request->application_id, $appl_type);
 
-        $queries = DB::table('tnelb_query_applicable')
-            ->where('application_id', $appl_id)
-            ->where('query_status', 'P')
-            ->orderByDesc('id')
-            ->get();
+            
+            if ($appl_type === 'R') {
+                $baseExpiry = Carbon::parse($kept['expires_at']);
+                $issuedAt = $kept['issued_at'];
+                $newSerial = $kept['number'];
+                $validFrom = $baseExpiry->addDay()->format('Y-m-d');
+                $expiresAt = SupportCarbon::parse($validFrom)->copy()->addMonths($monthsToAdd)->subDay()->format('Y-m-d');
+                
+            } elseif ($appl_type === 'A') {
+                if ($kept['number'] === null) {
+                    throw new \RuntimeException('The existing certificate number was not found, so this application was not approved.');
+                }
+                $newSerial = $kept['number'];
+                $issuedAt = $kept['issued_at'] ?: now()->format('Y-m-d H:i:s');
+                $expiresAt = $kept['expires_at'] ?: now()->copy()->addMonths($monthsToAdd)->format('Y-m-d');
+            } elseif ($appl_type === 'D') {
 
-        return view('user_login.edit_application_p', array_merge($viewData, compact('applicationid', 'queries', 'user')));
-    }
-
-    public function mergeReturnedPartialSubmitFromDb(Request $request, string $applicationId, array $editableSections): void
-    {
-        if (ReturnedApplicationEditScope::isFullUnlock($editableSections)) {
-            return;
-        }
-
-        $form = CC_Forms_Meta::findByApplicationId($applicationId)
-            ?: TnelbFormP::where('application_id', $applicationId)->first();
-        if (! $form) {
-            return;
-        }
-
-        $editable = array_flip($editableSections);
-        if (! isset($editable[ReturnedApplicationEditScope::SECTION_APPLICANT])) {
-            ReturnedApplicationPayloadMerge::mergeFormPApplicantScalarsIntoRequest($request, $form);
-        }
-
-        if (! isset($editable[ReturnedApplicationEditScope::SECTION_EDUCATION])) {
-            $request->files->remove('education_document');
-            ReturnedApplicationPayloadMerge::mergeEducationArraysIntoRequest($request, $applicationId);
-            ReturnedApplicationPayloadMerge::mergeFormPInstituteArraysIntoRequest($request, $applicationId);
-            $request->files->remove('institute_document');
-        }
-
-        if (! isset($editable[ReturnedApplicationEditScope::SECTION_EXPERIENCE])) {
-            $request->files->remove('work_document');
-            $request->files->remove('work_relieving_letter');
-            ReturnedApplicationPayloadMerge::mergeExperienceArraysIntoRequest($request, $applicationId, 'P');
-        }
-
-        if (! isset($editable[ReturnedApplicationEditScope::SECTION_PHOTO])) {
-            $request->files->remove('upload_photo');
-        }
-        if (! isset($editable[ReturnedApplicationEditScope::SECTION_SIGNATURE])) {
-            $request->files->remove('upload_sign');
-        }
-        if (! isset($editable[ReturnedApplicationEditScope::SECTION_PAN_DOC])) {
-            $request->files->remove('pancard_doc');
-            $request->merge(['pancard_doc_removed' => '0']);
-        }
-    }
-
-    public function delete_institute(Request $request)
-    {
-        try {
-            $id = $request->input('inst_id');
-            $institute = TnelbAppsInstitute::find($id);
-            if (! $institute) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Institute record not found!',
-                ], 404);
-            }
-
-            // Only the logged-in applicant who owns the application this row belongs to may delete it.
-            // A row with no resolvable application / owner is refused (fail closed).
-            $owningApplicationId = trim((string) ($institute->application_id ?? ''));
-            $loginId = (string) (auth()->user()->login_id ?? '');
-            if ($owningApplicationId === ''
-                || ! app(ApplicationOwnerResolver::class)->isOwnedBy($owningApplicationId, $loginId)) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'You are not allowed to delete this record.',
-                ], 403);
-            }
-
-            $filePath = $institute->upload_doc ?? $institute->upload_document ?? null;
-            if (! empty($filePath)) {
-                $absolute = public_path($filePath);
-                if (is_file($absolute)) {
-                    unlink($absolute);
+            // dd('Digitization approval logic is not implemented yet. Please implement the logic for digitization approval.');exit;
+                $digitized = $this->formPDigitizationRow(
+                    (string) $request->application_id,
+                    (string) ($application->login_id ?? '')
+                );
+                $tempAppId = trim((string) ($digitized->temp_app_id ?? ''));
+                if ($tempAppId !== '' && trim((string) ($digitized->application_id ?? '')) === '') {
+                    app(CcDigitizationLinkService::class)->linkToApplication(
+                        $tempAppId,
+                        (string) $request->application_id,
+                        (string) ($application->login_id ?? '')
+                    );
+                }
+                $oldNumber = trim((string) ($digitized->ccnumber ?? $digitized->old_cc_no ?? ''));
+                if ($oldNumber === '' || $oldNumber === '0') {
+                    throw new \RuntimeException('The old certificate number was not found, so this digitisation was not approved.');
+                }
+                $issuedAt = $digitized->fissue ?? $digitized->from_date ?? now()->format('Y-m-d H:i:s');
+                $validFrom = $digitized->from_date ?? $issuedAt;
+                $expiresAt = $digitized->to_date ?? null;
+                if ($expiresAt === null || trim((string) $expiresAt) === '') {
+                    throw new \RuntimeException('The old certificate validity dates were not found, so this digitisation was not approved.');
+                }
+                $existingSerial = trim((string) ($existingCcCert->certificate_no ?? ''));
+                if ($existingSerial !== '' && strcasecmp($existingSerial, $oldNumber) !== 0) {
+                    $newSerial = $existingSerial;
+                } else {
+                    $newSerial = $this->nextFormPCertificateNumber();
+                }
+                $this->recordFormPDigitizationNewNumber(
+                    (string) $request->application_id,
+                    $oldNumber,
+                    $newSerial
+                );
+            } else {
+                $existingCc = Schema::hasTable($certTable)
+                    ? DB::table($certTable)->where('application_id', $request->application_id)->first()
+                    : null;
+                if ($existingCc) {
+                    $newSerial = $existingCc->certificate_no;
+                    $issuedAt = $existingCc->dateof_issue;
+                    $validFrom = $existingCc->valid_from ?? null;
+                    $expiresAt = $existingCc->valid_to;
+                } else {
+                    $newSerial = $this->nextFormPCertificateNumber();
+                    $issuedAt = now()->format('Y-m-d H:i:s');
+                    $expiresAt = now()->copy()->addMonths($monthsToAdd)->subDay()->format('Y-m-d');
                 }
             }
 
-            $institute->delete();
+            if ($appl_type === 'R' || $appl_type === 'D') {
+                // Unchanged: R and D always set $validFrom above.
+                $validFrom = $validFrom ?: $expiresAt;
+            } else {
+                // (F1) N / A: the certificate is valid from its issue date (as CompetencyCertificateService
+                // syncFromLegacyIssue does with `$validFrom ?? $issuedAt`), never from its expiry date.
+                $validFrom = $validFrom ?: (
+                    $issuedAt ? Carbon::parse((string) $issuedAt)->format('Y-m-d') : now()->format('Y-m-d')
+                );
+            }
+
+            app(CompetencyCertificateService::class)->issueOrUpdate('P', [
+                'application_id' => $request->application_id,
+                'certificate_no' => $newSerial,
+                'dateof_issue' => $issuedAt,
+                'valid_from' => $validFrom,
+                'valid_to' => $expiresAt,
+                'cert_status' => 'A',
+            ]);
+
+            $certFields = ['updated_at' => now()];
+            if (Schema::hasColumn(FormPSchema::META_TABLE, 'certificate_no')) {
+                $certFields['certificate_no'] = $newSerial;
+            }
+            if (Schema::hasColumn(FormPSchema::META_TABLE, 'license_number')) {
+                $certFields['license_number'] = $newSerial;
+            }
+            $this->updateFormPApplication($request->application_id, $certFields);
+
+            $this->recordFormPWorkflow([
+                'application_id' => $request->application_id,
+                'processed_by' => $request->processed_by,
+                'role_id' => Auth::user()->roles_id,
+                'appl_status' => 'A',
+                'remarks' => $request->remarks ?? 'No remarks provided',
+                'forwarded_to' => Auth::user()->roles_id,
+                'created_at' => now(),
+            ]);
+
+            $pdfApplicationId = (string) $request->application_id;
+            $licencePdf = app(LicensepdfController::class);
+            $pdfResponse = $licencePdf->generateLicensePDF($pdfApplicationId);
+            $pdfFailed = ! $pdfResponse instanceof \Symfony\Component\HttpFoundation\Response
+                || $pdfResponse->isRedirection()
+                || $pdfResponse->getStatusCode() >= 400;
+            if ($pdfFailed || ! $licencePdf->hasStoredLicencePdf($pdfApplicationId)) {
+                throw new \RuntimeException('The Certificate PDF was not saved, so the application was not approved.');
+            }
+
+            DB::commit();
+
+            $appId = $request->application_id;
+            $storedLicenceUrl = route('admin.licence.stored', ['application_id' => $appId]);
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'Institute record deleted successfully!',
-            ]);
-        } catch (\Throwable $e) {
+                'message' => $appl_type === 'R'
+                    ? 'Renewal approved till '.date('d/m/Y', strtotime((string) $expiresAt))
+                    : 'Certificate issued till '.date('d/m/Y', strtotime((string) $expiresAt)),
+                'certificate_number' => $newSerial,
+                'issued_at' => $issuedAt,
+                'expires_at' => $expiresAt,
+                'license_pdf_en_url' => $storedLicenceUrl,
+                'license_pdf_ta_url' => $storedLicenceUrl,
+                'license_pdf_storage_path' => null,
+            ], 200);
+        } catch (\Exception $e) {
+            DB::rollBack();
+
             return response()->json([
-                'status' => 'error',
-                'message' => 'Failed to delete institute record.',
+                'error' => 'Approval failed',
+                'msg' => $e->getMessage(),
             ], 500);
         }
     }
 
-    /**
-     * Map returned-edit section constants onto Form P blade `data-section-key` values.
-     *
-     * @param  list<string>  $editableSections
-     * @return list<string>
-     */
-    private function mapReturnedFormPSectionKeys(array $editableSections): array
+    private function findFormPApplication(string $applicationId): ?object
     {
-        if (ReturnedApplicationEditScope::isFullUnlock($editableSections)) {
-            return [];
+        return DB::table(FormPSchema::META_TABLE)->where('application_id', $applicationId)->first()
+            ?: DB::table('tnelb_form_p')->where('application_id', $applicationId)->first();
+    }
+
+    private function updateFormPApplication(string $applicationId, array $fields): void
+    {
+        foreach ([FormPSchema::META_TABLE, 'tnelb_form_p'] as $table) {
+            if (! Schema::hasTable($table)) {
+                continue;
+            }
+            if (! DB::table($table)->where('application_id', $applicationId)->exists()) {
+                continue;
+            }
+            $payload = [];
+            foreach ($fields as $col => $val) {
+                if (Schema::hasColumn($table, $col)) {
+                    $payload[$col] = $val;
+                }
+            }
+            if ($payload !== []) {
+                DB::table($table)->where('application_id', $applicationId)->update($payload);
+            }
+        }
+    }
+
+    private function recordFormPWorkflow(array $payload): void
+    {
+        $applicationId = (string) ($payload['application_id'] ?? '');
+        if ($applicationId !== '' && DB::table(FormPSchema::META_TABLE)->where('application_id', $applicationId)->exists()) {
+            app(CompetencyWorkflowService::class)->record(FormPSchema::WORKFLOW_TABLE, $payload);
+
+            return;
+        }
+        SupervisorModel::create($payload);
+    }
+
+    private function recordFormPDigitizationNewNumber(string $applicationId, string $oldNumber, string $newSerial): void
+    {
+        $now = now();
+        $updatedBy = Auth::user()->roles_id ?? 0;
+
+        if (Schema::hasTable('tnelb_cc_digitization')) {
+            $digiUpdate = ['updated_at' => $now];
+            if (Schema::hasColumn('tnelb_cc_digitization', 'new_cc_no')) {
+                $digiUpdate['new_cc_no'] = $newSerial;
+            }
+            DB::table('tnelb_cc_digitization')
+                ->where('application_id', $applicationId)
+                ->update($digiUpdate);
         }
 
-        $map = [
-            ReturnedApplicationEditScope::SECTION_APPLICANT => ['personal', 'contact'],
-            ReturnedApplicationEditScope::SECTION_EDUCATION => ['qualifications'],
-            ReturnedApplicationEditScope::SECTION_EXPERIENCE => ['qualifications'],
-            ReturnedApplicationEditScope::SECTION_PHOTO => ['uploads'],
-            ReturnedApplicationEditScope::SECTION_SIGNATURE => ['uploads'],
-            ReturnedApplicationEditScope::SECTION_PAN_DOC => ['uploads'],
+        if (! Schema::hasTable('cc_digitisation_map')) {
+            return;
+        }
+
+        $mapQuery = DB::table('cc_digitisation_map')->where('application_id', $applicationId);
+        $payload = ['updated_at' => $now];
+        if (Schema::hasColumn('cc_digitisation_map', 'new_cc_no')) {
+            $payload['new_cc_no'] = $newSerial;
+        }
+        if (Schema::hasColumn('cc_digitisation_map', 'updated_by')) {
+            $payload['updated_by'] = $updatedBy;
+        }
+
+        if ($mapQuery->exists()) {
+            $mapQuery->update($payload);
+
+            return;
+        }
+
+        $insert = [
+            'application_id' => $applicationId,
+            'created_at' => $now,
+            'updated_at' => $now,
         ];
-
-        $keys = [];
-        foreach ($editableSections as $section) {
-            foreach ($map[$section] ?? [] as $key) {
-                $keys[] = $key;
-            }
+        if (Schema::hasColumn('cc_digitisation_map', 'old_cc_no') && preg_match('/^\d+$/', $oldNumber)) {
+            $insert['old_cc_no'] = $oldNumber;
         }
-
-        return array_values(array_unique($keys));
+        if (Schema::hasColumn('cc_digitisation_map', 'new_cc_no')) {
+            $insert['new_cc_no'] = $newSerial;
+        }
+        if (Schema::hasColumn('cc_digitisation_map', 'cc_type')) {
+            $insert['cc_type'] = FormPSchema::LICENSE_NAME;
+        }
+        if (Schema::hasColumn('cc_digitisation_map', 'updated_by')) {
+            $insert['updated_by'] = $updatedBy;
+        }
+        DB::table('cc_digitisation_map')->insert($insert);
     }
 
-    /**
-     * @return array{user_id: mixed, salutation: mixed, applicant_name: string}
-     */
-    private function formPUserPayload($authUser): array
+    /** Applications whose approval requires a completed payment (W1). D and A are not enforced. */
+    private function formPApprovalNeedsPayment(string $applType): bool
     {
-        return [
-            'user_id' => $authUser->login_id,
-            'salutation' => $authUser->salutation,
-            'applicant_name' => trim((string) ($authUser->first_name.' '.$authUser->last_name)),
-        ];
+        return in_array($applType, ['N', 'R'], true);
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    protected function loadFormPViewData(string $appl_id): array
+    /** Re-read the application row with FOR UPDATE (meta table first, then legacy tnelb_form_p). Call inside a transaction. */
+    private function lockFormPApplication(string $applicationId): ?object
     {
-        $ccMeta = CC_Forms_Meta::findByApplicationId($appl_id);
-        $legacy = TnelbFormP::where('application_id', $appl_id)->first();
-        if (! $ccMeta && ! $legacy) {
-            return [];
+        $row = DB::table(FormPSchema::META_TABLE)->where('application_id', $applicationId)->lockForUpdate()->first();
+        if ($row) {
+            return $row;
         }
-        $hasCcMeta = $ccMeta !== null;
-        $application_details = $ccMeta;
-
-        if ($application_details) {
-            $application_details = (object) $application_details->toArray();
-            $application_details->license_name = $application_details->license_name
-                ?? $application_details->certificate_name
-                ?? FormPSchema::LICENSE_NAME;
-            $application_details->applicants_address = $application_details->applicants_address
-                ?? $application_details->applicant_address
-                ?? null;
-            $application_details->previously_number = $application_details->previously_number
-                ?? $application_details->previous_scc_no
-                ?? null;
-            $application_details->previously_date = $application_details->first_issue_date
-                ?? $application_details->previously_date
-                ?? null;
-            $application_details->id = $application_details->id ?? $application_details->app_id ?? null;
-            if ($legacy) {
-                $application_details->employer_detail = $application_details->employer_detail ?? $legacy->employer_detail;
-                $application_details->previously_date = $application_details->previously_date ?? $legacy->previously_date;
-            }
-            } else {
-            $application_details = $legacy;
-        }
-        // Saved structured address of the row that fills the form (renewal draft, parent, or edited row) for
-        // the applicant-address-fields partial; null when none (the partial parses applicants_address).
-        if (is_object($application_details)) {
-            $application_details->address_parts = $this->formPAddressPartsForDisplay($application_details);
-        }
-
-        $edu_details = CC_Education::where('application_id', $appl_id)
-            ->orderByDesc('year_of_passing')
-            ->get();
-        // Legacy edu only for old tnelb_form_p rows. CC apps stay on cc_edu (empty is valid).
-        if (! $hasCcMeta && $edu_details->isEmpty() && Schema::hasTable('tnelb_applicants_edu')) {
-            $edu_details = DB::table('tnelb_applicants_edu')
-                ->where('application_id', $appl_id)
-                ->orderBy('year_of_passing', 'desc')
-                ->get();
-        }
-        $edu_details = $edu_details->map(function ($edu) {
-            if (is_object($edu) && empty($edu->id) && ! empty($edu->edu_id)) {
-                $edu->id = $edu->edu_id;
-            }
-
-            return $edu;
-        });
-
-        $exp_details = CC_Experience::where('application_id', $appl_id)
-            ->orderBy('exp_id')
-            ->get();
-        // Work is optional on Form P. Do not fall back to tnelb_applicants_exp for CC applications.
-        if (! $hasCcMeta && $exp_details->isEmpty() && Schema::hasTable('tnelb_applicants_exp')) {
-            $expQuery = DB::table('tnelb_applicants_exp')->where('application_id', $appl_id);
-            if (Schema::hasColumn('tnelb_applicants_exp', 'exp_id')) {
-                $expQuery->orderBy('exp_id');
-            }
-            $exp_details = $expQuery->get();
-        }
-        $exp_details = $exp_details->map(function ($exp) {
-            if (! is_object($exp)) {
-                return $exp;
-            }
-            if (empty($exp->id) && ! empty($exp->exp_id)) {
-                $exp->id = $exp->exp_id;
-            }
-            if (empty($exp->upload_document) && ! empty($exp->support_document)) {
-                $exp->upload_document = $exp->support_document;
-            }
-            if (empty($exp->company_name) && ! empty($exp->org_name)) {
-                $exp->company_name = $exp->org_name;
-            }
-
-            return $exp;
-        });
-
-        $apps_doc = CC_Proof_doc::where('application_id', $appl_id)->get();
-        $certService = app(CompetencyCertificateService::class);
-        $license_details = $certService->asLicenseDetails($appl_id, 'P');
-        if (! $license_details) {
-            $license_details = DB::table('tnelb_license')->where('application_id', $appl_id)->first();
-        }
-
-        $proofService = app(FormSProofDocumentService::class);
-        $applicant_photo = $proofService->loadPhotoForView($appl_id)
-            ?: TnelbApplicantPhoto::where('application_id', $appl_id)->first();
-        $applicant_sign = $proofService->loadSignForView($appl_id)
-            ?: TnelbApplicantsSign::where('application_id', $appl_id)->first();
-        $proof_doc = $applicant_sign;
-
-        if (is_object($application_details)) {
-            $panPath = $proofService->resolveProofPath($appl_id, FormSProofDocumentService::PROOF_PAN);
-            if ($panPath) {
-                $application_details->pan_doc = $panPath;
-                $application_details->pancard_doc = $panPath;
-            }
-            $panNo = CC_Proof_doc::where('application_id', $appl_id)->where('proof_type', 'pan')->value('proof_no');
-            if (! empty($panNo) && empty($application_details->pancard)) {
-                $application_details->pancard = $panNo;
-            }
-        }
-
-        $institutes = Schema::hasTable('tnelb_applicant_institute')
-            ? TnelbAppsInstitute::where('application_id', $appl_id)
-                ->where(function ($q) {
-                    $q->where('institute_status', 1)->orWhereNull('institute_status');
-                })
-                ->get()
-                ->map(function ($row) {
-                    $row->from_date = calendar_date_ymd($row->from_date);
-                    $row->to_date = calendar_date_ymd($row->to_date);
-
-                    return $row;
-                })
-            : collect();
-
-        $application = $application_details;
-
-        return compact(
-            'application_details',
-            'application',
-            'edu_details',
-            'exp_details',
-            'apps_doc',
-            'license_details',
-            'applicant_photo',
-            'applicant_sign',
-            'proof_doc',
-            'institutes'
-        );
-    }
-
-    /**
-     * Saved parts (address_line1 ... pincode) in the partial's shape (line1 ... pincode); null when none are stored
-     * (legacy tnelb_form_p rows have no part columns). Mirrors FormController::normalizeCcMetaRowForEdit.
-     *
-     * @return array<string, string>|null
-     */
-    private function formPAddressPartsForDisplay(object $row): ?array
-    {
-        $attributes = $row instanceof \Illuminate\Database\Eloquent\Model ? $row->getAttributes() : (array) $row;
-        $savedParts = ApplicantAddressParts::payload($attributes);
-        if ($savedParts === []) {
+        if (! Schema::hasTable('tnelb_form_p')) {
             return null;
         }
 
-        return [
-            'line1' => (string) ($savedParts['address_line1'] ?? ''),
-            'line2' => (string) ($savedParts['address_line2'] ?? ''),
-            'city' => (string) ($savedParts['city'] ?? ''),
-            'state' => (string) ($savedParts['state'] ?? ''),
-            'district' => (string) ($savedParts['district'] ?? ''),
-            'pincode' => (string) ($savedParts['pincode'] ?? ''),
-        ];
+        return DB::table('tnelb_form_p')->where('application_id', $applicationId)->lockForUpdate()->first();
     }
 
-    private function findFormPRenewalDraft(string $parentId, string $loginId)
+    /**
+     * Must be called inside the approval transaction: on PostgreSQL a transaction-scoped advisory lock is
+     * taken so concurrent approvals generate (and insert) numbers one at a time; it is released on
+     * commit / rollback. Other drivers: no lock (no-op).
+     */
+    private function nextFormPCertificateNumber(): string
     {
-        $ccRows = DB::table(FormPSchema::META_TABLE)
-            ->where('old_application', $parentId)
-            ->where('appl_type', 'R')
-            ->where('login_id', $loginId)
-            ->orderByDesc('app_id')
-            ->get();
-        foreach ($ccRows as $cc) {
-            if ($this->formPRenewalDraftIsOpen($cc)) {
-                return $cc;
+        if (DB::connection()->getDriverName() === 'pgsql') {
+            DB::select('select pg_advisory_xact_lock(?::bigint)', [self::FORM_P_CERT_NUMBER_LOCK_KEY]);
+        }
+
+        $yearMonth = now()->format('Ym');
+        $like = 'CP'.$yearMonth.'%';
+        $lastSerial = null;
+        foreach ([
+            FormPSchema::CERT_TABLE => 'certificate_no',
+            FormPSchema::META_TABLE => 'certificate_no',
+        ] as $table => $column) {
+            if (! Schema::hasTable($table) || ! Schema::hasColumn($table, $column)) {
+                continue;
+            }
+            $value = DB::table($table)
+                ->where($column, 'LIKE', $like)
+                ->orderByDesc($column)
+                ->value($column);
+            if ($value !== null && ($lastSerial === null || strcmp((string) $value, (string) $lastSerial) > 0)) {
+                $lastSerial = $value;
+            }
+        }
+        $nextNumber = $lastSerial
+            ? str_pad((int) substr((string) $lastSerial, -5) + 1, 5, '0', STR_PAD_LEFT)
+            : '00001';
+
+        return 'CP'.$yearMonth.$nextNumber;
+    }
+
+    /**
+     * @return array{number: ?string, issued_at: mixed, expires_at: mixed}
+     */
+    private function formPKeptCertificate(object $application, string $applicationId, string $applType): array
+    {
+        $number = trim((string) ($application->certificate_no ?? ''));
+        $issuedAt = null;
+        $expiresAt = null;
+
+        if ($applType === 'D') {
+            $digitized = $this->formPDigitizationRow($applicationId, (string) ($application->login_id ?? ''));
+            if ($digitized) {
+                $digitizedNumber = trim((string) ($digitized->ccnumber ?? $digitized->old_cc_no ?? ''));
+                if ($digitizedNumber !== '') {
+                    $number = $digitizedNumber;
+                }
+                $issuedAt = $digitized->fissue ?? $digitized->from_date ?? null;
+                $expiresAt = $digitized->to_date ?? null;
             }
         }
 
-        $legacyRows = TnelbFormP::where('old_application', $parentId)
-            ->where('appl_type', 'R')
-            ->where('login_id', $loginId)
-            ->orderByDesc('id')
-            ->get();
-        foreach ($legacyRows as $legacy) {
-            if ($this->formPRenewalDraftIsOpen($legacy)) {
-                return $legacy;
+        $parentId = trim((string) ($application->old_application ?? ''));
+        if ($parentId !== '' && strcasecmp($parentId, $applicationId) !== 0) {
+
+            if ($number === '') {
+                $number = (string) ($this->formPIssuedNumber($parentId) ?? '');
+            }
+            if ($applType !== 'D') {
+                $issuedAt = $issuedAt ?: $this->formPCertificateIssuedAt($parentId);
+                $expiresAt = $expiresAt ?: $this->formPCertificateExpiry($parentId);
+            }
+        }
+
+        if ($number === '') {
+            $number = (string) ($this->formPIssuedNumber($applicationId) ?? '');
+        }
+        if (! $issuedAt) {
+            $issuedAt = $this->formPCertificateIssuedAt($applicationId);
+        }
+        if (! $expiresAt) {
+            $expiresAt = $this->formPCertificateExpiry($applicationId);
+        }   
+
+        return [
+            'number' => $number !== '' ? $number : null,
+            'issued_at' => $issuedAt,
+            'expires_at' => $expiresAt,
+        ];
+    }
+
+    private function formPDigitizationRow(string $applicationId, string $loginId = ''): ?object
+    {
+        $applicationId = trim($applicationId);
+        if ($applicationId !== '' && Schema::hasTable('tnelb_cc_digitization')) {
+            $row = DB::table('tnelb_cc_digitization')
+                ->where('application_id', $applicationId)
+                ->orderByDesc('id')
+                ->first();
+            if ($row) {
+                return $row;
+            }
+        }
+
+        $map = null;
+        if ($applicationId !== '' && Schema::hasTable('cc_digitisation_map')) {
+            $mapQuery = DB::table('cc_digitisation_map')->where('application_id', $applicationId);
+            if (Schema::hasColumn('cc_digitisation_map', 'm_id')) {
+                $mapQuery->orderByDesc('m_id');
+            } else {
+                $mapQuery->orderByDesc('id');
+            }
+            $map = $mapQuery->first();
+        }
+
+        $tempId = trim((string) ($map->temp_id ?? ''));
+        if ($tempId !== '' && Schema::hasTable('tnelb_cc_digitization')) {
+            $byTemp = DB::table('tnelb_cc_digitization')
+                ->where('temp_app_id', $tempId)
+                ->orderByDesc('id')
+                ->first();
+            if ($byTemp) {
+                return $byTemp;
+            }
+        }
+
+        $mapNumber = trim((string) ($map->old_cc_no ?? ''));
+        if ($mapNumber !== '' && $mapNumber !== '0') {
+            return (object) [
+                'ccnumber' => $mapNumber,
+                'fissue' => $map->fissue ?? null,
+                'from_date' => $map->from_date ?? null,
+                'to_date' => $map->to_date ?? null,
+            ];
+        }
+
+        $loginId = trim($loginId);
+        if ($loginId !== '' && Schema::hasTable('tnelb_cc_digitization')) {
+            $latest = DB::table('tnelb_cc_digitization')
+                ->where('login_id', $loginId)
+                ->where('form_name', FormPSchema::FORM_NAME)
+                ->where(function ($q) use ($applicationId) {
+                    if ($applicationId !== '') {
+                        $q->where('application_id', $applicationId);
+                    } else {
+                        $q->whereNull('application_id');
+                    }
+                })
+                ->orderByDesc('id')
+                ->first();
+            if ($latest) {
+                return $latest;
             }
         }
 
         return null;
     }
 
-    private function formPRenewalDraftIsOpen(object $row): bool
+    private function formPIssuedNumber(string $applicationId): ?string
     {
-        $pay = strtoupper(trim((string) ($row->payment_status ?? '')));
-        if (in_array($pay, ['Y', 'B', 'SUCCESS', 'PAID', 'S', 'PAYMENT'], true)) {
-            return false;
+        $applicationId = trim($applicationId);
+        if ($applicationId === '') {
+            return null;
         }
 
-        $status = strtoupper(trim((string) ($row->app_status ?? '')));
-        if (in_array($status, ['A', 'APPROVED', 'C', 'CANCELLED', 'R', 'REJECTED'], true)) {
-            return false;
+        $certTable = FormPSchema::CERT_TABLE;
+        $number = Schema::hasTable($certTable)
+            ? DB::table($certTable)->where('application_id', $applicationId)->value('certificate_no')
+            : null;
+        
+        if (! $number && Schema::hasTable('tnelb_license')) {
+            $number = DB::table('tnelb_license')->where('application_id', $applicationId)->value('license_number');
+        }
+        if (! $number && Schema::hasColumn(FormPSchema::META_TABLE, 'certificate_no')) {
+            $number = DB::table(FormPSchema::META_TABLE)->where('application_id', $applicationId)->value('certificate_no');
         }
 
-        return true;
+        $number = trim((string) $number);
+
+        return $number !== '' ? $number : null;
+    }
+
+    private function formPCertificateExpiry(string $applicationId): mixed
+    {
+        $applicationId = trim($applicationId);
+        if ($applicationId === '') {
+            return null;
+        }
+
+        $certTable = FormPSchema::CERT_TABLE;
+        $expiry = Schema::hasTable($certTable)
+            ? DB::table($certTable)->where('application_id', $applicationId)->value('valid_to')
+            : null;
+
+        return $expiry ?: null;
+    }
+
+    private function formPCertificateIssuedAt(string $applicationId): mixed
+    {
+        $applicationId = trim($applicationId);
+        if ($applicationId === '') {
+            return null;
+        }
+
+        $certTable = FormPSchema::CERT_TABLE;
+        $issued = Schema::hasTable($certTable)
+            ? DB::table($certTable)->where('application_id', $applicationId)->value('dateof_issue')
+            : null;
+
+        return $issued ?: null;
     }
 
     /**
-     * Lock only rows copied from the approved parent. New draft rows stay editable.
-     *
-     * @param  array<string, mixed>  $viewData
+     * @return array{
+     *     applicant: ?object,
+     *     edu: \Illuminate\Support\Collection,
+     *     exp: \Illuminate\Support\Collection,
+     *     documents: \Illuminate\Support\Collection,
+     *     photo: mixed,
+     *     sign: mixed,
+     *     institutes: \Illuminate\Support\Collection
+     * }
      */
-    private function markFormPRenewalInheritedRows(array &$viewData, string $parentId, bool $dataIsChild): void
+    private function loadFormPAdminBundle(string $applicantId): array
     {
-        $eduDetails = $viewData['edu_details'] ?? collect();
-        $parentEdu = $dataIsChild
-            ? CC_Education::where('application_id', $parentId)->get()
-            : collect();
-        foreach ($eduDetails as $edu) {
-            $edu->renew_inherited = ! $dataIsChild || $this->formPEducationMatchesParent($edu, $parentEdu);
+        $fromCc = true;
+        $applicant = DB::table(FormPSchema::META_TABLE)->where('application_id', $applicantId)->first();
+        if (! $applicant) {
+            $fromCc = false;
+            $applicant = DB::table('tnelb_form_p')->where('application_id', $applicantId)->first();
         }
 
-        $institutes = $viewData['institutes'] ?? collect();
-        $parentInstitutes = $dataIsChild && Schema::hasTable('tnelb_applicant_institute')
-            ? TnelbAppsInstitute::where('application_id', $parentId)
+        if ($applicant) {
+            $applicant->applicants_address = $applicant->applicants_address
+                ?? $applicant->applicant_address
+                ?? null;
+            $applicant->license_name = $applicant->license_name
+                ?? $applicant->certificate_name
+                ?? null;
+            $applicant->fathers_name = $applicant->fathers_name
+                ?? $applicant->father_name
+                ?? null;
+            $applicant->previously_number = $applicant->previously_number
+                ?? $applicant->previous_scc_no
+                ?? null;
+            $applicant->previously_date = $applicant->previously_date
+                ?? $applicant->first_issue_date
+                ?? $applicant->previously_valid_to
+                ?? $applicant->scc_to_date
+                ?? null;
+            $applicant->pancard = $applicant->pancard ?? $applicant->pan_no ?? $applicant->pan ?? null;
+            $applicant->pancard_doc = $applicant->pancard_doc ?? $applicant->pan_doc ?? null;
+            $applicant->pan_doc = $applicant->pan_doc ?? $applicant->pancard_doc ?? null;
+            $applicant->appl_type = $applicant->appl_type ?? $applicant->application_type ?? null;
+            $applicant->app_status = $applicant->app_status ?? $applicant->status ?? null;
+            $applicant->late_fees = $applicant->late_fees ?? $applicant->late_fee ?? null;
+            $applicant->late_months = $applicant->late_months ?? null;
+            $applicant->transaction_date = $applicant->transaction_date ?? null;
+            $applicant->transaction_id = $applicant->transaction_id ?? null;
+            $applicant->payment_mode = $applicant->payment_mode ?? null;
+            $applicant->payment_status = $applicant->payment_status ?? null;
+            $applicant->amount = $applicant->amount ?? $applicant->application_fee ?? null;
+            $employer = trim((string) ($applicant->employer_detail ?? $applicant->employer_name ?? ''));
+            if ($employer === '' && strtoupper(trim((string) ($applicant->appl_type ?? ''))) === 'A') {
+                $parentId = trim((string) ($applicant->old_application ?? ''));
+                if ($parentId !== '') {
+                    $employer = trim((string) (DB::table(FormPSchema::META_TABLE)
+                        ->where('application_id', $parentId)
+                        ->value('employer_detail') ?? ''));
+                    if ($employer === '' && Schema::hasTable('tnelb_form_p')) {
+                        $employer = trim((string) (DB::table('tnelb_form_p')
+                            ->where('application_id', $parentId)
+                            ->value('employer_detail') ?? ''));
+                    }
+                }
+            }
+            if ($employer !== '') {
+                $applicant->employer_detail = $employer;
+            }
+            if (Schema::hasTable('cc_payments')) {
+                $payQuery = DB::table('cc_payments')->where('application_id', $applicantId);
+                if (Schema::hasColumn('cc_payments', 'p_id')) {
+                    $payQuery->orderByDesc('p_id');
+                }
+                $pay = $payQuery->first();
+                if ($pay) {
+                    $applicant->transaction_id = $pay->transaction_id ?? $applicant->transaction_id;
+                    $applicant->transaction_date = $pay->transaction_date ?? $applicant->transaction_date;
+                    $applicant->payment_mode = $pay->payment_mode ?? $applicant->payment_mode;
+                    $applicant->late_fees = $pay->late_fee ?? $applicant->late_fees;
+                    $applicant->late_months = $pay->late_months ?? $applicant->late_months;
+                    $applicant->amount = $pay->amount_paid ?? $pay->application_fee ?? $applicant->amount;
+                    $paid = strtolower(trim((string) ($pay->payment_status ?? '')));
+                    if (in_array($paid, ['success', 'paid', 'payment', 'y'], true)) {
+                        $applicant->payment_status = 'Y';
+                    } elseif (trim((string) ($applicant->payment_status ?? '')) === '') {
+                        $applicant->payment_status = $pay->payment_status ?? null;
+                    }
+                }
+            }
+        }
+
+        $edu = collect();
+        $exp = collect();
+        $documents = collect();
+        $photo = null;
+        $sign = null;
+
+        if ($applicant && $fromCc) {
+            $edu = Schema::hasTable('cc_edu')
+                ? DB::table('cc_edu')->where('application_id', $applicantId)->orderByDesc('edu_id')->get()
+                : collect();
+            $exp = Schema::hasTable('cc_exp')
+                ? DB::table('cc_exp')->where('application_id', $applicantId)->get()
+                : collect();
+            $proofService = app(FormSProofDocumentService::class);
+            $photo = $proofService->loadPhotoForView($applicantId);
+            $sign = $proofService->loadSignForView($applicantId);
+            $documents = Schema::hasTable('cc_proof_doc')
+                ? DB::table('cc_proof_doc')->where('application_id', $applicantId)->get()
+                : collect();
+            foreach ($documents as $proof) {
+                $proofType = strtolower((string) ($proof->proof_type ?? ''));
+                $proofName = strtoupper((string) ($proof->proof_name ?? ''));
+                if ($proofType === 'pan' || $proofName === FormSProofDocumentService::PROOF_PAN) {
+                    if (! empty($proof->proof_no) && empty($applicant->pancard ?? null)) {
+                        $applicant->pancard = $proof->proof_no;
+                    }
+                    if (! empty($proof->proof_doc)) {
+                        $applicant->pan_doc = $proof->proof_doc;
+                        $applicant->pancard_doc = $proof->proof_doc;
+                    }
+                }
+            }
+            $panPath = $proofService->resolveProofPath($applicantId, FormSProofDocumentService::PROOF_PAN);
+            if ($panPath) {
+                $applicant->pan_doc = $panPath;
+                $applicant->pancard_doc = $panPath;
+            }
+        } elseif ($applicant) {
+            $edu = Schema::hasTable('tnelb_applicants_edu')
+                ? DB::table('tnelb_applicants_edu')->where('application_id', $applicantId)->get()
+                : collect();
+            $exp = Schema::hasTable('tnelb_applicants_exp')
+                ? DB::table('tnelb_applicants_exp')->where('application_id', $applicantId)->get()
+                : collect();
+            $photo = TnelbApplicantPhoto::where('application_id', $applicantId)->first();
+            $sign = TnelbApplicantsSign::where('application_id', $applicantId)->first();
+        }
+
+        $edu = $edu->map(function ($row) {
+            if (is_object($row) && empty($row->id) && ! empty($row->edu_id)) {
+                $row->id = $row->edu_id;
+            }
+
+            return $row;
+        });
+        $exp = $exp->map(function ($row) {
+            if (! is_object($row)) {
+                return $row;
+            }
+            if (empty($row->id) && ! empty($row->exp_id)) {
+                $row->id = $row->exp_id;
+            }
+            if (empty($row->upload_document) && ! empty($row->support_document)) {
+                $row->upload_document = $row->support_document;
+            }
+            if (empty($row->company_name) && ! empty($row->org_name)) {
+                $row->company_name = $row->org_name;
+            }
+
+            return $row;
+        });
+
+        $institutes = Schema::hasTable('tnelb_applicant_institute')
+            ? TnelbAppsInstitute::where('application_id', $applicantId)
                 ->where(function ($q) {
                     $q->where('institute_status', 1)->orWhereNull('institute_status');
                 })
                 ->get()
             : collect();
-        foreach ($institutes as $institute) {
-            $institute->renew_inherited = ! $dataIsChild || $this->formPInstituteMatchesParent($institute, $parentInstitutes);
-        }
 
-        $expDetails = $viewData['exp_details'] ?? collect();
-        $parentExp = $dataIsChild
-            ? CC_Experience::where('application_id', $parentId)->get()
-            : collect();
-        foreach ($expDetails as $exp) {
-            $exp->renew_inherited = ! $dataIsChild || $this->formPWorkMatchesParent($exp, $parentExp);
-        }
-    }
-
-    private function formPEducationMatchesParent(object $edu, $parentRows): bool
-    {
-        $level = strtoupper(trim((string) ($edu->educational_level ?? '')));
-        $institute = strtoupper(trim((string) ($edu->institute_name ?? '')));
-        foreach ($parentRows as $parent) {
-            if (
-                strtoupper(trim((string) ($parent->educational_level ?? ''))) === $level
-                && strtoupper(trim((string) ($parent->institute_name ?? ''))) === $institute
-            ) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private function formPInstituteMatchesParent(object $institute, $parentRows): bool
-    {
-        $name = strtoupper(trim((string) ($institute->institute_name_address ?? '')));
-        $from = calendar_date_ymd($institute->from_date ?? null);
-        $to = calendar_date_ymd($institute->to_date ?? null);
-        foreach ($parentRows as $parent) {
-            if (
-                strtoupper(trim((string) ($parent->institute_name_address ?? ''))) === $name
-                && calendar_date_ymd($parent->from_date ?? null) === $from
-                && calendar_date_ymd($parent->to_date ?? null) === $to
-            ) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private function formPWorkMatchesParent(object $exp, $parentRows): bool
-    {
-        $org = strtoupper(trim((string) ($exp->org_name ?? $exp->company_name ?? $exp->emp_cate ?? '')));
-        $designation = strtoupper(trim((string) ($exp->designation ?? '')));
-        $from = calendar_date_ymd($exp->from_date ?? null);
-        foreach ($parentRows as $parent) {
-            $parentOrg = strtoupper(trim((string) ($parent->org_name ?? $parent->company_name ?? $parent->emp_cate ?? '')));
-            if (
-                $parentOrg === $org
-                && strtoupper(trim((string) ($parent->designation ?? ''))) === $designation
-                && calendar_date_ymd($parent->from_date ?? null) === $from
-            ) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private function persistViaFormController(string $method, Request $request, ...$args)
-    {
-        $months = (array) $request->input('month_of_passing', []);
-        $altMonths = (array) $request->input('month_passing', []);
-        if ($altMonths !== []) {
-            foreach ($altMonths as $key => $value) {
-                if (! isset($months[$key]) || $months[$key] === null || $months[$key] === '') {
-                    $months[$key] = $value;
-                }
-            }
-            $request->merge(['month_of_passing' => $months]);
-        }
-
-        $request->attributes->set('form_p_persist_method', $method);
-        $this->lockFormPPersistIdentity($request, ...$args);
-
-        $request->merge([
-            'form_name' => FormPSchema::FORM_NAME,
-            'license_name' => FormPSchema::LICENSE_NAME,
-            'form_id' => FormPSchema::FORM_ID,
-        ]);
-        $this->fillFormPRenewalLicenseNumber($request, ...$args);
-        $request->attributes->set(FormPSchema::VIA_CONTROLLER_ATTR, true);
-
-        if ($reject = $this->rejectIfFormPDigitizationCaptureMissing($request)) {
-            return $reject;
-        }
-
-        DB::beginTransaction();
-        try {
-            $response = app(FormController::class)->{$method}($request, ...$args);
-            $response = $this->afterPersistSaveInstitutes($request, $response);
-            if ($this->persistResponseFailed($response)) {
-                DB::rollBack();
-
-                return $response;
-            }
-            DB::commit();
-
-            return $response;
-        } catch (\Throwable $e) {
-            DB::rollBack();
-            throw $e;
-        }
-    }
-
-    private function lockFormPPersistIdentity(Request $request, ...$args): void
-    {
-        $applicationId = trim((string) (
-            $request->input('application_id')
-            ?: ($args[0] ?? '')
-        ));
-        $existing = null;
-        if ($applicationId !== '') {
-            $existing = CC_Forms_Meta::findByApplicationId($applicationId, FormPSchema::FORM_NAME)
-                ?: TnelbFormP::where('application_id', $applicationId)->first();
-        }
-
-        $posted = strtoupper(trim((string) $request->input('appl_type', '')));
-        $stored = strtoupper(trim((string) ($existing->appl_type ?? '')));
-        $persistMethod = (string) $request->attributes->get('form_p_persist_method', '');
-        $isRenewalPersist = in_array($persistMethod, ['draft_renewal_submit', 'draftRenewalSubmit'], true);
-
-        $merge = [];
-        if ($isRenewalPersist) {
-            $applType = 'R';
-            $parentId = trim((string) $request->input('old_application', ''));
-            if ($parentId === '' && $stored !== 'R' && $applicationId !== '') {
-                $parentId = $applicationId;
-            }
-            if ($parentId !== '' && ! $request->filled('old_application')) {
-                $merge['old_application'] = $parentId;
-            }
-        } elseif (in_array($stored, ['D', 'R', 'A'], true)) {
-            $applType = $stored;
-        } elseif ($posted !== '') {
-            $applType = $posted;
-        } else {
-            $applType = $stored;
-        }
-
-        if ($applType !== '') {
-            $merge['appl_type'] = $applType;
-        }
-        if ($applicationId !== '' && ! $request->filled('application_id')) {
-            $merge['application_id'] = $applicationId;
-        }
-        if ($merge !== []) {
-            $request->merge($merge);
-        }
+        return [
+            'applicant' => $applicant,
+            'edu' => $edu,
+            'exp' => $exp,
+            'documents' => $documents,
+            'photo' => $photo,
+            'sign' => $sign,
+            'institutes' => $institutes,
+        ];
     }
 
     /**
-     * Current issued Form P certificate number for the approved application (parent on renewal).
+     * @param  \Illuminate\Support\Collection<int, object>  $workExperience
+     * @return array{
+     *     is_alteration: bool,
+     *     name_altered: bool,
+     *     address_altered: bool,
+     *     previous_name: string,
+     *     previous_address: string,
+     *     name_proof_url: ?string,
+     *     address_proof_url: ?string,
+     *     has_altered_work: bool,
+     *     has_proofs: bool
+     * }
      */
-    private function formPIssuedCertificateNo(string $applicationId, $meta = null): string
+    private function formPAlterationPreview(object $applicant, $workExperience): array
     {
-        $applicationId = trim($applicationId);
-        if ($applicationId === '') {
-            return '';
+        $empty = [
+            'is_alteration' => false,
+            'name_altered' => false,
+            'address_altered' => false,
+            'previous_name' => '',
+            'previous_address' => '',
+            'name_proof_url' => null,
+            'address_proof_url' => null,
+            'has_altered_work' => false,
+            'has_proofs' => false,
+        ];
+        if (strtoupper((string) ($applicant->appl_type ?? '')) !== 'A') {
+            return $empty;
         }
 
-        $certService = app(CompetencyCertificateService::class);
-        foreach ([
-            $certService->asLicenseDetails($applicationId, FormPSchema::FORM_NAME),
-            $certService->asWorkflowLicense($applicationId, FormPSchema::FORM_NAME),
-        ] as $cert) {
-            $number = trim((string) ($cert->license_number ?? $cert->certificate_no ?? ''));
-            if ($number !== '' && $number !== '0') {
-                return $number;
+        $meta = CC_Forms_Meta::findByApplicationId((string) ($applicant->application_id ?? ''));
+        if (! $meta instanceof CC_CompetencyMeta) {
+            return $empty;
+        }
+
+        $rows = $workExperience instanceof \Illuminate\Support\Collection
+            ? $workExperience
+            : collect($workExperience);
+
+        return app(CompetencyDocumentReviewService::class)->previewAlterationContext($meta, $rows);
+    }
+
+    /**
+     * @return array{checklist: \Illuminate\Support\Collection, checked: array<int|string, int>, verify: array<int|string, int>}
+     */
+    private function formPChecklistState(object $applicant): array
+    {
+        $licenceCode = trim((string) ($applicant->certificate_name ?: FormPSchema::LICENSE_NAME));
+        $certificateName = trim((string) ($applicant->certificate_name ?: $licenceCode));
+        $applType = strtoupper(trim((string) ($applicant->appl_type ?? 'N')));
+
+        $checklist = collect();
+        if (Schema::hasTable('mst_checklists') && Schema::hasTable('mst_licences')) {
+            $checklist = DB::table('mst_checklists as mc')
+                ->join('mst_licences as ml', 'ml.id', '=', 'mc.cert_license_id')
+                ->where('ml.cert_licence_code', $licenceCode)
+                ->where('mc.appl_type', $applType)
+                ->where('mc.status', 1)
+                ->select('mc.*', 'ml.licence_name', 'ml.cert_licence_code')
+                ->get();
+        }
+
+        $checked = [];
+        $verify = [];
+        $existing = CC_Checklist_applicant::where('applicant_id', $applicant->application_id)
+            ->where('certificate_name', $certificateName)
+            ->first();
+        if ($existing && $existing->checklist_json) {
+            $json = json_decode($existing->checklist_json, true);
+            if (is_array($json)) {
+                foreach ($json as $row) {
+                    if (! is_array($row) || ! isset($row['id'])) {
+                        continue;
+                    }
+                    $checked[$row['id']] = (int) ($row['checked'] ?? 0);
+                    $verify[$row['id']] = (int) ($row['verify'] ?? 1);
+                }
             }
         }
 
-        $meta = $meta ?: CC_Forms_Meta::findByApplicationId($applicationId, FormPSchema::FORM_NAME);
-        foreach ([
-            $meta->certificate_no ?? null,
-            $meta->license_number ?? null,
-            $meta->wcc_no ?? null,
-        ] as $candidate) {
-            $number = trim((string) ($candidate ?? ''));
-            if ($number !== '' && $number !== '0') {
-                return $number;
+        return [
+            'checklist' => $checklist,
+            'checked' => $checked,
+            'verify' => $verify,
+        ];
+    }
+
+    private function formPChecklistIncompleteResponse(Request $request, object $applicant): ?\Illuminate\Http\JsonResponse
+    {
+        $items = $this->formPChecklistState($applicant)['checklist'];
+        if ($items->isEmpty()) {
+            return null;
+        }
+
+        $posted = $request->input('checklists', []);
+        if (! is_array($posted)) {
+            $posted = [];
+        }
+
+        foreach ($items as $item) {
+            $id = (string) ($item->id ?? '');
+            if ($id === '') {
+                continue;
+            }
+            $checked = (int) ($posted[$id] ?? $posted[(int) $id] ?? 0);
+            if ($checked !== 1) {
+                $message = 'Please check all checklist items before forwarding the application.';
+
+                return response()->json([
+                    'status' => 'error',
+                    'message' => $message,
+                    'error' => $message,
+                ], 422);
             }
         }
 
-        if (Schema::hasTable('tnelb_license')) {
-            $number = trim((string) (DB::table('tnelb_license')->where('application_id', $applicationId)->value('license_number') ?? ''));
-            if ($number !== '' && $number !== '0') {
-                return $number;
+        return null;
+    }
+
+    private function saveFormPChecklist(Request $request, object $applicant): void
+    {
+        $checkIds = $request->input('check_id');
+        if (! is_array($checkIds) || $checkIds === []) {
+            return;
+        }
+
+        $checks = $request->input('checklists', []);
+        $statuses = $request->input('status', []);
+        $checklistData = [];
+        foreach ($checkIds as $id => $checkId) {
+            $checklistData[] = [
+                'id' => $checkId,
+                'checked' => (int) (is_array($checks) ? ($checks[$id] ?? 0) : 0),
+                'verify' => (int) (is_array($statuses) ? ($statuses[$id] ?? 0) : 0),
+            ];
+        }
+
+        $certificateName = trim((string) ($applicant->certificate_name ?: ($applicant->license_name ?: FormPSchema::LICENSE_NAME)));
+        $existing = CC_Checklist_applicant::where('applicant_id', $request->application_id)
+            ->where('certificate_name', $certificateName)
+            ->first();
+
+        if ($existing) {
+            $existing->update([
+                'checklist_json' => json_encode($checklistData),
+                'updated_by' => Auth::id(),
+            ]);
+
+            return;
+        }
+
+        $licenceId = Schema::hasTable('mst_licences')
+            ? DB::table('mst_licences')->where('cert_licence_code', $certificateName)->value('id')
+            : null;
+
+        CC_Checklist_applicant::create([
+            'login_id' => Auth::id(),
+            'applicant_id' => $request->application_id,
+            'cert_license_id' => $licenceId ?: ($applicant->app_id ?? null),
+            'certificate_name' => $certificateName,
+            'checklist_json' => json_encode($checklistData),
+            'updated_by' => Auth::id(),
+        ]);
+    }
+
+    private function loadFormPWorkflows(string $applicationId)
+    {
+        if (Schema::hasTable(FormPSchema::WORKFLOW_TABLE)) {
+            $workflows = app(CompetencyWorkflowService::class)->queryWithReturnApplicantLog(
+                $applicationId,
+                FormPSchema::WORKFLOW_TABLE,
+                FormPSchema::META_TABLE
+            );
+            if ($workflows->isNotEmpty()) {
+                return $workflows
+                    ->map(fn ($row) => $this->attachFormPWorkflowForwardedName($row))
+                    ->values();
+            }
+        }
+
+        return Schema::hasTable('tnelb_workflow')
+            ? DB::table('tnelb_workflow')->where('application_id', $applicationId)->orderByDesc('id')->get()
+            : collect();
+    }
+
+    private function attachFormPWorkflowForwardedName(object $row): object
+    {
+        $label = trim((string) (data_get($row, 'role_name') ?: data_get($row, 'name') ?: ''));
+        if ($label === '') {
+            $label = $this->formPRoleLabelFromForwardedTo(
+                data_get($row, 'forwarded_to'),
+                data_get($row, 'role_id')
+            );
+        }
+        $row->name = $label;
+        $row->role_name = $label !== '' ? $label : data_get($row, 'role_name');
+
+        return $row;
+    }
+
+    private function formPRoleLabelFromForwardedTo(mixed $forwardedTo, mixed $roleId): string
+    {
+        $labels = [
+            'president' => 'President',
+            'secretary' => 'Secretary',
+            'supervisor' => 'Supervisor',
+            'assistantsecretary' => 'Assistant Secretary',
+            'assistant secretary' => 'Assistant Secretary',
+        ];
+
+        foreach ([$forwardedTo, $roleId] as $value) {
+            if ($value === null || $value === '') {
+                continue;
+            }
+            if (! is_numeric($value)) {
+                $key = strtolower(preg_replace('/\s+/', '', (string) $value) ?? '');
+                if (isset($labels[$key])) {
+                    return $labels[$key];
+                }
+                continue;
+            }
+
+            $id = (int) $value;
+            $fromRole = null;
+            if (Schema::hasTable('mst_roles')) {
+                $fromRole = DB::table('mst_roles')->where('r_id', $id)->value('role_name');
+            }
+            if ($fromRole) {
+                $key = strtolower(preg_replace('/\s+/', '', (string) $fromRole) ?? '');
+
+                return $labels[$key] ?? (string) $fromRole;
+            }
+
+            $userQuery = DB::table('mst_login_users')->where('role_id', $id);
+            if (Schema::hasColumn('mst_login_users', 'roles_id')) {
+                $userQuery->orWhere('roles_id', $id);
+            }
+            $fromUser = $userQuery->value('user_name');
+            if ($fromUser) {
+                $key = strtolower(preg_replace('/\s+/', '', (string) $fromUser) ?? '');
+
+                return $labels[$key] ?? ucwords(str_replace('_', ' ', (string) $fromUser));
             }
         }
 
         return '';
     }
 
-    private function fillFormPRenewalLicenseNumber(Request $request, ...$args): void
+    private function latestFormPWorkflow(string $applicationId): ?object
     {
-        $persistMethod = (string) $request->attributes->get('form_p_persist_method', '');
-        if (! in_array($persistMethod, ['draft_renewal_submit', 'draftRenewalSubmit'], true)) {
-            return;
+        if (Schema::hasTable(FormPSchema::WORKFLOW_TABLE)) {
+            $current = DB::table(FormPSchema::WORKFLOW_TABLE)
+                ->where('application_id', $applicationId)
+                ->orderByDesc('w_id')
+                ->first();
+            if ($current) {
+                return $current;
+            }
         }
 
-        $posted = trim((string) $request->input('license_number', ''));
-        if ($posted !== '' && $posted !== '0') {
-            return;
-        }
-
-        $parentId = trim((string) (
-            $request->input('old_application')
-            ?: ($args[0] ?? '')
-        ));
-        $existing = $parentId !== ''
-            ? CC_Forms_Meta::findByApplicationId($parentId, FormPSchema::FORM_NAME)
+        return Schema::hasTable('tnelb_workflow')
+            ? DB::table('tnelb_workflow')->where('application_id', $applicationId)->orderByDesc('id')->first()
             : null;
-        if ($existing && strtoupper(trim((string) ($existing->appl_type ?? ''))) === 'R') {
-            $parentId = trim((string) ($existing->old_application ?? ''));
-        }
-
-        $issued = $this->formPIssuedCertificateNo($parentId);
-        if ($issued !== '') {
-            $request->merge(['license_number' => $issued]);
-        }
     }
 
-    private function rejectIfFormPDigitizationCaptureMissing(Request $request)
+    private function loadFormPQueries(string $applicationId, bool $pendingOnly = false)
     {
-        if (strtoupper(trim((string) $request->input('appl_type', ''))) !== 'D') {
-            return null;
+        $q = DB::table('tnelb_query_applicable')
+            ->where('application_id', $applicationId);
+        if ($pendingOnly) {
+            $q->where('query_status', 'P');
         }
 
-        $loginId = trim((string) (Auth::user()->login_id ?? $request->input('login_id', '')));
-        $applicationId = trim((string) $request->input('application_id', ''));
-        $linker = app(CcDigitizationLinkService::class);
-        $tempAppId = $linker->resolveTempAppId(
-            $request->input('cc_digitization_temp_id'),
-            $loginId,
-            $applicationId !== '' ? $applicationId : null,
-            FormPSchema::FORM_NAME
-        );
-        if ($tempAppId) {
-            $request->merge(['cc_digitization_temp_id' => $tempAppId]);
-        }
-
-        if ($linker->assertCanSave($tempAppId, $loginId, $applicationId !== '' ? $applicationId : null)) {
-            return null;
-        }
-
-        return response()->json([
-            'status' => 'error',
-            'message' => 'Please complete digitisation certificate details before saving this application.',
-        ], 422);
-    }
-
-    private function persistResponseFailed($response): bool
-    {
-        if (! $response instanceof JsonResponse) {
-            return false;
-        }
-        if ($response->getStatusCode() >= 400) {
-            return true;
-        }
-        $payload = $response->getData(true);
-
-        return ($payload['status'] ?? null) === 'error';
-    }
-
-    private function afterPersistSaveInstitutes(Request $request, $response)
-    {
-        if (! $response instanceof JsonResponse) {
-            return $response;
-        }
-
-        $payload = $response->getData(true);
-        $status = $payload['status'] ?? null;
-        if ($status !== 'success' && (int) $status !== 200) {
-            return $response;
-        }
-
-        $applicationId = trim((string) ($payload['application_id'] ?? $request->input('application_id') ?? ''));
-        if ($applicationId === '') {
-            return $response;
-        }
-
-        try {
-            $this->saveInstituteRows($request, $applicationId);
-        } catch (\Throwable $e) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Institute documents could not be saved, so the application was not saved.',
-            ], 500);
-        }
-
-        return $response;
-    }
-
-    private function persistAlterationInstitutes(Request $request, $child): void
-    {
-        $applicationId = trim((string) ($child->application_id ?? ''));
-        if ($applicationId === '') {
-            return;
-        }
-
-        $this->alterationService->ensureFormPInstitutesOnAlterationChild(
-            $child,
-            trim((string) $request->input('parent_application_id'))
-        );
-
-        if ($this->formPApplicationHasInstitutes($applicationId)) {
-            return;
-        }
-
-        $this->saveInstituteRows($request, $applicationId);
-    }
-
-    private function childLooksLikeFormP($child): bool
-    {
-        return FormPSchema::isFormP($child->form_name ?? null)
-            || FormPSchema::isFormP($child->certificate_name ?? null)
-            || (int) ($child->form_id ?? 0) === FormPSchema::FORM_ID;
-    }
-
-    private function formPApplicationHasInstitutes(string $applicationId): bool
-    {
-        if (! Schema::hasTable('tnelb_applicant_institute')) {
-            return false;
-        }
-
-        return DB::table('tnelb_applicant_institute')
-            ->where('application_id', $applicationId)
-            ->where(function ($query) {
-                $query->where('institute_status', 1)->orWhereNull('institute_status');
-            })
-            ->exists();
-    }
-
-    private function saveInstituteRows(Request $request, string $applicationId): void
-    {
-        if (! Schema::hasTable('tnelb_applicant_institute')) {
-            return;
-        }
-
-        $names = (array) $request->input('institute_name_address', []);
-        if ($names === []) {
-            return;
-        }
-
-        $workflowApp = CC_Forms_Meta::findByApplicationId($applicationId);
-        $loginId = (string) ($request->input('login_id') ?: Auth::user()->login_id ?? '');
-        $parentApplicationId = trim((string) ($workflowApp->old_application ?? ''));
-        $loginId = (string) ($request->input('login_id') ?: Auth::user()->login_id ?? '');
-        $durations = (array) $request->input('duration', []);
-        $fromDates = (array) $request->input('from_date', []);
-        $toDates = (array) $request->input('to_date', []);
-        $existingIds = (array) $request->input('institute_id', []);
-        $existingDocs = (array) $request->input('exist_institute_document', []);
-        $removedFlags = (array) $request->input('removed_document_inst', []);
-        $keptIds = [];
-
-        foreach ($names as $key => $institute) {
-            $institute = trim((string) ($institute ?? ''));
-            $from = $this->instituteDateYmd($fromDates[$key] ?? null);
-            $to = $this->instituteDateYmd($toDates[$key] ?? null);
-            $duration = ($from && $to)
-                ? institute_calendar_ymd($from, $to)
-                : trim((string) ($durations[$key] ?? ''));
-
-            if ($institute === '' && $from === null && $to === null && $duration === '') {
-                        continue;
-                    }
-
-            $rowId = isset($existingIds[$key]) ? (int) $existingIds[$key] : 0;
-            $row = $rowId > 0
-                ? TnelbAppsInstitute::where('id', $rowId)->where('application_id', $applicationId)->first()
-                : null;
-            if (! $row && $rowId > 0 && $parentApplicationId !== '') {
-                $parentRow = TnelbAppsInstitute::where('id', $rowId)
-                    ->where('application_id', $parentApplicationId)
-                    ->first();
-                if ($parentRow) {
-                    $row = TnelbAppsInstitute::where('application_id', $applicationId)
-                        ->where('institute_name_address', $institute !== '' ? $institute : $parentRow->institute_name_address)
-                        ->where(function ($q) {
-                            $q->where('institute_status', 1)->orWhereNull('institute_status');
-                        })
-                        ->where(function ($q) use ($from, $parentRow) {
-                            $matchFrom = $from ?? $this->instituteDateYmd($parentRow->from_date);
-                            if ($matchFrom) {
-                                $q->whereDate('from_date', $matchFrom);
-                            } else {
-                                $q->whereNull('from_date');
-                            }
-                        })
-                        ->first();
-                    if (! $row && empty($existingDocs[$key]) && ! empty($parentRow->upload_doc)) {
-                        $existingDocs[$key] = $parentRow->upload_doc;
-                    }
-                }
-            }
-            if (! $row) {
-                $row = TnelbAppsInstitute::where('application_id', $applicationId)
-                    ->where('institute_name_address', $institute)
-                    ->where(function ($q) {
-                        $q->where('institute_status', 1)->orWhereNull('institute_status');
-                    })
-                    ->when($from, fn ($q) => $q->whereDate('from_date', $from))
-                    ->when($to, fn ($q) => $q->whereDate('to_date', $to))
-                    ->first();
-            }
-            $file = $this->instituteUploadedFile($request, (int) $key);
-            $removed = (string) ($removedFlags[$key] ?? '0') === '1';
-            $filePath = $row->upload_doc ?? null;
-            if ($removed && ! $file) {
-                    $filePath = null;
-            } elseif (! $file && ! $removed) {
-                $keep = trim((string) ($existingDocs[$key] ?? ''));
-                if ($keep !== '') {
-                    $filePath = $keep;
-                }
-            }
-
-            $payload = [
-                'login_id' => $loginId !== '' ? $loginId : ($row->login_id ?? ''),
-                'application_id' => $applicationId,
-                'institute_name_address' => $institute,
-                'duration' => $duration !== '' ? $duration : null,
-                'from_date' => $from,
-                'to_date' => $to,
-                'institute_status' => 1,
-                'upload_doc' => $filePath,
-            ];
-
-            if ($row) {
-                $row->update($payload);
-            } else {
-                $row = TnelbAppsInstitute::create($payload);
-            }
-
-            if ($file) {
-                if (! $workflowApp) {
-                    throw new \RuntimeException('The application record was not found, so the institute document was not saved.');
-                }
-                $stored = $this->documentHandler->handleInstituteDocumentUpload(
-                    $workflowApp,
-                    (int) $row->id,
-                    $file
-                );
-                if (! $stored) {
-                    throw new \RuntimeException('The institute document was not saved.');
-                }
-                $row->update(['upload_doc' => $stored]);
-            }
-
-            $keptIds[] = (int) $row->id;
-        }
-
-        if ($keptIds !== []) {
-            TnelbAppsInstitute::where('application_id', $applicationId)
-                ->whereNotIn('id', $keptIds)
-                ->update(['institute_status' => 0]);
-        }
-    }
-
-    private function instituteDateYmd(mixed $value): ?string
-    {
-        $ymd = calendar_date_ymd($value);
-
-        return $ymd !== '' ? $ymd : null;
-    }
-
-    private function instituteUploadedFile(Request $request, int $key): ?UploadedFile
-    {
-        if (! $request->hasFile('institute_document')) {
-            return null;
-        }
-        $files = $request->file('institute_document');
-        if (! is_array($files)) {
-            return $files instanceof UploadedFile && $files->isValid() ? $files : null;
-        }
-        $uploaded = $files[$key] ?? null;
-
-        return $uploaded instanceof UploadedFile && $uploaded->isValid() ? $uploaded : null;
-    }
-
-    private function decryptPanForDisplay($applicationDetails): void
-    {
-        if (! $applicationDetails || ! isset($applicationDetails->pancard) || $applicationDetails->pancard === null || $applicationDetails->pancard === '') {
-            return;
-        }
-
-        try {
-            $applicationDetails->pancard = Crypt::decryptString((string) $applicationDetails->pancard);
-        } catch (\Throwable $e) {
-            // Keep legacy/plain values as-is when not encrypted.
-        }
-    }
-
-    /**
-     * @param  array<string, mixed>  $viewData
-     */
-    private function alterationInstituteRows(array $viewData)
-    {
-        if (! Schema::hasTable('tnelb_applicant_institute')) {
-            return collect();
-        }
-
-        $ownerIds = array_values(array_unique(array_filter([
-            $viewData['alteration_draft']->application_id ?? null,
-            $viewData['application_details']->application_id ?? null,
-        ])));
-
-        foreach ($ownerIds as $ownerId) {
-            $rows = DB::table('tnelb_applicant_institute')
-                ->where('application_id', $ownerId)
-                ->where(function ($query) {
-                    $query->where('institute_status', 1)->orWhereNull('institute_status');
-                })
-                ->orderBy('id')
-                ->get();
-            if ($rows->isNotEmpty()) {
-                return $rows;
-            }
-        }
-
-        return collect();
+        return $q->orderByDesc('id')->get();
     }
 }

@@ -21,11 +21,11 @@
         background-color: #e9ecef;
     }
 
-    .table:not(.dataTable).table-bordered thead tr th{
+    .table:not(.dataTable).table-bordered thead tr th {
         border-radius: unset;
     }
 
-    .badgeWH{
+    .badgeWH {
         color: #fff;
         background-color: #10298f;
     }
@@ -52,6 +52,7 @@
         padding-top: 1rem !important;
         padding-bottom: 0.75rem !important;
     }
+
     #dashboard-inprogress-table .corner-ribbon-resubmitted {
         position: absolute;
         top: 17px;
@@ -73,6 +74,7 @@
         pointer-events: none;
         z-index: 2;
     }
+
     #dashboard-inprogress-table .sno-num-inprog {
         position: relative;
         z-index: 1;
@@ -80,40 +82,44 @@
     }
 
     /* DataTables sort arrows — white on dark blue header */
-    #dashboard-inprogress-table.dataTable thead > tr > th.sorting:before,
-    #dashboard-inprogress-table.dataTable thead > tr > th.sorting:after,
-    #dashboard-inprogress-table.dataTable thead > tr > th.sorting_asc:before,
-    #dashboard-inprogress-table.dataTable thead > tr > th.sorting_asc:after,
-    #dashboard-inprogress-table.dataTable thead > tr > th.sorting_desc:before,
-    #dashboard-inprogress-table.dataTable thead > tr > th.sorting_desc:after,
-    #dashboard-inprogress-table.dataTable thead > tr > th.sorting_asc_disabled:before,
-    #dashboard-inprogress-table.dataTable thead > tr > th.sorting_asc_disabled:after,
-    #dashboard-inprogress-table.dataTable thead > tr > th.sorting_desc_disabled:before,
-    #dashboard-inprogress-table.dataTable thead > tr > th.sorting_desc_disabled:after {
+    #dashboard-inprogress-table.dataTable thead>tr>th.sorting:before,
+    #dashboard-inprogress-table.dataTable thead>tr>th.sorting:after,
+    #dashboard-inprogress-table.dataTable thead>tr>th.sorting_asc:before,
+    #dashboard-inprogress-table.dataTable thead>tr>th.sorting_asc:after,
+    #dashboard-inprogress-table.dataTable thead>tr>th.sorting_desc:before,
+    #dashboard-inprogress-table.dataTable thead>tr>th.sorting_desc:after,
+    #dashboard-inprogress-table.dataTable thead>tr>th.sorting_asc_disabled:before,
+    #dashboard-inprogress-table.dataTable thead>tr>th.sorting_asc_disabled:after,
+    #dashboard-inprogress-table.dataTable thead>tr>th.sorting_desc_disabled:before,
+    #dashboard-inprogress-table.dataTable thead>tr>th.sorting_desc_disabled:after {
         color: #ffffff !important;
         opacity: 1 !important;
         filter: brightness(0) invert(1);
     }
-.page-item:last-child .page-link {
-    border-radius: 8px;
-    padding: 0;
-    height: 33px;
-    padding: 10px;
-    width: 55px;
-    display: inline-flex;
-    justify-content: center;
-    align-items: center;
-}
 
-.page-item:first-child .page-link {
-    border-radius: 8px;
-    padding: 0;
-    height: 33px;
-    width: 86px;
-    display: inline-flex;
-    justify-content: center;
-    align-items: center;
-}
+    .page-item:last-child .page-link {
+        border-radius: 8px;
+        padding: 0;
+        height: 33px;
+        padding: 10px;
+        width: 55px;
+        display: inline-flex;
+        justify-content: center;
+        align-items: center;
+        color:#fff;
+    }
+
+    .page-item:first-child .page-link {
+        border-radius: 8px;
+        padding: 0;
+        height: 33px;
+        width: 86px;
+        display: inline-flex;
+        justify-content: center;
+        align-items: center;
+        color:#fff;
+    }
+
     /* .custom-badge {
         display: inline-block;
         min-width: 1.5rem;
@@ -124,11 +130,11 @@
         text-align: center;
         vertical-align: middle;
         white-space: nowrap;
-        border-radius: 50rem;           
+        border-radius: 50rem;
     }
 
     .custom-badge-primary {
-        background-color: #e7f1ff;      
+        background-color: #e7f1ff;
         color: #0d6efd;
         border: 1px solid #b6d4fe;
     } */
@@ -143,13 +149,15 @@
                     <div class="breadcrumbs-container" data-page-heading="Analytics">
                         <header class="header navbar navbar-expand-sm">
                             <a href="#" class="btn-toggle sidebarCollapse" data-placement="bottom">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-menu">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"
+                                    viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                    stroke-linecap="round" stroke-linejoin="round" class="feather feather-menu">
                                     <line x1="3" y1="12" x2="21" y2="12"></line>
                                     <line x1="3" y1="6" x2="21" y2="6"></line>
                                     <line x1="3" y1="18" x2="21" y2="18"></line>
                                 </svg>
                             </a>
-                           
+
 
                         </header>
                     </div>
@@ -160,290 +168,307 @@
                 <small class="text-muted layout-top-spacing">Competency / Contractor / Amendments</small> --}}
 
                 <div class="row dashboard" style="margin-top: 10px;">
-                  
-                
-<div class="row dashboard" style="margin-top: 10px;">
-    <div class="col-12">
-        <div class="card shadow-sm">
-            <div class="card-header bg-info d-flex justify-content-between align-items-center">
-                <h5 class="mb-0 text-white">Users Application Reports</h5>
 
-                <button type="button" id="exportExcel" class="btn btn-success btn-sm">
-                    <i class="fa fa-file-excel"></i> Export Excel
-                </button>
-            </div>
 
-            <div class="card-body">
+                    <div class="row dashboard" style="margin-top: 10px;">
+                        <div class="col-12">
+                            <div class="card shadow-sm">
+                                <div class="card-header bg-info d-flex justify-content-between align-items-center">
+                                    <h5 class="mb-0 text-white">Users Application Reports</h5>
 
-                {{-- Search and filters --}}
-                <div class="row mb-3">
+                                    <button type="button" id="exportExcel" class="btn btn-success btn-sm">
+                                        <i class="fa fa-file-excel"></i> Export Excel
+                                    </button>
+                                </div>
 
-                    <div class="col-md-3 mb-2">
-                        <label>Search</label>
-                        <input type="text"
-                               id="reportSearch"
-                               class="form-control"
-                               placeholder="Application ID / Mobile / Name">
+                                <div class="card-body">
+
+                                    {{-- Search and filters --}}
+                                    <div class="row mb-3">
+
+                                        <div class="col-md-3 mb-2">
+                                            <label>Search</label>
+                                            <input type="text" id="reportSearch" class="form-control"
+                                                placeholder="Application ID / Mobile / Name">
+                                        </div>
+
+                                        <div class="col-md-2 mb-2">
+                                            <label>Form Name</label>
+                                            <select id="formFilter" class="form-control">
+                                                <option value="">All Forms</option>
+                                                <option value="Form S">Form S</option>
+                                                <option value="Form W">Form W</option>
+                                                <option value="Form WH">Form WH</option>
+                                                <option value="Form P">Form P</option>
+                                                <option value="Form A">Form A</option>
+                                            </select>
+                                        </div>
+
+                                        <div class="col-md-2 mb-2">
+                                            <label>From Date</label>
+                                            <input type="date" id="fromDate" class="form-control">
+                                        </div>
+
+                                        <div class="col-md-2 mb-2">
+                                            <label>To Date</label>
+                                            <input type="date" id="toDate" class="form-control">
+                                        </div>
+
+                                        <div class="col-md-2 mb-2 d-flex align-items-end">
+                                            <button type="button" id="resetFilter" class="btn btn-secondary">
+                                                Reset Filters
+                                            </button>
+                                        </div>
+
+                                    </div>
+
+                                    <div class="table-responsive">
+                                        <table id="dashboard-inprogress-table"
+                                            class="table table-striped table-bordered" style="width:100%">
+
+                                            <thead class="text-center">
+                                                <tr>
+                                                    <th>S.No</th>
+                                                    <th>Application ID</th>
+                                                    <th>Form Name</th>
+                                                    <th>Mobile Number</th>
+                                                    <th>Date Of Birth</th>
+                                                    <th>Submitted At</th>
+                                                    <th>Status</th>
+                                                </tr>
+                                            </thead>
+
+                                            <tbody>
+                                                @foreach ($applications as $application)
+                                                    <tr>
+                                                        <td class="text-center"></td>
+
+                                                        <td>
+                                                            <strong>{{ $application->application_id }}</strong>
+
+                                                            @if ($application->old_application)
+                                                                <br>
+                                                                <small class="text-muted">
+                                                                    Parent:
+                                                                    {{ $application->old_application }}
+                                                                </small>
+                                                            @endif
+                                                        </td>
+
+                                                        <td>
+                                                            <span class="badge badge-primary">
+                                                                {{ $application->form_name }}
+                                                            </span>
+                                                        </td>
+
+                                                        <td>
+                                                            {{ $application->mobile ?? '-' }}
+                                                        </td>
+
+                                                        <td>
+                                                            {{ $application->date_of_birth ? \Carbon\Carbon::parse($application->date_of_birth)->format('d-m-Y') : '-' }}
+                                                        </td>
+
+                                                        <td
+                                                            data-order="{{ $application->submitted_date ? \Carbon\Carbon::parse($application->submitted_date)->format('Y-m-d') : '' }}">
+                                                            {{ $application->submitted_date ? \Carbon\Carbon::parse($application->submitted_date)->format('d-m-Y') : '-' }}
+                                                        </td>
+
+                                                        <td class="text-center">
+                                                            @if ($application->application_status == 'P')
+                                                                <span class="badge badge-primary">Submitted</span>
+                                                            @elseif($application->application_status == 'F')
+                                                                <span class="badge badge-warning">In Progress</span>
+                                                            @elseif($application->application_status == 'R')
+                                                                <span class="badge badge-danger">Rejected</span>
+                                                            @elseif($application->application_status == 'RET')
+                                                                <span class="badge badge-info">Returned</span>
+                                                            @elseif($application->application_status)
+                                                                <span class="badge badge-success">Completed</span>
+                                                            @else
+                                                                <span class="text-muted">-</span>
+                                                            @endif
+                                                        </td>
+                                                    </tr>
+                                                @endforeach
+                                            </tbody>
+
+                                        </table>
+                                    </div>
+
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
-                    <div class="col-md-2 mb-2">
-                        <label>Form Name</label>
-                        <select id="formFilter" class="form-control">
-                            <option value="">All Forms</option>
-                            <option value="Form S">Form S</option>
-                            <option value="Form W">Form W</option>
-                            <option value="Form WH">Form WH</option>
-                            <option value="Form P">Form P</option>
-                            <option value="Form A">Form A</option>
-                        </select>
-                    </div>
-
-                    <div class="col-md-2 mb-2">
-                        <label>From Date</label>
-                        <input type="date" id="fromDate" class="form-control">
-                    </div>
-
-                    <div class="col-md-2 mb-2">
-                        <label>To Date</label>
-                        <input type="date" id="toDate" class="form-control">
-                    </div>
-
-                    <div class="col-md-2 mb-2 d-flex align-items-end">
-                        <button type="button" id="resetFilter" class="btn btn-secondary">
-                            Reset Filters
-                        </button>
-                    </div>
 
                 </div>
-
-                <div class="table-responsive">
-                    <table id="dashboard-inprogress-table"
-                           class="table table-striped table-bordered"
-                           style="width:100%">
-
-                        <thead class="text-center">
-                            <tr>
-                                <th>S.No</th>
-                                <th>Application ID</th>
-                                <th>Form Name</th>
-                                <th>Mobile Number</th>
-                                <th>Date Of Birth</th>
-                                <th>Submitted At</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-                            @foreach($applications as $application)
-                                <tr>
-                                    <td class="text-center"></td>
-
-                                    <td>
-                                        <strong>{{ $application->application_id }}</strong>
-
-                                        @if($application->old_application)
-                                            <br>
-                                            <small class="text-muted">
-                                                Parent:
-                                                {{ $application->old_application }}
-                                            </small>
-                                        @endif
-                                    </td>
-
-                                    <td>
-                                        <span class="badge badge-primary">
-                                            {{ $application->form_name }}
-                                        </span>
-                                    </td>
-
-                                    <td>
-                                        {{ $application->mobile ?? '-' }}
-                                    </td>
-
-                                    <td>
-                                        {{ $application->date_of_birth
-                                            ? \Carbon\Carbon::parse($application->date_of_birth)->format('d-m-Y')
-                                            : '-' }}
-                                    </td>
-
-                                    <td data-order="{{ $application->submitted_date
-                                        ? \Carbon\Carbon::parse($application->submitted_date)->format('Y-m-d')
-                                        : '' }}">
-                                        {{ $application->submitted_date
-                                            ? \Carbon\Carbon::parse($application->submitted_date)->format('d-m-Y')
-                                            : '-' }}
-                                    </td>
-
-                                    <td class="text-center">
-                                        @if($application->application_status == 'P')
-                                            <span class="badge badge-primary">Submitted</span>
-                                        @elseif($application->application_status == 'F')
-                                            <span class="badge badge-warning">In Progress</span>
-                                        @elseif($application->application_status == 'R')
-                                            <span class="badge badge-danger">Rejected</span>
-                                        @elseif($application->application_status == 'RET')
-                                            <span class="badge badge-info">Returned</span>
-                                        @elseif($application->application_status)
-                                            <span class="badge badge-success">Completed</span>
-                                        @else
-                                            <span class="text-muted">-</span>
-                                        @endif
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-
-                    </table>
-                </div>
-
             </div>
-        </div>
-    </div>
-</div>
+            @include('admin.include.footer');
 
-                
-        </div>
-    </div>
-    @include('admin.include.footer');
+            <script>
+                $(document).ready(function() {
 
-    <script>
+                    var table = $('#dashboard-inprogress-table').DataTable({
+                        pageLength: 25,
+                        order: [
+                            [5, 'desc']
+                        ],
+                        columnDefs: [{
+                            targets: 0,
+                            orderable: false,
+                            searchable: false
+                        }],
+                        drawCallback: function() {
+                            var api = this.api();
 
-        $(document).ready(function () {
-
-            var table = $('#dashboard-inprogress-table').DataTable({
-                pageLength: 25,
-                order: [[5, 'desc']],
-                columnDefs: [
-                    {
-                        targets: 0,
-                        orderable: false,
-                        searchable: false
-                    }
-                ],
-                drawCallback: function () {
-                    var api = this.api();
-
-                    api.column(0, { page: 'current' }).nodes().each(function (cell, i) {
-                        cell.innerHTML = api.page.info().start + i + 1;
+                            api.column(0, {
+                                page: 'current'
+                            }).nodes().each(function(cell, i) {
+                                cell.innerHTML = api.page.info().start + i + 1;
+                            });
+                        }
                     });
-                }
-            });
 
-            // Search
-            $('#reportSearch').on('keyup', function () {
-                table.search(this.value).draw();
-            });
+                    // Search
+                    $('#reportSearch').on('keyup', function() {
+                        table.search(this.value).draw();
+                    });
 
-            // Form name filter
-            $('#formFilter').on('change', function () {
-                table.column(2).search(this.value).draw();
-            });
+                    // Form name filter
+                   // Form name filter - exact match
+                        $('#formFilter').on('change', function() {
 
-            // Date range filter
-            $.fn.dataTable.ext.search.push(function (settings, data, dataIndex) {
+                            var selectedForm = $.trim(this.value);
 
-                if (settings.nTable.id !== 'dashboard-inprogress-table') {
-                    return true;
-                }
+                            if (selectedForm !== '') {
+                                table.column(2).search(
+                                    '^\\s*' + $.fn.dataTable.util.escapeRegex(selectedForm) + '\\s*$',
+                                    true,
+                                    false
+                                );
+                            } else {
+                                table.column(2).search('');
+                            }
 
-                var fromDate = $('#fromDate').val();
-                var toDate = $('#toDate').val();
+                            table.draw();
+                        });
+                    // Date range filter
+                    $.fn.dataTable.ext.search.push(function(settings, data, dataIndex) {
 
-                var row = table.row(dataIndex).node();
-                var submittedDate = $(row).find('td:eq(5)').attr('data-order');
+                        if (settings.nTable.id !== 'dashboard-inprogress-table') {
+                            return true;
+                        }
 
-                if (!submittedDate) {
-                    return !fromDate && !toDate;
-                }
+                        var fromDate = $('#fromDate').val();
+                        var toDate = $('#toDate').val();
 
-                if (fromDate && submittedDate < fromDate) {
-                    return false;
-                }
+                        var row = table.row(dataIndex).node();
+                        var submittedDate = $(row).find('td:eq(5)').attr('data-order');
 
-                if (toDate && submittedDate > toDate) {
-                    return false;
-                }
+                        if (!submittedDate) {
+                            return !fromDate && !toDate;
+                        }
 
-                return true;
-            });
+                        if (fromDate && submittedDate < fromDate) {
+                            return false;
+                        }
 
-            $('#fromDate, #toDate').on('change', function () {
-                table.draw();
-            });
+                        if (toDate && submittedDate > toDate) {
+                            return false;
+                        }
 
-            // Reset all filters
-            $('#resetFilter').on('click', function () {
+                        return true;
+                    });
 
-                $('#reportSearch').val('');
-                $('#formFilter').val('');
-                $('#fromDate').val('');
-                $('#toDate').val('');
+                    $('#fromDate, #toDate').on('change', function() {
+                        table.draw();
+                    });
 
-                table.search('');
-                table.columns().search('');
-                table.draw();
-            });
+                    // Reset all filters
+                    $('#resetFilter').on('click', function() {
 
-            // Export currently filtered records to Excel-compatible CSV
-            $('#exportExcel').on('click', function () {
+                        $('#reportSearch').val('');
+                        $('#formFilter').val('');
+                        $('#fromDate').val('');
+                        $('#toDate').val('');
 
-                var rows = table.rows({ search: 'applied' }).nodes();
+                        table.search('');
+                        table.columns().search('');
+                        table.draw();
+                    });
 
-                var csv = [];
-                csv.push([
-                    'S.No',
-                    'Application ID',
-                    'Form Name',
-                    'Mobile Number',
-                    'Date Of Birth',
-                    'Submitted At',
-                    'Status'
-                ]);
+                    // Export currently filtered records to Excel-compatible CSV
+                    $('#exportExcel').on('click', function() {
 
-                var serial = 1;
+                        var rows = table.rows({
+                            search: 'applied'
+                        }).nodes();
 
-                $(rows).each(function () {
+                        var csv = [];
+                        csv.push([
+                            'S.No',
+                            'Application ID',
+                            'Form Name',
+                            'Mobile Number',
+                            'Date Of Birth',
+                            'Submitted At',
+                            'Status'
+                        ]);
 
-                    var cells = $(this).find('td');
+                        var serial = 1;
 
-                    var row = [
-                        serial++,
-                        $(cells[1]).text().trim(),
-                        $(cells[2]).text().trim(),
-                        $(cells[3]).text().trim(),
-                        $(cells[4]).text().trim(),
-                        $(cells[5]).text().trim(),
-                        $(cells[6]).text().trim()
-                    ];
+                        $(rows).each(function() {
 
-                    csv.push(row);
+                            var cells = $(this).find('td');
+
+                            var row = [
+                                serial++,
+                                $(cells[1]).text().trim(),
+                                $(cells[2]).text().trim(),
+                                $(cells[3]).text().trim(),
+                                $(cells[4]).text().trim(),
+                                $(cells[5]).text().trim(),
+                                $(cells[6]).text().trim()
+                            ];
+
+                            csv.push(row);
+                        });
+
+                        var csvContent = csv.map(function(row) {
+                            return row.map(function(value) {
+                                return '"' + String(value).replace(/"/g, '""') + '"';
+                            }).join(',');
+                        }).join('\r\n');
+
+                        var blob = new Blob(
+                            ['\uFEFF' + csvContent], {
+                                type: 'text/csv;charset=utf-8;'
+                            }
+                        );
+
+                        var link = document.createElement('a');
+                        var url = URL.createObjectURL(blob);
+
+                        link.href = url;
+                       var now = new Date();
+
+                        var dateTime = now.getFullYear() + '-' +
+                            String(now.getMonth() + 1).padStart(2, '0') + '-' +
+                            String(now.getDate()).padStart(2, '0') + '_' +
+                            String(now.getHours()).padStart(2, '0') +
+                            String(now.getMinutes()).padStart(2, '0') +
+                            String(now.getSeconds()).padStart(2, '0');
+
+                        link.download = 'TNELB_Application_Reports_' + dateTime + '.csv';
+
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+
+                        URL.revokeObjectURL(url);
+                    });
+
                 });
-
-                var csvContent = csv.map(function (row) {
-                    return row.map(function (value) {
-                        return '"' + String(value).replace(/"/g, '""') + '"';
-                    }).join(',');
-                }).join('\r\n');
-
-                var blob = new Blob(
-                    ['\uFEFF' + csvContent],
-                    { type: 'text/csv;charset=utf-8;' }
-                );
-
-                var link = document.createElement('a');
-                var url = URL.createObjectURL(blob);
-
-                link.href = url;
-                link.download = 'TNELB_Application_Reports.csv';
-
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-
-                URL.revokeObjectURL(url);
-            });
-
-        });
-
-    </script>
-</div>
+            </script>
+        </div>

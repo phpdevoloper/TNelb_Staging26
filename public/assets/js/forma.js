@@ -4139,6 +4139,9 @@ directors.forEach((p, index) => {
 
                 let basic_fees = formData.get("basic_fees") || 0;
 
+                // alert(basic_fees);
+                
+
                 let lateFees_amt = formData.get("lateFees") || 0;
                 let lateMonths = formData.get("late_months") || 0;
 
@@ -4154,6 +4157,8 @@ directors.forEach((p, index) => {
                 const totalfee = parseFloat(formData.get("total_fees")) || 0;
 
                 const amount = totalfee + qcfees;
+
+                // alert(qcfees);
 
 
                 let licenseName = formData.get("license_name");
@@ -4245,7 +4250,9 @@ directors.forEach((p, index) => {
                             showOtpToast(response.smsMessage);
                         }
 
-                        showPaymentInitiationPopupformA(
+                        // alert(qcfees);
+
+                   showPaymentInitiationPopupformA(
                             application_id,
                             loginId,
                             transactionId,
@@ -4258,9 +4265,11 @@ directors.forEach((p, index) => {
                             applicantName,
                             amount,
                             dbNow,
+                            qcfees,
                             licenseName,
                             formName,
-
+                            lateMonths,
+                            appl_type,
                         );
 
 
@@ -4352,7 +4361,7 @@ directors.forEach((p, index) => {
         lateMonths,
         appl_type
     ) {
-        alert(qcfees);
+        // alert(appl_type);
         Swal.fire({
             title: "<span style='color:#0d6efd;'>₹ Payment Details</span>",
             html: `
@@ -6783,6 +6792,8 @@ directors.forEach((p, index) => {
 
         function showQCStaffError(staff, message) {
 
+            // alert(staff);
+
             // Remove previous error row
             $("#qc_staff_error_row").remove();
 
@@ -6795,6 +6806,8 @@ directors.forEach((p, index) => {
                 colspan: 8,
                 class: "text-danger fw-bold"
             });
+
+            // alert(staff.staff_cc_no);
 
             let details = `
                 <div class="mb-1 text-center">
@@ -6900,7 +6913,7 @@ directors.forEach((p, index) => {
                 ||
                 "",
 
-            // FIRST ISSUE
+           // FIRST ISSUE
             staff_cc_first_issue:
                 $tr.find('input[name="staff_cc_first_issue[]"]').val()
                 ||
@@ -6909,6 +6922,8 @@ directors.forEach((p, index) => {
                 $tr.find(".staff_cc_first_issue").val()
                 ||
                 $tr.find(".cc_firstissue").val()
+                ||
+                $tr.find(".qc-first-issue").val()
                 ||
                 "",
 
@@ -6922,6 +6937,8 @@ directors.forEach((p, index) => {
                 ||
                 $tr.find(".cc_validity_from").val()
                 ||
+                $tr.find(".qc-validity-from").val()
+                ||
                 "",
 
             // VALIDITY TO
@@ -6933,6 +6950,8 @@ directors.forEach((p, index) => {
                 $tr.find(".staff_cc_validity_to").val()
                 ||
                 $tr.find(".cc_validity_to").val()
+                ||
+                $tr.find(".qc-validity-to").val()
                 ||
                 "",
 
@@ -6974,6 +6993,8 @@ directors.forEach((p, index) => {
     // ==========================================================
     // MINIMUM ONE QC / QSC
     // ==========================================================
+
+    // alert(qcStaffRecords.length);
 
     if (qcStaffRecords.length === 0) {
 
@@ -7028,10 +7049,10 @@ directors.forEach((p, index) => {
     // ==========================================================
     // STEP 1: VALIDATE REQUIRED CERTIFICATE VALUES
     // ==========================================================
-
+// alert(qcStaffRecords.length);
     for (let i = 0; i < qcStaffRecords.length; i++) {
-
         let staff = qcStaffRecords[i];
+        // alert(staff.staff_cc_validity_to);
 
         if (
             !staff.staff_cc_no ||

@@ -162,8 +162,8 @@
     <button class="print-btn" style="display: none;" onclick="window.print()">Print</button>
 
     <div class="header">
-        <h2>GOVERNMENT OF TAMIL NADU</h2>
-        <h2>ELECTRICAL LICENSING BOARD</h2>
+        {{-- <h2>GOVERNMENT OF TAMIL NADU</h2> --}}
+        <h2>ELECTRICAL LICENCING BOARD</h2>
         <p>Thiru.Vi.Ka. Industrial Estate, Guindy, Chennai - 600 032.</p>
 {{-- ({{ strtoupper($appl_txt) }}) --}}
          <h3 class="section-title">Contractor Licence Details</h3>
@@ -193,10 +193,10 @@
             <td>{{ strtoupper($grade_name_txt) }}</td>
         </tr>
 
-        <tr>
+        {{-- <tr>
             <td>Date of Issue</td>
             <td>{{ !empty($applicant->dateof_issue) ? format_date($applicant->dateof_issue) : '-' }}</td>
-        </tr>
+        </tr> --}}
 
         <tr>
             <td> @if($appltype == 'D')
@@ -344,11 +344,14 @@
 
    
     <div class="footer">
-        Tamil Nadu Electrical Licensing Board
-        <br>
-        Licence Verification | {{ date('d-m-Y') }}
+        <p><strong>TNELB - Licence Verification | {{ date('d-m-Y') }}</strong></p>
+        
+        <p>
+            This licence verification information is provided
+            by the TamilNadu Electrical Licencing Board.
+        </p>
+       
     </div>
-
 </div>
 
 </body>

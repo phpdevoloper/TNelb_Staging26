@@ -251,27 +251,32 @@
 
                 <div class="container-fluid py-3">
 
-                    {{-- Page Heading --}}
-                    <div class="d-flex justify-content-between align-items-center flex-wrap mb-4">
-                        <div>
-                            <h4 class="mb-1 font-weight-bold">User Application Details</h4>
-                            <p class="text-muted mb-0">View registration and application history</p>
-                        </div>
-
-                        <a href="{{ url()->previous() }}" class="btn btn-outline-secondary btn-sm">
-                            <i class="fa fa-arrow-left"></i> Back
-                        </a>
-                    </div>
+                 
 
                     {{-- User Information --}}
                     <div class="card user-profile-card mb-4">
+                        
+                            <div class="profile-header">
+                                <div class="row">
+                            <div class="col-md-6 col-sm-6">
+                                   
+                                        <h5 class="mb-1 text-white">
+                                            <i class="fa fa-user-circle mr-2"></i>
+                                            List of Registered User - Drill Down Reports
+                                        </h5>
+                                        <small>Registered user details</small>
+                                        
+                                   
 
-                        <div class="profile-header">
-                            <h5 class="mb-1 text-white">
-                                <i class="fa fa-user-circle mr-2"></i>
-                                User Information
-                            </h5>
-                            <small>Registered user details</small>
+                            </div>
+
+                            <div class="col-md-6 col-sm-6">
+                                     <a href="{{ url()->previous() }}" class="btn btn-secondary btn-sm float-right">
+                                            <i class="fa fa-arrow-left"></i> Back
+                                        </a>
+                            </div>
+                             </div>
+
                         </div>
 
                         <div class="profile-info">
@@ -286,7 +291,7 @@
                                 </div>
 
                                   <div class="col-md-3 col-sm-6 mb-3">
-                                    <div class="info-label">User Name</div>
+                                    <div class="info-label">Date of Birth</div>
                                     <div class="info-value">
                                        
                                         {{ $application_details->date_of_birth
@@ -306,8 +311,9 @@
                                 </div>
 
                                 <div class="col-md-3 col-sm-6 mb-3">
-                                    <div class="info-label">City</div>
+                                    <div class="info-label">Email & City</div>
                                     <div class="info-value">
+                                        {{ $application_details->email ?? '-' }}
                                         {{ $application_details->city ?? '-' }}
                                     </div>
                                 </div>
@@ -330,16 +336,26 @@
                                 <small class="text-muted">All applications submitted by this user</small>
                             </div>
 
-                            <span class="total-count mt-2 mt-md-0">
-                                Total Applications: {{ $applications->count() }}
-                            </span>
+                            <div class="d-flex align-items-center flex-wrap">
+                                
+
+                                <span class="total-count mt-2 mt-md-0">
+                                    Total Applications: {{ $applications->count() }}
+                                </span>
+
+                                <button type="button" id="exportApplicationsExcel"
+                                    class="btn btn-success btn-sm mr-2 mt-2 mt-md-0">
+                                    <i class="fa fa-file-excel mr-1"></i>
+                                    Export Excel
+                                </button>
+                            </div>
                         </div>
 
                         <div class="card-body p-0">
 
 
                             <div class="table-responsive">
-                                <table class="table application-table table-hover mb-0">
+                                <table id="applicationHistoryTable" class="table application-table table-hover mb-0">
 
                                     <thead>
                                         <tr>
@@ -485,4 +501,103 @@
 
             </div>
             @include('admin.include.footer');
+
+            <script>
+                        
+            $(document).ready(function () {
+
+                $('#exportApplicationsExcel').on('click', function () {
+
+                    var csv = [];
+
+                    // Excel column headings
+                    csv.push([
+                        'S.No',
+                        'Application ID',
+                        'Parent Application ID',
+                        'Form Name',
+                        'Applied On',
+                        'Status',
+                        'License / Certificate Number',
+                        'Certificate Issued Date'
+                    ]);
+
+                    // Get all application rows
+                    $('#applicationHistoryTable tbody tr').each(function (index) {
+
+                        var cells = $(this).find('td');
+
+                        if (cells.length < 6) {
+                            return;
+                        }
+
+                        var applicationId = $(cells[1]).find('.app-id').text().trim();
+
+                        var parentApplicationId = $(cells[1]).find('small').text()
+                            .replace('Parent Application ID:', '').trim();
+
+                        var formName = $(cells[2]).text().trim();
+                        var appliedOn = $(cells[3]).text().trim();
+                        var status = $(cells[4]).text().trim();
+
+                        var certificateNo = $(cells[5]).find('.text-success').text().trim();
+
+                        var issuedDate = $(cells[5]).find('small').text()
+                            .replace('Issued:', '').trim();
+
+                        csv.push([
+                            index + 1,
+                            applicationId,
+                            parentApplicationId,
+                            formName,
+                            appliedOn,
+                            status,
+                            certificateNo,
+                            issuedDate
+                        ]);
+                    });
+
+                    // Convert data into CSV
+                    var csvContent = csv.map(function (row) {
+                        return row.map(function (value) {
+                            return '"' + String(value).replace(/"/g, '""') + '"';
+                        }).join(',');
+                    }).join('\r\n');
+
+                    // Excel-compatible UTF-8 BOM
+                    var blob = new Blob(['\uFEFF' + csvContent], {
+                        type: 'text/csv;charset=utf-8;'
+                    });
+
+                    var url = URL.createObjectURL(blob);
+                    var link = document.createElement('a');
+
+                    // Mobile number
+                    var mobileNumber = @json($application_details->mobile ?? 'Unknown');
+
+                    // Current date and time
+                    var now = new Date();
+
+                    var dateTime =
+                        now.getFullYear() + '-' +
+                        String(now.getMonth() + 1).padStart(2, '0') + '-' +
+                        String(now.getDate()).padStart(2, '0') + '_' +
+                        String(now.getHours()).padStart(2, '0') +
+                        String(now.getMinutes()).padStart(2, '0') +
+                        String(now.getSeconds()).padStart(2, '0');
+
+                    link.href = url;
+                    link.download = 'TNELB_userreports_' + mobileNumber + '_' + dateTime + '.csv';
+
+                    document.body.appendChild(link);
+                    link.click();
+
+                    document.body.removeChild(link);
+                    URL.revokeObjectURL(url);
+
+                });
+
+            });
+
+            </script>
         </div>

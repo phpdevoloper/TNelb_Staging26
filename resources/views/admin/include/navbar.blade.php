@@ -114,14 +114,14 @@
                     </a>
                 </li>
                 @endif --}}
-                @if(Auth::check() && Auth::user()->roles_id == 3 || Auth::user()->roles_id == 4 )
+                
                   @php
-                        $sms = ['admin.user_mobreports', 'admin.payments_reports'];
+                        $sms = ['admin.user_mobreports', 'admin.user_lic_reports'];
                          $currentRoute = $currentRoute ?? \Illuminate\Support\Facades\Route::currentRouteName();
                     @endphp
                     <li class="menu {{ in_array($currentRoute, $sms) ? 'active' : '' }}">
                         <a href="#sms" data-bs-toggle="collapse"
-                            aria-expanded="{{ request()->routeIs('admin.licences') ? 'true' : 'false' }}"
+                            aria-expanded="{{ request()->routeIs('admin.user_lic_reports') ? 'true' : 'false' }}"
                             class="dropdown-toggle">
                             <div class="">
                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-home">
@@ -141,18 +141,18 @@
 
 
                             <li class="{{ $currentRoute == 'admin.user_mob_reports' ? 'active' : '' }}">
-                                <a href="{{ route('admin.user_mobreports') }}">Mobile</a>
+                                <a href="{{ route('admin.user_mobreports') }}">Applicant Registration </a>
                             </li>
                             <li class="{{ $currentRoute == 'admin.user_lic_reports' ? 'active' : '' }}">
                                 <a href="{{ route('admin.user_lic_reports') }}">
-                                    User reports
+                                   Search by  User reports
                                 </a>
                             </li>
 
 
                         </ul>
                     </li>
-                    @endif
+                    
                 {{-- @if(Auth::check() && Auth::user()->roles_id == 3)
                 <li class="menu">
                     <a href="{{ route('admin.mic_report') }}" class="dropdown-toggle">

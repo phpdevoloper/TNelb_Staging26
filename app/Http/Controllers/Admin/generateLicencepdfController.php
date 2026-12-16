@@ -1652,7 +1652,7 @@ class generateLicencepdfController extends Controller
 
                  <tr>
                     <td><b class="txt_uppercase">Name of the Bank and Address</b></td>
-                    <td>: ' . format_date($bankvalidity->bank_address) . '</td>
+                    <td>: ' . $bankvalidity->bank_address . '</td>
                 </tr>
 
 
