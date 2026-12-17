@@ -292,8 +292,7 @@
                         <div class="card-body" style="padding: 7px 10px;">
                             @foreach(collect($contractorCards) as $summary)
                             @php
-                                $badgeClass = $formColors[$summary['color_code'] ?? ''] ?? 'bg-secondary';
-                                // var_dump($summary);die;
+                                $badgeClass = $formColors[$summary['color_code'] ?? ''] ?? 'bg-secondary';                
                             @endphp
                             <div class="d-flex align-items-center px-3 py-2 mb-1 rounded-3 bg-custom-card">
                                 @php
@@ -385,7 +384,6 @@
 
                                                     $completedalter = (int) ($summary['completed_alteration_count'] ?? 0);
                                                 @endphp
-                                                <span class="fw-semibold text-muted me-1">Completed :</span>
                                                 <a href="#"
                                                     class="badge outline-badge-info fw-semibold text-decoration-none js-completed-badge @if (empty($competencyCards) && $loop->first) js-completed-badge-default @endif"
                                                     data-form-id="{{ $summary['id'] ?? '' }}"
@@ -402,7 +400,6 @@
                                                     Renewal
                                                     <span class="ms-1 fw-bold text-danger">{{ $completedRenewal }}</span>
                                                 </a>
-
                                                 <a href="#"
                                                     class="badge outline-badge-info fw-semibold text-decoration-none js-completed-badge"
                                                     data-form-id="{{ $summary['id'] ?? '' }}"
@@ -411,9 +408,7 @@
                                                     Digitisation
                                                     <span class="ms-1 fw-bold text-danger">{{ $completedDigi }}</span>
                                                 </a>
-
-
-                                                    <a href="#"
+                                                <a href="#"
                                                     class="badge outline-badge-info fw-semibold text-decoration-none js-completed-badge"
                                                     data-form-id="{{ $summary['id'] ?? '' }}"
                                                     data-form-type="A"
@@ -434,48 +429,6 @@
                 </div>
                 @endif
 
-                @if(!empty($amendmentCards))
-                <div class="col-xl-4 col-lg-12 mb-4">
-                    <div class="card h-100 shadow-none rounded-3 overflow-hidden president-dashboard-card">
-                        <div class="card-header d-flex justify-content-between align-items-center border-0 border-bottom bg-info">
-                            <h5 class="mb-0 text-white">Amendments</h5>
-                        </div>
-                        <div class="card-body" style="padding: 7px 10px;">
-                            @foreach(collect($amendmentCards) as $summary)
-                            <div class="d-flex align-items-center px-3 py-2 mb-1 rounded-3 bg-custom-card">
-                                <div class="flex-grow-1">
-                                    <div class="fw-semibold">{{ $summary['licence_name'] ?? 'Unknown Licence' }}</div>
-                                    <small class="d-block mb-1 completed-appl-form-label">{{ \App\Support\FormDisplayName::adminTitle($summary['form_name'] ?? null, $summary['form_name'] ?? '-') }}</small>
-                                    <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
-                                        @php
-                                            $completedNew = (int) ($summary['completed_new_count'] ?? 0);
-                                            $completedRenewal = (int) ($summary['completed_renewal_count'] ?? 0);
-                                        @endphp
-                                        <span class="fw-semibold text-muted me-1">Completed :</span>
-                                        <a href="#"
-                                            class="badge outline-badge-info fw-semibold text-decoration-none js-completed-badge @if (empty($competencyCards) && empty($contractorCards) && $loop->first) js-completed-badge-default @endif"
-                                            data-form-id="{{ $summary['id'] ?? '' }}"
-                                            data-form-type="N"
-                                            data-licence-name="{{ $summary['licence_name'] ?? '' }}">
-                                            New
-                                            <span class="ms-1 fw-bold text-danger">{{ $completedNew }}</span>
-                                        </a>
-                                        <a href="#"
-                                            class="badge outline-badge-info fw-semibold text-decoration-none js-completed-badge"
-                                            data-form-id="{{ $summary['id'] ?? '' }}"
-                                            data-form-type="R"
-                                            data-licence-name="{{ $summary['licence_name'] ?? '' }}">
-                                            Renewal
-                                            <span class="ms-1 fw-bold text-danger">{{ $completedRenewal }}</span>
-                                        </a>
-                                    </div>
-                                </div>
-                            </div>
-                            @endforeach
-                        </div>
-                    </div>
-                </div>
-                @endif
             </div>
             @php
                 // Default table header (first "New" badge: competency → contractor → amendment)

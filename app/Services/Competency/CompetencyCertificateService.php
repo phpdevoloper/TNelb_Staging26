@@ -89,7 +89,8 @@ class CompetencyCertificateService
             return null;
         }
 
-        return $modelClass::where('application_id', $applicationId)->first();
+
+        return $modelClass::where('application_id', $applicationId)->orderByDesc('created_at')->first();
     }
 
     public function asLicenseDetails(string $applicationId, ?string $formName = null): ?object

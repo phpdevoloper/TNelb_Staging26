@@ -9,7 +9,7 @@
     .swal2-popup li ul         { margin-left: 15px; }
 
     /* ── Page wrapper ─────────────────────────────────── */
-    .fs-page-wrap { background: #f0f4f9; min-height: 100vh; padding-bottom: 48px; }
+    .fs-page-wrap { min-height: 100vh; padding-bottom: 48px; }
 
     /* Digitization enrollment modal: stay hidden unless JS opens it */
     #digitization.modal:not(.show) {

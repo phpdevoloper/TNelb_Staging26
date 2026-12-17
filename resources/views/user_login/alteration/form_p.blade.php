@@ -286,7 +286,6 @@
 
     /* ── Page wrapper ─────────────────────────────────── */
     .fs-page-wrap {
-        background: #f0f4f9;
         min-height: 100vh;
         padding-bottom: 48px;
     }

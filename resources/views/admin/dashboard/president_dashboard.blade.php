@@ -440,46 +440,6 @@
         </div>
     </div>
 @endif
-
-                    @if(!empty($amendmentCards))
-                    <div class="col-xl-4 col-lg-12 mb-4">
-                        <div class="card h-100 shadow-none rounded-3 overflow-hidden president-dashboard-card">
-                            <div class="card-header d-flex justify-content-between align-items-center border-0 border-bottom bg-info">
-                                <h5 class="mb-0 text-white">Amendments</h5>
-                            </div>
-                            <div class="card-body" style="padding: 7px 10px;">
-                                @foreach(collect($amendmentCards) as $summary)
-                                <div class="d-flex align-items-center px-3 py-2 mb-1 rounded-3 bg-custom-card">
-                                    <div class="flex-grow-1">
-                                        <div class="d-flex justify-content-between align-items-center">
-                                            <div>
-                                                <div class="fw-semibold">{{ $summary['licence_name'] ?? 'Unknown Licence' }}</div>
-                                                <small class="text-muted">{{ \App\Support\FormDisplayName::adminTitle($summary['form_name'] ?? null, $summary['form_name'] ?? '-') }}</small>
-                                            </div>
-                                            <div class="text-end">
-                                                <div class="d-flex align-items-center gap-2">
-                                                    @php
-                                                        $newHref = route('admin.view_applications', ['form_id' => $summary['id'], 'form_type' => 'N']);
-                                                        $renewHref = route('admin.view_applications', ['form_id' => $summary['id'], 'form_type' => 'R']);
-                                                    @endphp
-                                                    <a href="{{ $newHref }}"
-                                                       class="badge outline-badge-info fw-semibold text-decoration-none">
-                                                        NEW <span class="ms-1 fw-bold text-danger">{{ $summary['new_count'] ?? 0 }}</span>
-                                                    </a>
-                                                    <a href="{{ $renewHref }}"
-                                                       class="badge outline-badge-info fw-semibold text-decoration-none">
-                                                        RENEWAL <span class="ms-1 fw-bold text-danger">{{ $summary['renewal_count'] ?? 0 }}</span>
-                                                    </a>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                @endforeach
-                            </div>
-                        </div>
-                    </div>
-                    @endif
                 </div>
             </div>
             @if(in_array($staff->name ?? '', ['Secretary', 'President'], true) && isset($recieved_apps) && isset($inprogress))

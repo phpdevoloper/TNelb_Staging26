@@ -225,32 +225,6 @@
         color: #fff;
     }
 
-    #applicationHistoryModal .ah-licence {
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-        flex-wrap: wrap;
-        background: linear-gradient(135deg, #eef3ff, #f6f9ff);
-        border: 1px solid #d9e3fb;
-        border-radius: 14px;
-        padding: .85rem 1.1rem;
-        margin-bottom: 1rem;
-    }
-
-    #applicationHistoryModal .ah-licence .k {
-        font-size: .72rem;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        color: #6b7a99;
-    }
-
-    #applicationHistoryModal .ah-licence .v {
-        font-size: 1.05rem;
-        font-weight: 700;
-        color: #1e2a55;
-    }
-
     #applicationHistoryModal .ah-cert {
         display: block;
         font-size: .76rem;
@@ -360,6 +334,20 @@
         background: #e6e9f0;
     }
 
+    #applicationHistoryModal .ah-colhead {
+        display: grid;
+        grid-template-columns: minmax(170px, 1.6fr) 80px 120px 100px 110px;
+        gap: .75rem;
+        padding: 0 1rem;
+        margin-bottom: .35rem;
+        border: 1px solid transparent;
+        font-size: .72rem;
+        font-weight: 700;
+        letter-spacing: .05em;
+        text-transform: uppercase;
+        color: #6b7a99;
+    }
+
     #applicationHistoryModal .ah-row {
         display: grid;
         grid-template-columns: minmax(170px, 1.6fr) 80px 120px 100px 110px;
@@ -432,6 +420,7 @@
     @media (max-width: 767px) {
         #applicationHistoryModal .ah-stats { grid-template-columns: repeat(2, 1fr); }
         #applicationHistoryModal .ah-row { grid-template-columns: 1fr 1fr; }
+        #applicationHistoryModal .ah-colhead { display: none; }
         #applicationHistoryModal .ah-date { text-align: left; }
     }
 
@@ -1357,18 +1346,19 @@
                             <div class="row">
                                 <div class="col-xl-12 col-md-12 col-sm-12 col-12">
                                     <h4>
-                                        <strong>Application Id:</strong> <span>{{ $applicant->application_id }}</span>
+                                        <strong>Application Id:</strong> <span>{{ $applicant->application_id }} <a href="#" class="asp-history-link js-app-history" data-id="{{ $applicant->application_id }}" title="View Application History">View History <i class="fa fa-history"></i></a></span>
                                         <strong>Name:</strong> <span>{{ $applicant->applicant_name }}</span>
                                         <strong>D.O.B:</strong> <span>{{ format_date($applicant->d_o_b) }} &middot;
                                             {{ $applicant->age }} yrs</span>
                                         <strong>Email:</strong>
                                         <span>{{ !empty($applicant->applicant_email) ? e($applicant->applicant_email) : '—' }}</span>
                                         <strong>Applied For:</strong> <span>{{ \App\Support\FormDisplayName::adminTitle($applicant->form_name, $editFormName === 'W' ? 'Form W: Wireman Competency certificate (B)' : ($editFormName === 'WH' ? 'FORM WH Certificate H' : 'FORM ' . ($applicant->form_name ?: '—') . ' : ' . (($applicant->formName ?? '') ?: '—'))) }}</span>
-                                        <strong>Mobile No:</strong> <span>{{ $applicant->mobile_no }}</span>
+                                        <strong>Mobile No:</strong> <span>{{ $applicant->mobile_no }} -
                                         @if (isset($applicationHistory) && $applicationHistory->count() > 1)
                                             <a href="#" class="asp-history-link" data-bs-toggle="modal"
-                                                data-bs-target="#applicationHistoryModal">View History ({{ $applicationHistory->count() }})</a>
+                                                data-bs-target="#applicationHistoryModal">View Applicant History ({{ $applicationHistory->count() }})</a>
                                         @endif
+                                        </span>
                                     </h4>
                                 </div>
                                 @if($applicant->appl_type == 'D')
@@ -2297,6 +2287,7 @@
                     </div>
                 </div>
                 <div class="col-xl-5 col-md-12 col-sm-12 col-12 layout-spacing">
+                    
                     @php
                         $role = Auth::user()->name; // Current role name
                         $workflow = [
@@ -2622,63 +2613,6 @@
                                     return [$expired, format_date($r->cert_valid_to)];
                                 };
                             @endphp
-                            @php
-                                $ahCur = $applicationHistory->firstWhere('is_current', true);
-                                // Step 1: certificate of the opened application; a renewal / alteration without its own
-                                // certificate yet uses the certificate of the application it renews or alters.
-                                $ahOwnCert = $ahCur && !empty($ahCur->cert_no);
-                                $ahBasis = !$ahOwnCert && $ahCur && !empty($ahCur->basis_cert_no);
-                                $ahHasCert = $ahOwnCert || $ahBasis;
-                                $ahCertNo = $ahOwnCert ? $ahCur->cert_no : ($ahBasis ? $ahCur->basis_cert_no : null);
-                                // Step 2: only then, is that certificate mapped to a contractor licence?
-                                $ahMap = $ahHasCert ? ($ahCur->contractor ?? null) : null;
-                                $ahMv = $ahMap ? $ahValidity((object) ['cert_valid_to' => $ahMap->valid_to]) : null;
-                            @endphp
-                            <div class="ah-licence">
-                                <div>
-                                    <div class="k">Mapped contractor licence</div>
-                                    @if ($ahMap)
-                                        <div class="v">
-                                            <a href="{{ route('admin.licencepdf_cl.stored', ['application_id' => $ahMap->forma_application_id]) }}"
-                                                class="ah-pdf" target="certpdf" title="Open licence PDF in a new window"
-                                                onclick="window.open(this.href, 'certpdf', 'width=1000,height=800,resizable=yes,scrollbars=yes'); return false;">{{ $ahMap->license_number }} &#128196;</a>
-                                        </div>
-                                        <div class="ah-sub">{{ $ahMap->contractor_name }} &middot; certificate {{ $ahCertNo }}</div>
-                                        @if (!empty($ahMap->staff_deactivated))
-                                            <div class="ah-sub"><span class="ah-pill danger">Deactivated</span> removed from this contractor's staff list</div>
-                                        @endif
-                                        @if ($ahBasis)
-                                            <div class="ah-sub">Based on the {{ strtoupper(trim((string) $ahCur->appl_type)) === 'A' ? 'altered' : 'renewed' }} application {{ $ahCur->basis_application_id }}</div>
-                                        @endif
-                                    @elseif ($ahHasCert)
-                                        <div class="v text-muted">Not mapped to any contractor</div>
-                                        <div class="ah-sub">Certificate {{ $ahCertNo }}@if ($ahBasis) (of {{ $ahCur->basis_application_id }})@endif is not on an approved contractor staff list</div>
-                                    @else
-                                        <div class="v text-muted">No issued certificate yet</div>
-                                        <div class="ah-sub">Mapping is available once the certificate is issued</div>
-                                    @endif
-                                </div>
-                                @if ($ahMap)
-                                    <div>
-                                        <div class="k">Valid</div>
-                                        <div class="v" style="font-size:.9rem">
-                                            {{ !empty($ahMap->valid_from) ? format_date($ahMap->valid_from) : '—' }}
-                                            &rarr; {{ $ahMv ? $ahMv[1] : '—' }}
-                                        </div>
-                                    </div>
-                                    <div>
-                                        @if (!empty($ahMap->staff_deactivated))
-                                            <span class="ah-pill secondary">Staff deactivated</span>
-                                        @elseif ($ahMv)
-                                            <span class="ah-pill {{ $ahMv[0] ? 'danger' : 'success' }}">{{ $ahMv[0] ? 'Expired' : 'Active' }}</span>
-                                        @endif
-                                    </div>
-                                    <div class="ms-auto">
-                                        <span class="ah-sub">Via Form A:
-                                            <a href="{{ route('admin.applicants_detail_forma', $ahMap->forma_application_id) }}" target="_blank">{{ $ahMap->forma_application_id }}</a></span>
-                                    </div>
-                                @endif
-                            </div>
                             <div class="ah-stats">
                                 @foreach ($ahStats as $key => [$label, $count, $color])
                                     <button type="button" class="ah-stat {{ $key === '' ? 'active' : '' }}"
@@ -2740,6 +2674,13 @@
                                         @continue($grp->isEmpty())
                                         <div class="ah-section">
                                             <div class="ah-group">{{ $ahTypes[$t] ?? 'Other' }} &middot; {{ $grp->count() }}</div>
+                                            <div class="ah-colhead" aria-hidden="true">
+                                                <div>Application ID</div>
+                                                <div>Form</div>
+                                                <div>Status</div>
+                                                <div>Payment</div>
+                                                <div style="text-align:right">Submitted on</div>
+                                            </div>
                                             @foreach ($grp as $h)
                                                 <div class="ah-row {{ $h->is_current ? 'ah-current' : '' }}"
                                                     data-id="{{ strtolower($h->application_id) }}"
@@ -3045,6 +2986,7 @@
             </div>
         </div>
         @include('admin.include.footer')
+        @include('admin.include.application_history_modal')
 
         <script>
             // Form W / WH only: every checklist item must be ticked before forwarding/approving.

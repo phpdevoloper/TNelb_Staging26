@@ -16,6 +16,7 @@ use App\Models\CC_Checklist_applicant;
 use App\Models\Cl_Checklist_applicant;
 use App\Models\EA_Application_model;
 use App\Services\SMSTemplateService;
+use App\Services\ApplicationHistoryService;
 use Carbon\Carbon;
 // use Dotenv\Validator;
 use Exception;
@@ -1339,5 +1340,38 @@ class ApplicationController extends Controller
             'message' => "Application Returned to Applicant successfully!",
             'sms_message' => $smsMessage
         ], 201);
+    }
+
+    /**
+     * JSON lifecycle (workflow events + certificate) for the "View Application History" modal.
+     * Access mirrors LoginController::applicationTimeline: any authenticated admin.
+     */
+    public function history(string $application_id, ApplicationHistoryService $historyService)
+    {
+        if (! Auth::guard('admin')->check()) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized.'], 403);
+        }
+
+        $application_id = trim($application_id);
+        if ($application_id === '' || strlen($application_id) > 50) {
+            return response()->json(['status' => 'error', 'message' => 'Application not found.'], 404);
+        }
+
+        try {
+            $history = $historyService->build($application_id);
+        } catch (\Throwable $e) {
+            Log::error('Application history failed', [
+                'application_id' => $application_id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json(['status' => 'error', 'message' => 'Unable to load application history.'], 500);
+        }
+
+        if ($history === null) {
+            return response()->json(['status' => 'error', 'message' => 'Application not found.'], 404);
+        }
+
+        return response()->json(['status' => 'success'] + $history);
     }
 }

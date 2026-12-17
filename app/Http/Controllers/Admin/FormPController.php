@@ -37,6 +37,7 @@ use App\Services\CcDigitizationLinkService;
 use App\Services\FormS\FormSProofDocumentService;
 use App\Services\ReturnedApplicationEditScope;
 use App\Http\Controllers\Admin\LicensepdfController;
+use Illuminate\Support\Carbon as SupportCarbon;
 
 class FormPController extends Controller
 {
@@ -1116,9 +1117,6 @@ class FormPController extends Controller
     public function approveApplicationformp(Request $request)
     {
 
-    // dd('Approval logic is not implemented yet. Please implement the logic for approving Form P applications.');exit;
-
-    // dd($request->all()); exit;
         $request->validate([
             'application_id' => 'required|string',
             'processed_by' => 'required|string',
@@ -1142,9 +1140,7 @@ class FormPController extends Controller
         // Only an application pending with the President (forwarded F / RF, or PRE) can be approved.
         $currentStatus = strtoupper(trim((string) ($application->app_status ?? $application->status ?? '')));
         if (! in_array($currentStatus, self::FORM_P_PRESIDENT_PENDING_STATUSES, true)) {
-            return response()->json([
-                'error' => 'This application is not pending approval (current status: ' . ($currentStatus !== '' ? $currentStatus : 'unknown') . ').',
-            ], 422);
+            return response()->json(['error' => 'Application already has a certificate issued'], 422);
         }
 
         // (W1) A new (N) or renewal (R) application must be paid before a certificate is issued.
@@ -1167,8 +1163,7 @@ class FormPController extends Controller
         $existingCcCert = Schema::hasTable($certTable)
             ? DB::table($certTable)->where('application_id', $request->application_id)->first()
             : null;
-        
-// dd($appl_type); exit;
+
         if ($appl_type === 'N' && $existingCcCert) {
             return response()->json([
                 'error' => 'Licence already exists for this application ID, so it cannot be approved again.',
@@ -1193,8 +1188,7 @@ class FormPController extends Controller
                 DB::rollBack();
 
                 return response()->json([
-                    'error' => 'This application is not pending approval (current status: ' . ($lockedStatus !== '' ? $lockedStatus : 'unknown') . ').',
-                ], 422);
+                    'error' => 'This application already issued a certificate'], 422);
             }
             if ($this->formPApprovalNeedsPayment($appl_type)
                 && ! FormPPaymentStatusRules::isPaid((string) ($locked->payment_status ?? ''))) {
@@ -1252,9 +1246,10 @@ class FormPController extends Controller
             if ($appl_type === 'R') {
                 $baseExpiry = Carbon::parse($kept['expires_at']);
                 $issuedAt = $kept['issued_at'];
-                $expiresAt = $baseExpiry->copy()->addMonths($monthsToAdd)->subDay()->format('Y-m-d');
                 $newSerial = $kept['number'];
-                $validFrom = $baseExpiry->format('Y-m-d');
+                $validFrom = $baseExpiry->addDay()->format('Y-m-d');
+                $expiresAt = SupportCarbon::parse($validFrom)->copy()->addMonths($monthsToAdd)->subDay()->format('Y-m-d');
+                
             } elseif ($appl_type === 'A') {
                 if ($kept['number'] === null) {
                     throw new \RuntimeException('The existing certificate number was not found, so this application was not approved.');

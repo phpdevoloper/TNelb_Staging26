@@ -10,7 +10,7 @@
     .swal2-popup li ul         { margin-left: 15px; }
 
     /* ── Page wrapper ─────────────────────────────────── */
-    .fs-page-wrap { background: #f0f4f9; min-height: 100vh; padding-bottom: 48px; }
+    .fs-page-wrap { min-height: 100vh; padding-bottom: 48px; }
 
     /* ── Breadcrumb ───────────────────────────────────── */
     .fs-breadcrumb-bar { background: #fff; border-bottom: 1px solid #e3e8f0; padding: 10px 0; }

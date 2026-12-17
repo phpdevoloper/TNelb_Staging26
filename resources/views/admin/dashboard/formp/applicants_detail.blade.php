@@ -1313,15 +1313,6 @@
                                     confirmButtonText: "OK",
                                     allowOutsideClick: false
                                 }).then(() => {
-                                    // Item 25: repeat the President warning once the approval has gone through.
-                                    return Swal.fire({
-                                        icon: "info",
-                                        title: "Please note",
-                                        text: PRESIDENT_APPROVAL_WARNING,
-                                        confirmButtonText: "OK",
-                                        allowOutsideClick: false
-                                    });
-                                }).then(() => {
                                     window.location.href = "{{ url('admin/dashboard') }}";
                                 });
                             }
