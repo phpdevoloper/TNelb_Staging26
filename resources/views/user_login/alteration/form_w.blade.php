@@ -1347,7 +1347,17 @@
                                 $emailVal = trim((string) (Auth::user()->email ?? ''));
                             }
                         }
-                        $addressVal = isset($application_details) ? $application_details->applicant_address : Auth::user()->address;
+                        $addressVal = isset($application_details)
+                            ? trim((string) ($application_details->applicant_address ?? $application_details->applicants_address ?? ''))
+                            : (string) (Auth::user()->address ?? '');
+                        // The locked alteration block shows the PARENT's address (what is posted while "Edit" is
+                        // off) - never the draft's address or the registration profile.
+                        $altParentAddress = isset($parent_application_details)
+                            ? trim((string) ($parent_application_details->applicant_address ?? $parent_application_details->applicants_address ?? ''))
+                            : $addressVal;
+                        if (strcasecmp($altParentAddress, 'Not provided') === 0) {
+                            $altParentAddress = '';
+                        }
                         $dobIsoVal = registered_dob_ymd();
                         $dobDisplayVal = $dobIsoVal ? \Carbon\Carbon::parse($dobIsoVal)->format('d-m-Y') : '';
                         $ageVal = isset($application_details) ? $application_details->age : '';
@@ -1429,14 +1439,26 @@
                                                 <div class="fs-field-tamil">விண்ணப்பதாரர் முகவரி</div>
                                             </div>
                                         </div>
-                                        <div @unless($isAlterationMode) class="fs-view-grid-value-box" @endunless>
+                                        @if($isAlterationMode)
+                                            {{-- Structured address, locked until "Edit" is chosen (alteration.js toggles
+                                                 data-address-locked); applicant_address.js composes the hidden #applicants_address. --}}
+                                            {{-- Parent's saved parts only: without a draft $application_details IS the
+                                                 parent; with a draft its parts are the draft's, so they are not used here. --}}
+                                            @include('user_login.partials.applicant-address-fields', [
+                                                'addressSaved' => $altParentAddress,
+                                                'addressLocked' => true,
+                                                'addressNoProfileFallback' => true,
+                                                'addressParts' => $parent_address_parts
+                                                    ?? (empty($alteration_draft) ? ($application_details->address_parts ?? null) : null),
+                                            ])
+                                        @else
+                                        <div class="fs-view-grid-value-box">
                                             <textarea rows="3"
                                                 class="form-control"
-                                                id="applicants_address"
-                                                name="applicants_address"
                                                 maxlength="255"
-                                                @unless($isAlterationMode) readonly @endunless>{{ $isAlterationMode ? $addressVal : ($addressVal ?: 'Not provided') }}</textarea>
+                                                readonly>{{ $addressVal ?: 'Not provided' }}</textarea>
                                         </div>
+                                        @endif
                                         @if($isAlterationMode)
                                         @include('user_login.alteration.partials.alt-proof-upload', [
                                             'panelId' => 'fsAltAddressProofPanel',
@@ -1525,8 +1547,12 @@
                                                 <div class="fs-field-tamil">விண்ணப்பதாரர் முகவரி <span style="font-size:.72rem;">(தெளிவாக இருத்தல் வேண்டும்)</span></div>
                                             </div>
                                         </div>
-                                        <textarea rows="3" class="form-control" id="applicants_address" name="applicants_address" maxlength="250">{{ $addressVal }}</textarea>
-                                        <span id="applicants_address_error" class="text-danger" style="font-size:.78rem;"></span>
+                                        {{-- Structured address; applicant_address.js composes it into hidden #applicants_address. --}}
+                                        @include('user_login.partials.applicant-address-fields', [
+                                            'addressSaved' => $addressVal,
+                                            'addressLocked' => false,
+                                            'addressParts' => $application_details->address_parts ?? null,
+                                        ])
                                     </div>
                                     <div class="col-12 col-md-6">
                                         <div class="row">
@@ -2392,9 +2418,9 @@
                             @php
                                 $displayPan = displayProofNumber($application_details->pancard ?? '');
                                 $existingPanDoc = $application_details->pancard_doc ?? $application_details->pan_doc ?? '';
-                                $hasPhoto = !empty($applicant_photo?->upload_path);
+                                $hasPhoto = !empty($applicant_photo?->upload_path) && competency_stored_file_exists($applicant_photo->upload_path);
                                 $signPathRaw = $proof_doc?->uploaded_doc ?? $application_details->upload_sign ?? $application_details->signature ?? '';
-                                $hasSign = !empty($signPathRaw);
+                                $hasSign = !empty($signPathRaw) && competency_stored_file_exists($signPathRaw);
                                 $photoPreviewSrc = $hasPhoto ? competency_media_url($applicant_photo->upload_path) : '';
                                 $signPreviewSrc = $hasSign ? competency_media_url($signPathRaw) : '';
                             @endphp
@@ -2412,7 +2438,7 @@
                                                 <div class="fs-upload-controls">
                                                     <div id="photo-input-wrapper" style="{{ $hasPhoto ? 'display:none;' : 'display:block;' }}">
                                                         <div class="form-s-file-upload-wrap fs-upload-input">
-                                                            <input autocomplete="off" class="form-control" id="upload_photo" name="upload_photo" type="file" accept=".jpg,.jpeg,.png">
+                                                            <input autocomplete="off" class="form-control" id="upload_photo" name="upload_photo" type="file" accept=".jpg,.jpeg,.png" {{ ($hasPhoto ?? false) ? "" : "required" }}>
                                                         </div>
                                                         <span class="file-limit">File type: JPG, PNG (Max 50 KB)</span>
                                                         <span class="error-message text-danger d-block"></span>
@@ -2477,7 +2503,7 @@
                                                 <div class="fs-upload-controls">
                                                     <div id="sign-input-wrapper" style="{{ $hasSign ? 'display:none;' : 'display:block;' }}">
                                                         <div class="form-s-file-upload-wrap fs-upload-input">
-                                                            <input autocomplete="off" class="form-control" id="upload_sign" name="upload_sign" type="file" accept=".jpg,.jpeg,.png">
+                                                            <input autocomplete="off" class="form-control" id="upload_sign" name="upload_sign" type="file" accept=".jpg,.jpeg,.png" {{ ($hasSign ?? false) ? "" : "required" }}>
                                                         </div>
                                                         <span class="file-limit">File type: JPG, PNG (Max 50 KB)</span>
                                                         <span class="error-message text-danger d-block"></span>
@@ -2677,6 +2703,7 @@
     })();
 </script>
 @endif
+<script src="{{ url('assets/js/applicant_address.js') }}?v={{ filemtime(public_path('assets/js/applicant_address.js')) }}"></script>
 <script src="{{ url('assets/js/alteration.js') }}?v={{ filemtime(public_path('assets/js/alteration.js')) }}"></script>
 
 <script>

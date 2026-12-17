@@ -5002,6 +5002,18 @@ class FormController extends BaseController
         $validator->validate();
 
         $action = $request->input('form_action', 'draft');
+        $draftUpdateApplType = trim((string) ($existingForm->appl_type ?? '')) !== ''
+            ? $existingForm->appl_type
+            : ($request->appl_type ?? null);
+        if ($reject = $this->rejectIfFormWDigitizationProofMissing(
+            $request,
+            ! $this->isGenuineDraftSave($request, $action, $draftUpdateApplType),
+            $draftUpdateApplType,
+            $masterApplicationId,
+            $applicationId
+        )) {
+            return $reject;
+        }
         if ($reject = $this->rejectIfFormSBoardMeetingMismatch($request, $action)) {
             return $reject;
         }
@@ -5574,6 +5586,15 @@ class FormController extends BaseController
         );
 
         $action = $request->form_action; // "draft" or "submit"
+        if ($reject = $this->rejectIfFormWDigitizationProofMissing(
+            $request,
+            strtolower(trim((string) $action)) !== 'draft',
+            trim((string) ($existingForm?->appl_type ?? '')) !== '' ? $existingForm->appl_type : ($request->appl_type ?? null),
+            $masterApplicationId,
+            $applicationId
+        )) {
+            return $reject;
+        }
         if ($reject = $this->rejectIfFormSBoardMeetingMismatch($request, $action)) {
             return $reject;
         }
@@ -6289,6 +6310,9 @@ public function update(Request $request, $id)
         }
 
         $isDraftSave = $this->isGenuineDraftSave($request, $action, $applTypeForStatus);
+        if ($reject = $this->rejectIfFormWDigitizationProofMissing($request, ! $isDraftSave, $applTypeForStatus, $masterApplicationId, $applicationId)) {
+            return $reject;
+        }
         $this->validateCertificateNumbersAndAddress($request, ! $isDraftSave);
 
         // Same guards as the New flow on the final submit of a New (edit) or Digitisation application:
@@ -7241,6 +7265,51 @@ public function update(Request $request, $id)
      * Digitisation (appl_type=D) must have a captured TEMP row before draft/submit.
      * Contractor vs work-row check runs on submit for S, W, and WH.
      */
+    /**
+     * Form W digitisation (appl_type D) final save: photo and signature are mandatory unless a proof is
+     * already stored for the application. Drafts and every other form / appl_type are untouched.
+     */
+    private function rejectIfFormWDigitizationProofMissing(Request $request, bool $isFinalSave, $applType, ...$proofApplicationIds)
+    {
+        if (! $isFinalSave
+            || ! FormWSchema::isFormW($request->form_name ?? '')
+            || strtoupper(trim((string) $applType)) !== 'D'
+        ) {
+            return null;
+        }
+
+        $proofService = $this->proofDocumentService();
+        $hasPhoto = $request->hasFile('upload_photo');
+        $hasSign = $request->hasFile('upload_sign');
+        foreach (array_unique(array_filter(array_map(fn ($v) => trim((string) $v), $proofApplicationIds))) as $proofId) {
+            if (! $hasPhoto) {
+                $photo = $proofService->loadPhotoForView($proofId);
+                $hasPhoto = $photo && competency_stored_file_exists($photo->upload_path ?? null);
+            }
+            if (! $hasSign) {
+                $sign = $proofService->loadSignForView($proofId);
+                $hasSign = $sign && competency_stored_file_exists($sign->uploaded_doc ?? null);
+            }
+        }
+
+        $errors = [];
+        if (! $hasPhoto) {
+            $errors['upload_photo'] = ['Photo upload is required.'];
+        }
+        if (! $hasSign) {
+            $errors['upload_sign'] = ['Signature upload is required.'];
+        }
+        if ($errors === []) {
+            return null;
+        }
+
+        return response()->json([
+            'status' => 'error',
+            'message' => reset($errors)[0],
+            'errors' => $errors,
+        ], 422);
+    }
+
     private function rejectIfCompetencyDigitizationInvalid(Request $request, $action, $applicationId = null)
     {
         $applType = strtoupper(trim((string) ($request->appl_type ?? '')));

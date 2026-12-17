@@ -1997,8 +1997,9 @@
                             @php
                                 $displayPan = displayProofNumber($application_details->pancard ?? '');
                                 $existingPanDoc = $application_details->pancard_doc ?? $application_details->pan_doc ?? '';
-                                $hasPhoto = !empty($applicant_photo->upload_path);
-                                $hasSign  = !empty($proof_doc?->uploaded_doc);
+                                $hasPhoto = !empty($applicant_photo->upload_path) && competency_stored_file_exists($applicant_photo->upload_path);
+                                $hasSign  = !empty($proof_doc?->uploaded_doc) && competency_stored_file_exists($proof_doc->uploaded_doc);
+                                $isFormWEdit = (($application_details->form_name ?? "") === "W");
                             @endphp
                             <table class="table fs-docs-table mb-0">
                                 <tbody>
@@ -2014,7 +2015,7 @@
                                                 <div class="fs-upload-controls">
                                                     <div id="photo-input-wrapper" style="{{ $hasPhoto ? 'display:none;' : 'display:block;' }}">
                                                         <div class="form-s-file-upload-wrap fs-upload-input">
-                                                            <input autocomplete="off" class="form-control" id="upload_photo" name="upload_photo" type="file" accept=".jpg,.jpeg,.png">
+                                                            <input autocomplete="off" class="form-control" id="upload_photo" name="upload_photo" type="file" accept=".jpg,.jpeg,.png" {{ ($isFormWEdit && ! $hasPhoto) ? 'required' : '' }}>
                                                         </div>
                                                         <span class="file-limit">File type: JPG, PNG (Max 50 KB)</span>
                                                         <span class="error-message text-danger d-block"></span>
@@ -2081,7 +2082,7 @@
                                                 <div class="fs-upload-controls">
                                                     <div id="sign-input-wrapper" style="{{ $hasSign ? 'display:none;' : 'display:block;' }}">
                                                         <div class="form-s-file-upload-wrap fs-upload-input">
-                                                            <input autocomplete="off" class="form-control" id="upload_sign" name="upload_sign" type="file" accept=".jpg,.jpeg,.png">
+                                                            <input autocomplete="off" class="form-control" id="upload_sign" name="upload_sign" type="file" accept=".jpg,.jpeg,.png" {{ ($isFormWEdit && ! $hasSign) ? 'required' : '' }}>
                                                         </div>
                                                         <span class="file-limit">File type: JPG, PNG (Max 50 KB)</span>
                                                         <span class="error-message text-danger d-block"></span>

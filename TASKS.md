@@ -22,6 +22,15 @@ Read this before starting work. Update it when you start or finish an item.
 - [ ] Review (reviewer)
 -->
 
+### Application history: "View Application History" icon + AJAX timeline modal (plan approved 2026-12-15)
+Full-stack. Plan file: C:\Users\HP\.claude\plans\add-a-view-history-glistening-aurora-of-95058c08-3978-4777-a28c-03ad9a1cbcc7.md. No migrations. Route `GET admin/applications/{application_id}/history` name `admin.application.history`. JSON contract: `{status:'success', application_id, events:[{date, status_code, status_label, performed_by, role, remarks}], certificate:{issued, number, issue_date, fees_paid, url}}`; errors `{status:'error', message}` (404 "Application not found.", 403 "Unauthorized.").
+- [x] Route + Admin/ApplicationController::history + app/Services/ApplicationHistoryService (laravel-backend)
+- [x] Partial admin/include/application_history_modal.blade.php + history buttons in supervisor/view, application/view, loginpage/supervisor_index (blade-ui)
+- [x] Format check: php -l, Pint on new service, node --check (orchestrator)
+- [x] Unit tests: tests/Unit/Admin/ApplicationHistoryTest.php, 38 pass; no DB feature tests (no test DB) (tester)
+- [ ] Manual browser checklist (user)
+- [x] Review (reviewer): PASS, WARNs only; admin/application/view looks unreachable (get_auditor has no route)
+
 ### Form P: Till date + Appointment/Relieving letters in the Power Station section (New / Renewal / Digitisation / Alteration)
 Matches Form S rules: Appointment/Experience letter required per filled row; Relieving/Self-Relieving letter required unless Till date; Till date stores To = today + `work_to_till_date`. Renewal rows carried from the parent are exempt. Letters are PDF-only, 200 KB (same as the rest of Form P). No migrations (cc_exp already has `work_to_till_date`, `releive_document`).
 - [x] Backend: `mapWorkExperienceRow` till date for P, `validateFormPWorkRowDocuments`, returned-edit merge `P` layout (laravel-backend)
@@ -30,6 +39,22 @@ Matches Form S rules: Appointment/Experience letter required per filled row; Rel
 - [x] Unit tests: tests/Unit/FormPWorkExperienceTillDateTest.php, 10 pass (tester)
 - [ ] Manual browser checklist for all four types (tester)
 - [ ] Review (reviewer)
+
+### Form W / WH: "Digitization of Certificate B and H.docx" remaining changes (plan approved 2026-12-04; build, format, tests, review DONE; admin forwarding guard still open - waiting for user answer)
+Full-stack. Pages: digitization/apply-form-w_d + apply-form-wh_d (+ preview modals), digitization_w.js / digitization_wh.js, FormWController / FormWHController storeDigitization, FormController (shared), partials form-w-work-exp-*, admin W/WH views. No migrations planned. Out of scope (user handles): 30-day WH message, CAPTCHA, Form B renewal photo/label/fee, "If you have any queries" outside W/WH.
+- [x] Digitization modal Grade of Licence: show ESA, EA, ESB, EB; server rule accepts all 4; qc/qsc stay for EA/ESA only, ESB/EB set neither (laravel-backend + blade-ui)
+- [x] W/WH digitization dates: new Valid-From message (JS + FormWController/FormWHController), Valid To <= 4 years from Valid From (keep 1-year-from-today rule) (laravel-backend + blade-ui)
+- [x] W digitization page: title + Tamil, add-row text (EN+TA), remove item 8 + renumber, declaration 2nd line, preview subtitle, preview 7a heading, "Type of Certificate" label (blade-ui)
+- [x] WH digitization page: education dropdown only Wireman Helper Examination (+ "+" template), Trade or Experience / Institution/Organization headers (+ preview), supporting-docs label, structured address (blade-ui)
+- [x] WH server rules: DOB 1935/age 18 (dobMinYearRule), father's name casing, year of passing / experience date rules copied from Form S (laravel-backend)
+- [x] Self Employed (value self_employed) for Form W and WH on new/digitization/alteration/edit: option in EmploymentTypeOptions (W, WH only), disable other card fields when selected, server accepts the empty fields (laravel-backend + blade-ui)
+- [x] Application ID link opens in a new tab; verify Download PDF after submit and Print shows submitted date (blade-ui, laravel-backend)
+- [x] Admin W/WH label renames (conditioned on form in shared views) (blade-ui)
+- [x] Admin forwarding guard (done 2026-12-04, reviewer: ready; W/WH only, all active items mandatory): block forward unless all mandatory check boxes are ticked, error message, verified by supervisor/asst secretary/secretary/president (design to be confirmed) (laravel-backend + blade-ui)
+- [x] Format check: php -l, node --check, Blade compile pass on all changed files; Pint applied to the 4 new PHP files; legacy FormController/PDFController/FormSSubmissionGuard not reformatted (formatter)
+- [x] Unit tests: new FormWHDigitizationRulesTest (22 tests), Unit suite 242 pass; manual browser checklist given (tester)
+- [x] Fix (review FAIL, done): F1 alteration/form_w.blade.php add-row template syntax error; F2 WH + row options in edit_application/edit_returned_application; W1 WH employment list; W3/W4/W7/W8 (laravel-backend + blade-ui)
+- [x] Review (reviewer): first pass FAIL, fixes applied, final re-review READY (2026-12-04); WARNs W-A/W-B left (reviewer)
 
 ### Renewal returned application: lock old (carried-over) education/experience rows, keep new rows editable
 Full-stack. Pages: edit_returned_application (S/W/WH). Reference: renew-form (fs-renew-existing-edu, lockExistingRows), FormController persistChildEducationSnapshot/persistChildExperienceSnapshot/overlayLockedTillDateExperienceFromParent, existing `renewal_draft_lock` carried-over logic. No migrations (cc_exp/cc_edu already have created_at).
@@ -126,7 +151,7 @@ UI/JS-only. File: public/assets/js/digitization.js (success branch of #digitizat
 
 ### All forms: Year of Passing (education) dropdown starts from 1900
 UI-only. Dropdowns currently stop at 1980 (S/W/WH/renew/alteration/edit) or 1953 (Form P apply/digitisation/edit). Both Blade `@for` loops and JS-generated rows must change. Check JS/server validation does not still reject years < 1980/1953.
-- [~] Change lower bound to 1900 in all live education-year dropdowns: partials/form-s-education-row, document-version/partials/education-row, document-version/sample/index, without-tmp education-row, apply-form-p/w/wh, digitization/apply-form-p_d/w_d/wh_d, edit_application(_p), edit_returned_application, renew-form(-p), alteration/form_p/w/wh (blade-ui)
+- [x] (user confirmed finished 2026-12-04) Change lower bound to 1900 in all live education-year dropdowns: partials/form-s-education-row, document-version/partials/education-row, document-version/sample/index, without-tmp education-row, apply-form-p/w/wh, digitization/apply-form-p_d/w_d/wh_d, edit_application(_p), edit_returned_application, renew-form(-p), alteration/form_p/w/wh (blade-ui)
 - [ ] node --check / Blade compile on changed files (formatter)
 - [ ] Manual browser checklist: dropdown lists current year down to 1900 on each form; add-row rows too; saved old values preselect (tester)
 - [ ] Fix: education lock bypass via blank/fake edu_id; duplicate old rows by repeating an id; blank parent fields locked but server-required; wrong saved row picked (no orderBy) (laravel-backend)
@@ -139,6 +164,14 @@ Fields: Date of First Issue, From date, To date (sections #previously_details an
 - [ ] node --check / Blade compile / php -l (formatter)
 - [ ] Unit test for the server rules + manual browser checklist (tester)
 - [ ] Fix: education lock bypass via blank/fake edu_id; duplicate old rows by repeating an id; blank parent fields locked but server-required; wrong saved row picked (no orderBy) (laravel-backend)
+- [ ] Review (reviewer)
+
+### Form W digitisation: signature mandatory (plan drafted 2026-12-17, awaiting user approval)
+Full-stack, small. storeDigitization (FormWController) only saves the certificate-details modal, so the signature rule belongs on the application save (FormController `update` / `draft_update`, appl_type D), not there. No migrations.
+- [ ] View: `required` on #upload_sign in digitization/apply-form-w_d.blade.php only when no signature on file ($hasSign false) (blade-ui)
+- [ ] Server: on final (non-draft) save with appl_type D and form W, require upload_sign unless a signature proof already exists (laravel-backend)
+- [ ] Format check: php -l, node --check, Blade compile (formatter)
+- [ ] Unit test for the rule + manual browser checklist (tester)
 - [ ] Review (reviewer)
 
 ## Backlog

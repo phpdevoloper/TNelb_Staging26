@@ -726,6 +726,50 @@ if (!function_exists('competency_media_url')) {
     }
 }
 
+if (! function_exists('competency_stored_file_exists')) {
+    /**
+     * True only when a stored document path (from the DB / CC_Doc_Log) points at a file that physically exists.
+     * A DB row whose file is missing from disk must not count as "already uploaded".
+     */
+    function competency_stored_file_exists(?string $path): bool
+    {
+        $path = trim(str_replace('\\', '/', (string) $path));
+        if ($path === '') {
+            return false;
+        }
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+            return true;
+        }
+
+        $candidates = [$path];
+        $ccLog = CC_Doc_Log::query()
+            ->where('is_active', true)
+            ->where(function ($q) use ($path) {
+                $q->where('file_path', $path)->orWhere('old_file_path', $path);
+            })
+            ->orderByDesc('doc_id')
+            ->first();
+        if ($ccLog && trim((string) $ccLog->file_path) !== '') {
+            array_unshift($candidates, trim(str_replace('\\', '/', (string) $ccLog->file_path)));
+        }
+
+        $prefix = \App\Services\Competency\CompetencyDocumentSupport::publicUrlPrefix();
+        $root = rtrim(\App\Services\Competency\CompetencyDocumentSupport::storageRoot(), '/\\');
+        foreach ($candidates as $candidate) {
+            $relative = preg_replace('#^/?public/#', '', $candidate) ?? $candidate;
+            if ($prefix !== '' && str_starts_with($relative, $prefix.'/')) {
+                $relative = substr($relative, strlen($prefix) + 1);
+            }
+            $relative = ltrim($relative, '/');
+            if (is_file($root.'/'.$relative) || is_file(public_path($relative))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
+
 if (! function_exists('form_s_encode_contractor_emp_cate')) {
     /**
      * Persist Electrical contractor grade + licence in cc_exp.emp_cate as GRADE||LICENCE.

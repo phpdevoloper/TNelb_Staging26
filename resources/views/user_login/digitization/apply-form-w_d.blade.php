@@ -549,9 +549,9 @@
                             <table class="table fs-docs-table mb-0">
                                 <tbody>
                                     @php
-                                        $hasPhoto = !empty($applicant_photo?->upload_path);
+                                        $hasPhoto = !empty($applicant_photo?->upload_path) && competency_stored_file_exists($applicant_photo->upload_path);
                                         $photoPreviewSrc = $hasPhoto ? competency_media_url($applicant_photo->upload_path) : '';
-                                        $hasSign = !empty($proof_doc?->uploaded_doc);
+                                        $hasSign = !empty($proof_doc?->uploaded_doc) && competency_stored_file_exists($proof_doc->uploaded_doc);
                                         $signPreviewSrc = $hasSign ? competency_media_url($proof_doc->uploaded_doc) : '';
                                     @endphp
                                     {{-- Photo --}}
@@ -565,7 +565,7 @@
                                             <div class="fs-upload-card">
                                                 <div class="fs-upload-controls">
                                                     <div class="form-s-file-upload-wrap fs-upload-input">
-                                                        <input autocomplete="off" class="form-control" id="upload_photo" name="upload_photo" type="file" accept=".jpg,.jpeg,.png">
+                                                        <input autocomplete="off" class="form-control" id="upload_photo" name="upload_photo" type="file" accept=".jpg,.jpeg,.png" {{ $hasPhoto ? '' : 'required' }}>
                                                     </div>
                                                     <span class="file-limit">File type: JPG, PNG (Max 50 KB)</span>
                                                     <small id="upload_photo_name" class="fs-upload-file-name">{{ $hasPhoto ? 'Current photo on file' : 'No file selected' }}</small>
@@ -611,7 +611,7 @@
                                             <div class="fs-upload-card">
                                                 <div class="fs-upload-controls">
                                                     <div class="form-s-file-upload-wrap fs-upload-input">
-                                                        <input autocomplete="off" class="form-control" id="upload_sign" name="upload_sign" type="file" accept=".jpg,.jpeg,.png">
+                                                        <input autocomplete="off" class="form-control" id="upload_sign" name="upload_sign" type="file" accept=".jpg,.jpeg,.png" {{ $hasSign ? '' : 'required' }}>
                                                     </div>
                                                     <span class="file-limit">File type: JPG, PNG (Max 50 KB)</span>
                                                     <small id="upload_sign_name" class="fs-upload-file-name">{{ $hasSign ? 'Current signature on file' : 'No file selected' }}</small>

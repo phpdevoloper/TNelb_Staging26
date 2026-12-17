@@ -1763,9 +1763,9 @@
                         <div class="fs-section-body p-0">
                             @php
                                 $displayPan = displayProofNumber($application_details->pancard ?? '');
-                                $hasPhoto = !empty($applicant_photo->upload_path);
+                                $hasPhoto = !empty($applicant_photo->upload_path) && competency_stored_file_exists($applicant_photo->upload_path);
                                 $signPathRaw = $proof_doc->uploaded_doc ?? $application_details->upload_sign ?? $application_details->signature ?? '';
-                                $hasSign = !empty($signPathRaw);
+                                $hasSign = !empty($signPathRaw) && competency_stored_file_exists($signPathRaw);
                                 $signPreviewSrc = $hasSign ? competency_media_url($signPathRaw) : '';
                                 $existingPanDoc = $application_details->pancard_doc ?? $application_details->pan_doc ?? '';
                             @endphp
@@ -1783,7 +1783,7 @@
                                                 <div class="fs-upload-controls">
                                                     <div id="photo-input-wrapper" style="{{ $hasPhoto ? 'display:none;' : 'display:block;' }}">
                                                         <div class="form-s-file-upload-wrap fs-upload-input">
-                                                            <input autocomplete="off" class="form-control" id="upload_photo" name="upload_photo" type="file" accept=".jpg,.jpeg,.png">
+                                                            <input autocomplete="off" class="form-control" id="upload_photo" name="upload_photo" type="file" accept=".jpg,.jpeg,.png" {{ ((($application_details->form_name ?? "") === "W") && ! $hasPhoto) ? "required" : "" }}>
                                                         </div>
                                                         <span class="file-limit">File type: JPG, PNG (Max 50 KB)</span>
                                                         <span class="error-message text-danger"></span>
@@ -1848,7 +1848,7 @@
                                                 <div class="fs-upload-controls">
                                                     <div id="sign-input-wrapper" style="{{ $hasSign ? 'display:none;' : 'display:block;' }}">
                                                         <div class="form-s-file-upload-wrap fs-upload-input">
-                                                            <input autocomplete="off" class="form-control" id="upload_sign" name="upload_sign" type="file" accept=".jpg,.jpeg,.png">
+                                                            <input autocomplete="off" class="form-control" id="upload_sign" name="upload_sign" type="file" accept=".jpg,.jpeg,.png" {{ ((($application_details->form_name ?? "") === "W") && ! $hasSign) ? "required" : "" }}>
                                                         </div>
                                                         <span class="file-limit">File type: JPG, PNG (Max 50 KB)</span>
                                                         <span class="error-message text-danger d-block"></span>
