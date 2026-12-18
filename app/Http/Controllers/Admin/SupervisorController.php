@@ -1583,43 +1583,45 @@ class SupervisorController extends Controller
         }
 
 
-        if ($request->applicationType == 'D') {
+       if ($request->applicationType == 'D') {
 
-            //    dd('111'); exit;
+    //    dd('111'); exit;
 
-            // $digi_officer_check = cl_officers_digichange_logs::where(
-            //     'application_id',
-            //     $request->application_id
-            // )
-            // ->orderBy('id', 'desc')
-            // ->first();
+                // $digi_officer_check = cl_officers_digichange_logs::where(
+                //     'application_id',
+                //     $request->application_id
+                // )
+                // ->orderBy('id', 'desc')
+                // ->first();
 
-            // dd($digi_officer_check); exit;
+                // dd($digi_officer_check); exit;
 
+                
+                    $digitisationCL = DB::table('mapping_digi_cls')
+                    ->where('application_id', $request->application_id)
+                    ->first();
 
-            $digitisationCL = DB::table('mapping_digi_cls')
-                ->where('application_id', $request->application_id)
-                ->first();
+                    // dd($digitisationCL); exit;
+                    // Insert new digitization details
+                    $insertdigi = DB::table('cl_officers_digichange_logs')->insert([
+                        'application_id' => $request->application_id,
+                        'old_valid_from' => $digitisationCL->from_date,
+                        'old_date_ofissue' => $digitisationCL->fissue,
+                        'old_valid_to' => $digitisationCL->to_date,
+                        'dateof_issue'   => $request->date_of_issue,
+                        'valid_from'  => $request->validity_from,
+                        'valid_to'    => $request->validity_to,
+                        'license_type'   => $request->license_type,
+                        'appl_type' =>       $request->applicationType,
+                        'ipaddress'      => $request->ip(),
+                        'processed_by'  =>$processed_by,
+                        'lic_status'     => 1,
+                        'created_at'     => now(),
+                        'updated_at'     => now(),
+                    ]);
 
-            // dd($digitisationCL); exit;
-            // Insert new digitization details
-            $insertdigi = DB::table('cl_officers_digichange_logs')->insert([
-                'application_id' => $request->application_id,
-                'old_valid_from' => $digitisationCL->from_date,
-                'old_date_ofissue' => $digitisationCL->fissue,
-                'old_valid_to' => $digitisationCL->to_date,
-                'dateof_issue'   => $request->date_of_issue,
-                'valid_from'  => $request->validity_from,
-                'valid_to'    => $request->validity_to,
-                'license_type'   => $request->license_type,
-                'appl_type' =>       $request->applicationType,
-                'ipaddress'      => $request->ip(),
-                'processed_by'  => $processed_by,
-                'lic_status'     => 1,
-                'created_at'     => now(),
-                'updated_at'     => now(),
-            ]);
-        }
+                
+            }
 
 
 
@@ -1717,7 +1719,7 @@ class SupervisorController extends Controller
                     ]
                 );
         }
-
+        
         $checklistData = $this->checklistRowsFromRequest($request);
         // dd($applicant->certificate_name); exit;
         // dd(([
@@ -2204,9 +2206,9 @@ class SupervisorController extends Controller
 
                         'lic_status' => 'A',
 
-                        'actual_validityto' => $configuredExpiry,
+                         'actual_validityto' => $configuredExpiry,
 
-                        'approve_reason' => $approveReason,
+                         'approve_reason' => $approveReason,
 
                         'cert_pdf' => '',
 
@@ -2222,7 +2224,7 @@ class SupervisorController extends Controller
                         ]);
                 }
 
-                $Validfrom     = $valid_from;
+                    $Validfrom     = $valid_from;
 
                 // else {
                 //             $expiresAt = $expiresAt;
@@ -2233,10 +2235,10 @@ class SupervisorController extends Controller
             // ======================================================
             // D = DIGITISATION
             // ======================================================
-            // dd($appl_type); exit;
+// dd($appl_type); exit;
             elseif ($appl_type === 'D') {
 
-                // dd($request->all()); exit;
+            // dd($request->all()); exit;
 
                 $newSerial = $generateSerial($application->license_name);
 
@@ -2276,41 +2278,41 @@ class SupervisorController extends Controller
                     ];
                 }
 
-                // Insert new digitization details
-                $digitisationCL = DB::table('mapping_digi_cls')
+                    // Insert new digitization details
+                 $digitisationCL = DB::table('mapping_digi_cls')
                     ->where('application_id', $request->application_id)
                     ->first();
 
-                // dd($digitisationCL); exit;
-                // Insert new digitization details
-                $insertdigi = DB::table('cl_officers_digichange_logs')->insert([
-                    'application_id' => $request->application_id,
-                    'old_valid_from' => $digitisationCL->from_date,
-                    'old_date_ofissue' => $digitisationCL->fissue,
-                    'old_valid_to' => $digitisationCL->to_date,
-                    'dateof_issue'   => $request->date_of_issue,
-                    'valid_from'  => $request->validity_from,
-                    'valid_to'    => $request->validity_to,
-                    'license_type'   => $request->license_type,
-                    'appl_type' =>       $request->applicationType,
-                    'ipaddress'      => $request->ip(),
-                    'processed_by'  => 'PR',
-                    'lic_status'     => 1,
-                    'created_at'     => now(),
-                    'updated_at'     => now(),
-                ]);
-
-
-                $insertmapping_digi_cls = DB::table('mapping_digi_cls')
-                    ->where('application_id', $request->application_id)
-                    ->update([
-                        'fissue'         => $request->date_of_issue,
-                        'from_date'      => $request->validity_from,
-                        'to_date'        => $request->validity_to,
-                        'officer_change' => 1
+                    // dd($digitisationCL); exit;
+                    // Insert new digitization details
+                    $insertdigi = DB::table('cl_officers_digichange_logs')->insert([
+                        'application_id' => $request->application_id,
+                        'old_valid_from' => $digitisationCL->from_date,
+                        'old_date_ofissue' => $digitisationCL->fissue,
+                        'old_valid_to' => $digitisationCL->to_date,
+                        'dateof_issue'   => $request->date_of_issue,
+                        'valid_from'  => $request->validity_from,
+                        'valid_to'    => $request->validity_to,
+                        'license_type'   => $request->license_type,
+                        'appl_type' =>       $request->applicationType,
+                        'ipaddress'      => $request->ip(),
+                        'processed_by'  => 'PR',
+                        'lic_status'     => 1,
+                        'created_at'     => now(),
+                        'updated_at'     => now(),
                     ]);
 
 
+                 $insertmapping_digi_cls = DB::table('mapping_digi_cls')
+                ->where('application_id', $request->application_id)
+                ->update([
+                    'fissue'         => $request->date_of_issue,
+                    'from_date'      => $request->validity_from,
+                    'to_date'        => $request->validity_to,
+                    'officer_change' => 1
+                ]);
+
+                
                 $expiresAt = $digitisationCL->to_date;
                 // DB::table('cl_forma_lic')->insert([
 
@@ -2334,10 +2336,10 @@ class SupervisorController extends Controller
                 ]);
 
                 if (empty($approveReason)) {
-                    $approveReason = 'Digitisation Validity';
-                }
+                        $approveReason = 'Digitisation Validity';
+                    }
 
-                DB::table('cl_forma_lic')->insert([
+                  DB::table('cl_forma_lic')->insert([
 
                     'application_id' => $request->application_id,
                     'license_number' => $newSerial,
@@ -2361,9 +2363,9 @@ class SupervisorController extends Controller
 
                     ]);
 
-                $issuedAt = $request->date_of_issue;
+                    $issuedAt = $request->date_of_issue;
 
-                $Validfrom = $request->validity_from;
+                    $Validfrom = $request->validity_from;
             }
 
             // ======================================================
@@ -2551,32 +2553,32 @@ class SupervisorController extends Controller
                     ->toDateString();
 
                 $approveCandidates = [
-                    [
-                        'date' => $configuredExpiry,
-                        'reason' => 'Actual Validity Date'
-                    ],
-                    [
-                        'date' => $request->qc_validity_date,
-                        'reason' => 'QC Validity'
-                    ],
-                    [
-                        'date' => $request->bank_validity,
-                        'reason' => 'Bank Validity'
-                    ],
-                ];
-
-                // 80 years age limit
-                if (isset($ageExpiryDate)) {
-                    $approveCandidates[] = [
-                        'date' => $ageExpiryDate,
-                        'reason' => '80 Years Age Limit'
+                        [
+                            'date' => $configuredExpiry,
+                            'reason' => 'Actual Validity Date'
+                        ],
+                        [
+                            'date' => $request->qc_validity_date,
+                            'reason' => 'QC Validity'
+                        ],
+                        [
+                            'date' => $request->bank_validity,
+                            'reason' => 'Bank Validity'
+                        ],
                     ];
-                }
 
-                $approveReason = $getApproveReason(
-                    $expiresAt,
-                    $approveCandidates
-                );
+                    // 80 years age limit
+                    if (isset($ageExpiryDate)) {
+                        $approveCandidates[] = [
+                            'date' => $ageExpiryDate,
+                            'reason' => '80 Years Age Limit'
+                        ];
+                    }
+
+                    $approveReason = $getApproveReason(
+                        $expiresAt,
+                        $approveCandidates
+                    );
 
                 // Get existing application licence number.
                 $newSerial = $application->license_number;
@@ -2621,190 +2623,160 @@ class SupervisorController extends Controller
             // A = ALTERATION
             // ======================================================
 
-
             elseif ($appl_type === 'A') {
 
-                // 1. Get previous licence details.
+                //    dd('alteration'); exit;
+
                 $previousLicense = DB::table('cl_forma_lic')
                     ->where('application_id', $request->oldapplicationId)
                     ->orderByDesc('id')
                     ->first();
 
-                if (!$previousLicense) {
-                    throw new \Exception('Previous licence details not found.');
-                }
-
-                // 2. Get current application metadata.
                 $metadata = DB::table('ccl_forma_meta')
                     ->where('application_id', $request->application_id)
                     ->orderByDesc('id')
                     ->first();
 
-                // 3. New validity starts after previous licence expiry.
-                if (empty($previousLicense->valid_to)) {
-                    throw new \Exception('Previous licence expiry date not available.');
-                }
+                $oldExpiry = $previousLicense->actual_validityto ?? null;
 
-                $valid_from = Carbon::parse($previousLicense->valid_to)
-                    ->addDay()
-                    ->toDateString();
+                // dd($oldExpiry); exit;
 
-                // 4. Collect QC, Bank and Age expiry dates.
-                // DO NOT include previousLicense->valid_to.
+                $validityDates = collect();
 
-                $expiryDates = collect();
-
-                $approveCandidates = [];
-
-                // QC Validity
+                // QC Validity Date
                 if (!empty($request->qc_validity_date)) {
-
-                    $qcExpiry = Carbon::parse($request->qc_validity_date)
-                        ->startOfDay();
-
-                    $expiryDates->push($qcExpiry);
-
-                    $approveCandidates[] = [
-                        'date' => $qcExpiry,
-                        'reason' => 'QC Validity'
-                    ];
-                }
-
-                // =====================================
-                // QC CERTIFICATE HOLDER'S 80TH BIRTHDAY
-                // =====================================
-
-                $ageExpiryDate = null;
-
-                if (!empty($request->staff_cc_no)) {
-
-                    $certificate = DB::table('cc_forms_cert')
-                        ->where('certificate_no', trim($request->staff_cc_no))
-                        ->where('cert_status', 'A')
-                        ->orderByDesc('cc_id')
-                        ->first();
-
-                    if (!$certificate) {
-                        throw new \Exception('QC/QSC certificate not found.');
-                    }
-
-                    // Get applicant details.
-                    $applicantDetails = DB::table('cc_form_s_meta')
-                        ->where('application_id', $certificate->application_id)
-                        ->first();
-
-                    if (!$applicantDetails) {
-                        throw new \Exception('Applicant details not available.');
-                    }
-
-                    // Get applicant DOB.
-                    $dob = DB::table('tnelb_registers')
-                        ->where('login_id', $applicantDetails->login_id)
-                        ->value('date_of_birth');
-
-                    if (empty($dob)) {
-                        throw new \Exception('Applicant date of birth not available.');
-                    }
-
-                    // Calculate 80th birthday.
-                    $eightiethBirthday = Carbon::parse($dob)
-                        ->addYears(80)
-                        ->startOfDay();
-
-                    // Applicant already attained 80 years.
-                    if ($eightiethBirthday->lessThanOrEqualTo($now->copy()->startOfDay())) {
-                        throw new \Exception(
-                            'Applicant has already attained 80 years of age.'
-                        );
-                    }
-
-                    // Licence expires one day before 80th birthday.
-                    $ageExpiryDate = $eightiethBirthday
-                        ->copy()
-                        ->subDay();
-
-                    $expiryDates->push($ageExpiryDate);
-
-                    $approveCandidates[] = [
-                        'date' => $ageExpiryDate,
-                        'reason' => '80 Years Age Limit'
-                    ];
-                }
-
-                // Bank Solvency Validity
-                if (!empty($request->bank_validity)) {
-
-                    $bankExpiry = Carbon::parse($request->bank_validity)
-                        ->startOfDay();
-
-                    $expiryDates->push($bankExpiry);
-
-                    $approveCandidates[] = [
-                        'date' => $bankExpiry,
-                        'reason' => 'Bank Validity'
-                    ];
-                }
-
-                // 5. At least one validity condition is required.
-                if ($expiryDates->isEmpty()) {
-                    throw new \Exception(
-                        'QC validity, Bank validity or 80 years age limit is required.'
+                    $validityDates->push(
+                        Carbon::parse($request->qc_validity_date)->startOfDay()
                     );
                 }
 
-                // 6. Select minimum expiry date.
-                // Only QC, Bank and 80 years age are compared.
-                $newValidTo = $expiryDates
-                    ->min()
-                    ->toDateString();
-
-                // 7. Generate approval reason.
-                $approveReason = $getApproveReason(
-                    $newValidTo,
-                    $approveCandidates
-                );
-
-                // 8. Keep previous licence number.
-                $newSerial = $previousLicense->license_number;
-
-                // 9. Check duplicate licence record.
-                $alreadyExists = DB::table('cl_forma_lic')
-                    ->where('application_id', $request->application_id)
-                    ->exists();
-
-                if (!$alreadyExists) {
-
-                    DB::table('cl_forma_lic')->insert([
-                        'application_id' => $request->application_id,
-                        'license_number' => $newSerial,
-                        'issued_by'      => Auth::user()->roles_id,
-                        'dateof_issue'   => $previousLicense->dateof_issue ?? $issuedAt,
-                        'valid_from'     => $valid_from,
-                        'valid_to'       => $newValidTo,
-
-                        // Preserve original actual validity.
-                        'actual_validityto' => $previousLicense->actual_validityto,
-
-                        'cert_status'    => 'A',
-                        'lic_status'     => 'A',
-                        'cert_pdf'       => '',
-                        'approve_reason' => $approveReason,
-                        'created_at'     => $now,
-                        'updated_at'     => $now,
-                    ]);
+                // Bank Validity Date
+                if (!empty($request->bank_validity)) {
+                    $validityDates->push(
+                        Carbon::parse($request->bank_validity)->startOfDay()
+                    );
                 }
 
-                // 10. Update application metadata.
-                DB::table('ccl_forma_meta')
-                    ->where('application_id', $request->application_id)
-                    ->update([
-                        'license_number' => $newSerial,
-                    ]);
+                if ($validityDates->isNotEmpty() && !empty($oldExpiry)) {
 
-                $expiresAt = $newValidTo;
-                $Validfrom = $valid_from;
+                    // Add existing licence expiry date
+                    $validityDates->push(
+                        Carbon::parse($oldExpiry)->startOfDay()
+                    );
+
+                    // Get minimum date among Licence, QC and Bank
+                    $newValidTo = $validityDates
+                        ->min()
+                        ->toDateString();
+
+                     $valid_from = \Carbon\Carbon::parse($previousLicense->valid_to)
+                    ->addDay()
+                    ->toDateString();
+
+                        
+
+                        $approveReason = $getApproveReason($newValidTo, [
+                                [
+                                    'date' => $oldExpiry,
+                                    'reason' => 'Actual Licence Validity (Renewal)'
+                                ],
+                                [
+                                    'date' => $request->qc_validity_date,
+                                    'reason' => 'QC Validity'
+                                ],
+                                [
+                                    'date' => $request->bank_validity,
+                                    'reason' => 'Bank Validity'
+                                ],
+                            ]);
+
+                    // dd($newValidTo); exit;
+
+                    // Check whether licence already exists
+                    $alreadyExists = DB::table('cl_forma_lic')
+                        ->where('application_id', $request->application_id)
+                        ->exists();
+
+
+                    $issuedAt = $previousLicense->dateof_issue;
+                    if (!$alreadyExists) {
+
+                //       dd([
+                //     'application_id' => $request->application_id,
+                //     'license_number' => $newSerial,
+                //     'issued_by' => Auth::user()->roles_id,
+                //     'dateof_issue' => $previousLicense->dateof_issue ?? $issuedAt,
+                //     'valid_from' => $valid_from,
+                //     'valid_to' => $newValidTo,
+                //     'actual_validityto' => $previousLicense->actual_validityto ?? null,
+                //     'cert_status' => 'A',
+                //     'lic_status' => 'A',
+                //     'cert_pdf' => '',
+                //     'approve_reason' => $approveReason,
+                //     'created_at' => $now->toDateTimeString(),
+                //     'updated_at' => $now->toDateTimeString(),
+                // ]);exit;
+
+                        if($metadata->extension == '1'){
+
+                            DB::table('cl_forma_lic')->insert([
+                                'application_id' => $request->application_id,
+                                'license_number' => $previousLicense->license_number,
+                                'issued_by'      => Auth::user()->roles_id,
+                                'dateof_issue'   => $previousLicense->dateof_issue ?? $issuedAt,
+                                'valid_from'     => $valid_from,
+                                'valid_to'       => $newValidTo,
+                                'actual_validityto' => $previousLicense->actual_validityto,
+                                'cert_status'    => 'A',
+                                'lic_status' => 'A',
+                                'cert_pdf'       => '',
+                                'approve_reason' => $approveReason,
+                                'created_at'     => $now,
+                                'updated_at'     => $now,
+                            ]);
+
+                            $Validfrom     = $valid_from;
+                        } else {
+                             DB::table('cl_forma_lic')->insert([
+                                'application_id' => $request->application_id,
+                                'license_number' => $previousLicense->license_number,
+                                'issued_by'      => Auth::user()->roles_id,
+                                'dateof_issue'   => $previousLicense->dateof_issue ?? $issuedAt,
+                                // 'valid_from'     => $previousLicense->valid_from,
+                                'valid_from'     => $valid_from,
+                                'valid_to'       => $newValidTo,
+                                'actual_validityto' => $previousLicense->actual_validityto,
+                                'cert_status'    => 'A',
+                                'lic_status' => 'A',
+                                'cert_pdf'       => '',
+                                'approve_reason' => $approveReason,
+                                'created_at'     => $now,
+                                'updated_at'     => $now,
+                            ]);
+                             $Validfrom     = $valid_from;
+                        }
+
+                      
+
+                        DB::table('ccl_forma_meta')
+                            ->where('application_id', $request->application_id)
+                            ->update([
+                                'license_number' => $application->license_number,
+                            ]);
+
+                        $expiresAt = $newValidTo;
+                        $newSerial = $previousLicense->license_number;
+
+                        // --need to change--------
+                        
+                        //  dd($expiresAt, $newSerial); exit;
+                    } else {
+                        $expiresAt = $valid_from;
+                        $newSerial = $previousLicense->license_number;
+                        $Validfrom     = $valid_from;
+                    }
+                }
             }
-
 
             // ======================================================
             // WORKFLOW INSERT
@@ -4324,7 +4296,7 @@ class SupervisorController extends Controller
 
         try {
 
-            // dd('111'); exit;
+        // dd('111'); exit;
             // Update application status to "Approved"
             $staff = Auth::user()->name;
 
@@ -4371,7 +4343,7 @@ class SupervisorController extends Controller
                 $login_id
             );
 
-            // dd('111'); exit;
+// dd('111'); exit;
 
             // Alteration: the PDF belongs on the application being approved, including a
             // second alteration. The previous certificate row is left unchanged.
@@ -4568,7 +4540,7 @@ class SupervisorController extends Controller
 
         // Renewal flow — one cc_*_cert row per application_id
         if ($applType === 'R') {
-
+            
             $licenseDetails = $certService->asLicenseDetails($applicationId, $formName);
             $issuedAt = $this->getPreviousDateOfIssue($application, $applicationId);
             $previousCertExpiry = $this->resolvePreviousCertExpiryForRenewal($application, $applicationId);
@@ -4577,7 +4549,7 @@ class SupervisorController extends Controller
                 : Carbon::parse(db_now());
             $now = Carbon::parse(db_now());
 
-
+            
 
             if (!$licenseDetails || $now->greaterThan(Carbon::parse($licenseDetails->expires_at))) {
                 $effectiveApplType = $applType;
@@ -4620,7 +4592,7 @@ class SupervisorController extends Controller
         }
 
         if ($applType === 'A') {
-
+            
             $metaTable = (string) ($application->_approval_source ?? app(CompetencyMetaService::class)->metaTableForApplicationId($applicationId) ?? '');
             if ($metaTable === '') {
                 throw new \RuntimeException('Alteration application meta table not found.');
@@ -4628,13 +4600,14 @@ class SupervisorController extends Controller
 
             $result = app(FormSAlterationService::class)->applyApprovedAlterationChanges($applicationId, $metaTable);
 
-
+            
             // dd($result); exit;
             return [
                 $result['license_number'],
                 $result['issued_at'],
                 $result['expires_at'],
             ];
+            
         }
 
         if ($applType === 'D') {

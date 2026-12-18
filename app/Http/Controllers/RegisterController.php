@@ -135,9 +135,13 @@ class RegisterController extends BaseController
         $otpExpiry = now()->addMinutes(5);
 
         // Fetch SMS template
-        $smsMessage = $smsTemplateService->generateMessage(1, [
-            'var' => $otp
-        ]);
+        $smsMessage = $smsTemplateService->generateMessage(1077107120008375092, [
+                'var1' => $otp
+            ]);
+
+        $smsTemplateService->sendSms(1077107120008375092, $mobile, [
+                    'num' => $otp
+                ]);
 
         try {
             // Insert OTP record
@@ -530,9 +534,15 @@ public function verifyOtp(Request $request)
             ]);
 
             // Generate SMS Template
-            $smsMessage = $smsTemplateService->generateMessage(2, [
+            $smsMessage = $smsTemplateService->generateMessage(1077390900009418022, [
                 'var1' => $mobile
             ]);
+
+            $user_mob = $mobile;
+            
+            $smsTemplateService->sendSms(1077390900009418022, $user_mob, [
+                        'alp' => $mobile
+                    ]);
 
             return response()->json([
                 'success' => true,

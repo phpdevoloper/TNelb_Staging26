@@ -374,19 +374,20 @@ class FormAController extends BaseController
             ->where('dateof_issue', $dateofIssue)
             ->where('valid_from', $validFrom)
             ->where('valid_to', $validTo)
-            ->where(function ($query) {
-                $query->where('qc', '1')
-                    ->orWhere('qsc', '1');
-            })
+            // ->where(function ($query) {
+            //     $query->where('qc', '1')
+            //         ->orWhere('qsc', '1');
+            // })
             ->orderByDesc('cc_id')
             ->first();
+            
 
-        if (!$certificate) {
-            return response()->json([
-                'status' => false,
-                'message' => 'Not a Valid QC.'
-            ]);
-        }
+        // if (!$certificate) {
+        //     return response()->json([
+        //         'status' => false,
+        //         'message' => 'Not a Valid QC.'
+        //     ]);
+        // }
 
         if (Carbon::parse($certificate->valid_to)->lt(Carbon::today())) {
             return response()->json([
@@ -7078,8 +7079,18 @@ class FormAController extends BaseController
                         'dt_submit'  => $this->dbNow,
                         'updated_at' => $this->dbNow,
                     ]);
-                    $smsMessage = $smsTemplateService->generateMessage(13, [
+                    $smsMessage = $smsTemplateService->generateMessage(1077376310009391386, [
                         'var' => $applicationId
+                    ]);
+
+                    // dd($request->login_id_store); exit;
+                    $user_mob= DB::table('tnelb_registers')->where('login_id', $request->login_id_store)->pluck('mobile')->first();
+
+
+
+                      $smsTemplateService->sendSms(1077376310009391386
+                    , $user_mob, [
+                        'alp' => $applicationId
                     ]);
                 // $this->datastore_history($applicationId);
                 return response()->json([
@@ -7089,7 +7100,7 @@ class FormAController extends BaseController
                     'transaction_id'  => null,
                     'application_type' => 'D',
                     'dbNow'           => $this->formaMetaSubmitDate($applicationId),
-                    'smsMessage' => $smsMessage
+                    // 'smsMessage' => $smsMessage
                 ]);
             }
 
@@ -10332,7 +10343,7 @@ class FormAController extends BaseController
 
 
 
-             dd($appl_type,  $form->id, $issued_licence); exit;
+            //  dd($appl_type,  $form->id, $issued_licence); exit;
 
 
             $paymentDetails = DB::select("
@@ -10538,8 +10549,21 @@ class FormAController extends BaseController
             //     'license_name'   => $request->license_name,
             // ]);
 
-              $smsMessage = $smsTemplateService->generateMessage(11, [
+              $smsMessage = $smsTemplateService->generateMessage(1077376310009391386, [
                         'var' => $applicationId
+                    ]);
+
+            $user_mob = DB::table('user_login_trial_tbl')
+                ->where('login_id', $request->login_id_store)
+                ->pluck('mobile')
+                ->first();
+
+                dd($user_mob); exit;
+
+            // $user_mob = $user->mobile;
+            
+            $smsTemplateService->sendSms(1077390900009418022, $user_mob, [
+                        'alp' => $applicationId
                     ]);
 
                     // dd($smsMessage); exit;

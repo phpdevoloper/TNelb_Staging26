@@ -1114,6 +1114,13 @@ class LoginController extends BaseController
 
             $smsMessage = str_replace('{#var#}', $otp, $smsMessage);
 
+            $user_mob = $user->mobile;
+            
+        //   $smsTemplateService->sendSms(1077107120008375092, $user->mobile, [
+        //             'num' => $otp
+        //         ]);
+            
+
             // Step 9: Preserve failed attempts
             $failedAttempts = 0;
 
@@ -1179,17 +1186,18 @@ class LoginController extends BaseController
             ], 200);
         } catch (\Throwable $e) {
 
-            Log::error('Login OTP Error', [
-                'message' => $e->getMessage(),
-                'file' => $e->getFile(),
-                'line' => $e->getLine(),
-            ]);
+                Log::error('Login OTP Error', [
+                    'message' => $e->getMessage(),
+                    'file' => $e->getFile(),
+                    'line' => $e->getLine(),
+                    'trace' => $e->getTraceAsString(),
+                ]);
 
-            return response()->json([
-                'success' => false,
-                'message' => 'Unable to send OTP.'
-            ], 500);
-        }
+                return response()->json([
+                    'success' => false,
+                    'message' => $e->getMessage(),
+                ], 500);
+            }
     }
 
 
@@ -1635,27 +1643,35 @@ class LoginController extends BaseController
                                 ->subMonths(3);
 
 
-                            // dd($configuredExpiry); exit;
-                            // $today = Carbon::parse('2030-12-20');
+                            // dd($validityOpenDateextension); exit;
+                            // $today = Carbon::parse('2026-12-29');
                             $today = Carbon::today();
 
                             // $isValid = $today->greaterThanOrEqualTo($validityOpenDate)
                             //     && $today->lessThanOrEqualTo($configuredExpiry);
-
-                             $isValid = $today->greaterThanOrEqualTo($validityOpenDate)
-                                && $today->lessThanOrEqualTo($actualvalidity_date);
-
-                        //    $isValidextension = (
-                        //             $today->greaterThanOrEqualTo($validityOpenDateextension)
-                        //             && $today->lessThanOrEqualTo($configuredExpiry)
-                        //         ) && $staffQc > 0;
-
                         $isValidextension = (
-                                    $today->greaterThanOrEqualTo($validityOpenDateextension)
-                                    && $today->lessThanOrEqualTo($validityOpenDate)
-                                ) && $staffQc > 0;
+                                $today->greaterThanOrEqualTo($validityOpenDateextension)
+                                && $today->lessThanOrEqualTo($configuredExpiryextension)
+                                && $staffQc > 0
+                            );
+                        //  $isValidextension = (
+                        //         $today->greaterThanOrEqualTo($validityOpenDateextension)
+                        //         && $today->lessThanOrEqualTo($validityOpenDate)
+                        //         && $staffQc > 0
+                        //     );
 
-                         $isValidreissue = $today->greaterThan($actualvalidity_date);
+                            $isValid = (
+                                $today->greaterThanOrEqualTo($validityOpenDate)
+                                && $today->lessThanOrEqualTo($actualvalidity_date)
+                            );
+
+                            // dd($isValid); exit;
+
+                            // EXTENSION PERIOD
+                           
+
+                            // REISSUE PERIOD
+                            $isValidreissue = $today->greaterThan($actualvalidity_date);
                                 
 
                             // dd($isValidreissue); exit;
