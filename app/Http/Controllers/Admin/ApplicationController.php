@@ -17,6 +17,7 @@ use App\Models\Cl_Checklist_applicant;
 use App\Models\EA_Application_model;
 use App\Services\SMSTemplateService;
 use App\Services\ApplicationHistoryService;
+use App\Services\Admin\InProgressApplicationsService;
 use Carbon\Carbon;
 // use Dotenv\Validator;
 use Exception;
@@ -30,6 +31,19 @@ class ApplicationController extends Controller
     {
         $this->today = Carbon::today()->toDateString();
         $this->dbNow  = DB::selectOne("SELECT date_trunc('second', NOW()::timestamp) AS db_now")->db_now;
+    }
+
+
+    public function inprogress(InProgressApplicationsService $inProgressService)
+    {
+        $staff = Auth::user();
+        if (! $staff) {
+            abort(403, 'Unauthorized');
+        }
+
+        $inprogress = $inProgressService->forStaff($staff);
+
+        return view('admin.application.inprogress', compact('inprogress'));
     }
 
 

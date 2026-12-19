@@ -577,6 +577,49 @@ class CompetencyAdminQueryService
     }
 
     /**
+     * Admin In Progress page: same rows as dashboardInProgressFromCcMeta() plus the
+     * return-related columns the page reads. The dashboard method is left unchanged.
+     *
+     * - has_return_history: the app was ever returned to the applicant (a 'QU' row in
+     *   its cc_workflow_* table), same rule as the supervisor queues.
+     * - return_flag / application_status: Form A (ccl_forma_meta) columns; competency
+     *   meta tables have no such columns, so NULL.
+     * - latest_forward_role_name: no established source yet, so NULL (the view then
+     *   falls back to processed_by).
+     */
+    public function inProgressFromCcMetaWithReturnInfo(): Collection
+    {
+        $rows = collect();
+        $workflowService = app(CompetencyWorkflowService::class);
+
+        foreach (CompetencyMetaService::FORM_META_TABLES as $formCode => $metaTable) {
+            $workflowTable = $workflowService->tableForForm($formCode);
+
+            $rows = $rows->merge(
+                DB::table("{$metaTable} as ta")
+                    ->leftJoin('mst_licences as f', 'ta.form_id', '=', 'f.id')
+                    ->whereIn(DB::raw('TRIM(ta.app_status)'), ['F', 'RF', 'QU'])
+                    ->where($this->paidPaymentConstraint('ta'))
+                    ->select(
+                        'ta.application_id',
+                        DB::raw('COALESCE(f.form_code, ta.form_name) as form_name'),
+                        'ta.created_at',
+                        'ta.updated_at',
+                        'ta.processed_by',
+                        DB::raw('TRIM(ta.app_status) as status'),
+                        DB::raw('NULL as return_flag'),
+                        DB::raw('NULL as application_status'),
+                        DB::raw("EXISTS (SELECT 1 FROM {$workflowTable} tw2 WHERE tw2.application_id = ta.application_id AND TRIM(tw2.appl_status) = 'QU') AS has_return_history"),
+                        DB::raw('NULL as latest_forward_role_name')
+                    )
+                    ->get()
+            );
+        }
+
+        return $rows->sortByDesc('updated_at')->values();
+    }
+
+    /**
      * Completed competency apps (TRIM(app_status) = A) for dashboard card counts.
      */
     public function dashboardCcCompletedCountRows(array $ccFormIds): Collection

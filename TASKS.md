@@ -22,6 +22,18 @@ Read this before starting work. Update it when you start or finish an item.
 - [ ] Review (reviewer)
 -->
 
+### Admin "In Progress Applications" page (plan drafted 2026-12-19, awaiting user approval)
+Full-stack, small. Route `GET admin/in-progress` (name `admin.in-progress`) already exists in routes/admin.php:121 and points to `ApplicationController::inprogress`, which returns the nonexistent view `sdfsdf`. Data source = the "In Progress" block of `LoginController::dashboard` (~lines 734-760, Secretary/President only: CC meta + legacy `tnelb_application_tbl` + `ccl_forma_meta`, status F/RF/QU, paid). No migrations.
+- [x] (done 2026-12-19; checked read-only on dev DB, 27 rows; not browser-checked) User chose "all roles" (2026-12-19): Service `app/Services/Admin/InProgressApplicationsService` returning the merged `$inprogress` collection (same 3 queries as the dashboard); Secretary/President see all, other staff roles only their assigned forms (StaffAssigned); `ApplicationController::inprogress` uses it and replaces the temporary sample data (laravel-backend)
+- [x] (user: UI first, backend later on their guidance; view built, Blade compiles, not browser-checked) View `resources/views/admin/application/inprogress.blade.php`: full page, DataTable with S.No, Application ID (link), Type badge, Date of Apps, Received from, Received Date, Total days, Pending With; reuse the dashboard's column logic and the history-modal button (blade-ui)
+- [ ] Format check: php -l, Pint on the new service, Blade compile (formatter)
+- [x] Unit test for the service/role guard: tests/Unit/Admin/InProgressApplicationsServiceTest.php, 14 pass (tester)
+- [ ] Manual browser checklist for /admin/in-progress (user)
+- [x] Review (reviewer): PASS, WARNs only
+- [x] Fix: detail link for legacy/unknown form codes would 404; plain ID shown instead, only P/A/S/W/WH link (blade-ui, 2026-12-19)
+- [x] Fix: select return_flag/application_status/has_return_history/latest_forward_role_name; tests/Unit/Admin 52 pass (laravel-backend, 2026-12-19). Open: competency text badges, latest_forward_role_name, Form A RET/RETD rows (user decision)
+- [ ] Follow-up: detail/history endpoints do not check assigned forms (pre-existing) (laravel-backend)
+
 ### Application history: "View Application History" icon + AJAX timeline modal (plan approved 2026-12-15)
 Full-stack. Plan file: C:\Users\HP\.claude\plans\add-a-view-history-glistening-aurora-of-95058c08-3978-4777-a28c-03ad9a1cbcc7.md. No migrations. Route `GET admin/applications/{application_id}/history` name `admin.application.history`. JSON contract: `{status:'success', application_id, events:[{date, status_code, status_label, performed_by, role, remarks}], certificate:{issued, number, issue_date, fees_paid, url}}`; errors `{status:'error', message}` (404 "Application not found.", 403 "Unauthorized.").
 - [x] Route + Admin/ApplicationController::history + app/Services/ApplicationHistoryService (laravel-backend)
