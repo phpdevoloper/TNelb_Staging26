@@ -171,6 +171,7 @@ class generateLicencepdfController extends Controller
 
         $staffdetails = DB::table('cl_staff_tbl')
             ->where('application_id', $application_id)
+            ->where('staff_status', 'A')
             ->where('staff_flag', '1')
             ->orderBy('id')
             ->get();
@@ -178,6 +179,7 @@ class generateLicencepdfController extends Controller
         $otherstaffdetails = DB::table('cl_staff_tbl')
             ->where('application_id', $application_id)
             ->whereNotIn('staff_category', ['QC', 'QSC'])
+            ->where('staff_status', 'A')
             ->where('staff_flag', '1')
             ->orderBy('id')
             ->get();
@@ -1418,6 +1420,7 @@ class generateLicencepdfController extends Controller
         $QCstaffDetails = DB::table('cl_staff_tbl')
             ->where('application_id', $application_id)
             ->whereRaw("UPPER(TRIM(staff_category)) IN ('QC', 'QSC')")
+            ->where('staff_status', 'A')
             ->where('staff_flag', '1')
             ->orderBy('id')
             ->get();
@@ -1425,6 +1428,7 @@ class generateLicencepdfController extends Controller
         $staffDetails = DB::table('cl_staff_tbl')
             ->where('application_id', $application_id)
             ->whereRaw("UPPER(TRIM(staff_category)) NOT IN ('QC', 'QSC')")
+            ->where('staff_status', 'A')
             ->where('staff_flag', '1')
             ->orderByRaw("
         CASE
@@ -1497,7 +1501,20 @@ class generateLicencepdfController extends Controller
 
         $license_name = DB::table('mst_licences')->where('form_code', $formname)->first();
 
+        $licencehistory = DB::table('cl_forma_lic')
+            ->where('license_number', $applicant->license_number)
+            ->orderBy('dateof_issue', 'asc')
+            ->get()
+            ->map(function ($licence) {
 
+                $licence->status = (
+                    !empty($licence->valid_to) &&
+                    \Carbon\Carbon::parse($licence->valid_to)->startOfDay()
+                    ->gte(now()->startOfDay())
+                ) ? 'Active' : 'Inactive';
+
+                return $licence;
+            });
         // dd($license_name);
         // exit;
 
@@ -1554,7 +1571,7 @@ class generateLicencepdfController extends Controller
         if ($appltype == 'R') {
             $appl_txt = 'Renewal';
         } elseif ($appltype == 'A') {
-            $appl_txt = 'Alteration';
+            $appl_txt = 'Alteration/Extension';
         } elseif ($appltype == 'N') {
             $appl_txt = 'New';
         } else {
@@ -1855,8 +1872,91 @@ class generateLicencepdfController extends Controller
             }
 
         $html .= '
+
+        
     </tbody>
 </table>';
+
+        // =====================================================
+        // LICENCE HISTORY
+        // =====================================================
+
+        $html .= '
+        <h3 class="section-title">
+            Licence History - ' . htmlspecialchars(strtoupper($applicant->license_number ?? '-')) . '
+        </h3>
+
+        <table border="1" cellpadding="5" cellspacing="0" width="100%"
+            style="border-collapse: collapse; font-size: 10px;">
+            <thead>
+                <tr style="font-weight:bold; background-color:#f2f2f2;">
+                    <th>S.No</th>
+                    <th>Application ID</th>
+                    <th>Date of First Issue</th>
+                    <th>Validity From</th>
+                    <th>Validity To</th>
+                    <th>Status</th>
+                    <th>Reason</th>
+                </tr>
+            </thead>
+            <tbody>';
+
+        if ($licencehistory->isNotEmpty()) {
+
+            $slno = 1;
+
+            foreach ($licencehistory as $licence) {
+
+                $applicationId = htmlspecialchars($licence->application_id ?? '-');
+
+                $issueDate = !empty($licence->dateof_issue)
+                    ? format_date($licence->dateof_issue)
+                    : '-';
+
+                $validFrom = !empty($licence->valid_from)
+                    ? format_date($licence->valid_from)
+                    : '-';
+
+                $validTo = !empty($licence->valid_to)
+                    ? format_date($licence->valid_to)
+                    : '-';
+
+                $status = $licence->status ?? 'Inactive';
+
+                $statusColor = $status === 'Active' ? '#198754' : '#dc3545';
+
+                $reason = htmlspecialchars($licence->approve_reason ?? '-');
+
+                $html .= '
+                <tr>
+                    <td align="center">' . $slno . '</td>
+                    <td align="center">' . $applicationId . '</td>
+                    <td align="center">' . htmlspecialchars($issueDate) . '</td>
+                    <td align="center">' . htmlspecialchars($validFrom) . '</td>
+                    <td align="center">' . htmlspecialchars($validTo) . '</td>
+                    <td align="center" style="color:' . $statusColor . '; font-weight:bold;">
+                        ' . htmlspecialchars($status) . '
+                    </td>
+                    <td>' . $reason . '</td>
+                </tr>';
+
+                $slno++;
+            }
+
+        } else {
+
+            $html .= '
+            <tr>
+                <td colspan="7" align="center">
+                    No Licence History Available
+                </td>
+            </tr>';
+
+        }
+
+        $html .= '
+            </tbody>
+        </table>';
 
 
         // $html .= '<h4 class="mt-2 highlight"> Payment Details</h4>

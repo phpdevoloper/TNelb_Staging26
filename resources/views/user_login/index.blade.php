@@ -1526,9 +1526,11 @@
                                                                 {{-- APPLY RENEWAL ONLY FOR LATEST VALID_TO APPLICATION --}}
                                                             @if ($workflow->is_latest_validity_application)
 
-                                                                @if (
+                                                               @if (
                                                                     empty($workflow->alter_application_id)
                                                                     && $workflow->is_under_validityextensionperiod
+                                                                    && !$workflow->RenewalequalDate
+                                                                    && !$workflow->is_under_validity_period
                                                                 )
 
                                                                     <a href="{{ route('forma_alter', [
@@ -1539,7 +1541,8 @@
                                                                         (Apply for Extension)
                                                                     </a>
 
-                                                                @elseif (
+                                                                
+                                                                {{-- @elseif (
                                                                     empty($workflow->alter_application_id)
                                                                     && $workflow->isValid_staffQC_alterationallow
                                                                 )
@@ -1549,7 +1552,19 @@
                                                                         'license_number' => $workflow->license_number
                                                                     ]) }}" class="text-success">
                                                                         (Apply for Alteration)
-                                                                    </a>
+                                                                    </a> --}}
+
+                                                                {{-- @elseif (
+                                                                    empty($workflow->alter_application_id)
+                                                                    && $workflow->isValid_staffQC_alterationallow
+                                                                )
+
+                                                                    <a href="{{ route('forma_alter', [
+                                                                        'old_applicationid' => $workflow->application_id,
+                                                                        'license_number' => $workflow->license_number
+                                                                    ]) }}" class="text-success">
+                                                                        (Apply for Alteration)
+                                                                    </a> --}}
 
                                                                  @elseif (
                                                                    $workflow->isValidreissue
