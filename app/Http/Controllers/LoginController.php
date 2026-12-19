@@ -1521,6 +1521,7 @@ class LoginController extends BaseController
                     $isValid_staffQC_alterationallow = false;
 
                     $isValidextension = false;
+                    $RenewalequalDate = false;
 
                     $isValidreissue = false;
 
@@ -1580,7 +1581,6 @@ class LoginController extends BaseController
 
                         // dd($licensevalidity); exit;
 
-
                         $staffQc = DB::table('cl_staff_tbl')
                             ->where('application_id', $workflow->application_id)
                             ->where('staff_category', 'QC')
@@ -1600,7 +1600,7 @@ class LoginController extends BaseController
 
                           
                         }
-// dd($actualvalidity_date); exit;
+                        // dd($actualvalidity_date); exit;
                         $isValid_staffQC_alterationallow =
                             $licensevalidity && $staffQc == 0 && $isWithinSixMonths;
 
@@ -1634,13 +1634,13 @@ class LoginController extends BaseController
 
                             // dd($validity_open); exit;
 
-
+                            #Apply for Actual open date
                             $validityOpenDate = $configuredExpiry->copy()
                                 ->subMonths($validity_open->validity);
                                 
-
+                            #Apply for extension open date
                             $validityOpenDateextension = $configuredExpiryextension->copy()
-                                ->subMonths(3);
+                                ->subMonths(6);
 
 
                             // dd($validityOpenDateextension); exit;
@@ -1649,29 +1649,43 @@ class LoginController extends BaseController
 
                             // $isValid = $today->greaterThanOrEqualTo($validityOpenDate)
                             //     && $today->lessThanOrEqualTo($configuredExpiry);
-                        $isValidextension = (
-                                $today->greaterThanOrEqualTo($validityOpenDateextension)
-                                && $today->lessThanOrEqualTo($configuredExpiryextension)
-                                && $staffQc > 0
-                            );
+                       
                         //  $isValidextension = (
                         //         $today->greaterThanOrEqualTo($validityOpenDateextension)
                         //         && $today->lessThanOrEqualTo($validityOpenDate)
                         //         && $staffQc > 0
                         //     );
 
-                            $isValid = (
-                                $today->greaterThanOrEqualTo($validityOpenDate)
-                                && $today->lessThanOrEqualTo($actualvalidity_date)
-                            );
+                            // $isValid = (
+                            //     $today->greaterThanOrEqualTo($validityOpenDate)
+                            //     && $today->lessThanOrEqualTo($actualvalidity_date)
+                            // );
 
-                            // dd($isValid); exit;
+                            #valid_to is equal to actual_expiry_date
 
-                            // EXTENSION PERIOD
-                           
+                            // Check whether valid_to and actual_validityto are equal
+                            
+                        $RenewalequalDate = Carbon::parse($expiry)
+                            ->equalTo(Carbon::parse($actual_validityto)) &&
+                             $today->greaterThanOrEqualTo($validityOpenDate);
 
-                            // REISSUE PERIOD
-                            $isValidreissue = $today->greaterThan($actualvalidity_date);
+                        // RENEWAL PERIOD
+                        $isValid = (
+                            $today->greaterThanOrEqualTo($validityOpenDate)
+                            && $today->lessThanOrEqualTo($actualvalidity_date)
+                            && $RenewalequalDate
+                        );
+
+                        // EXTENSION PERIOD
+                        $isValidextension = (
+                            $today->greaterThanOrEqualTo($validityOpenDateextension)
+                            && $today->lessThanOrEqualTo($configuredExpiryextension)
+                            && $staffQc > 0
+                            && !$RenewalequalDate
+                        );
+
+                        // REISSUE PERIOD
+                        $isValidreissue = $today->greaterThan($actualvalidity_date);
                                 
 
                             // dd($isValidreissue); exit;
@@ -1729,6 +1743,8 @@ class LoginController extends BaseController
                     $workflow->isValid_staffQC_alterationallow = $isValid_staffQC_alterationallow;
 
                     $workflow->isValidreissue = $isValidreissue;
+
+                    $workflow->RenewalequalDate = $RenewalequalDate;
 
                     // dd($workflow->is_under_validityextensionperiod); exit;
 

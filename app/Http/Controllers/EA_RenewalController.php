@@ -391,6 +391,8 @@ public function renew_form_ea($application_id)
             'cl_staff_tbl',
             DB::table('cl_staff_tbl')
                 ->where('application_id', $old_application_id)
+                ->where('staff_status', 'A')
+                ->where('staff_flag', '1')
                 ->orderBy('id', 'ASC')
         );
 
@@ -553,6 +555,7 @@ public function renew_form_ea($application_id)
         $QCstaffs = DB::table('cl_staff_tbl')
             ->where('application_id', $application_id)
             ->whereIn('staff_category', ['QC', 'QSC'])
+            ->where('staff_status', 'A')
             ->where('staff_flag', '1')
             ->orderBy('id', 'ASC')
             ->get();
@@ -560,6 +563,8 @@ public function renew_form_ea($application_id)
         // All active staff
         $allstaffs = DB::table('cl_staff_tbl')
             ->where('application_id', $application_id)
+            ->where('staff_status', 'A')
+                
             ->where('staff_flag', '1')
             ->orderBy('id', 'ASC')
             ->get();
@@ -568,6 +573,7 @@ public function renew_form_ea($application_id)
         $staffs = DB::table('cl_staff_tbl')
             ->where('application_id', $application_id)
             ->whereNotIn('staff_category', ['QC', 'QSC'])
+            ->where('staff_status', 'A')
             ->where('staff_flag', '1')
             ->orderBy('id', 'DESC')
             ->get();
@@ -773,6 +779,7 @@ public function renew_form_ea($application_id)
         $QCstaffs = DB::table('cl_staff_tbl')
             ->where('application_id', $application_id)
             ->whereIn('staff_category', ['QC', 'QSC'])
+            ->where('staff_status', 'A')
             ->where('staff_flag', '1')
             ->orderBy('id', 'ASC')
             ->get();
@@ -781,6 +788,7 @@ public function renew_form_ea($application_id)
         $allstaffs = DB::table('cl_staff_tbl')
             ->where('application_id', $application_id)
             ->where('staff_flag', '1')
+            ->where('staff_status', 'A')
             ->orderBy('id', 'ASC')
             ->get();
 
@@ -788,6 +796,7 @@ public function renew_form_ea($application_id)
         $staffs = DB::table('cl_staff_tbl')
             ->where('application_id', $application_id)
             ->whereNotIn('staff_category', ['QC', 'QSC'])
+            ->where('staff_status', 'A')
             ->where('staff_flag', '1')
             ->orderBy('id', 'DESC')
             ->get();
@@ -1622,6 +1631,8 @@ public function renew_form_ea($application_id)
             $staffs = DB::table('cl_staff_tbl')
                 ->where('application_id', $application_id)
                 ->whereNotIn('staff_category', ['QC', 'QSC'])
+                ->where('staff_status', 'A')
+                ->where('staff_flag', '1')
                 ->orderBy('id', 'ASC')
                 ->get();
 

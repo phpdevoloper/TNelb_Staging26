@@ -197,6 +197,8 @@ class FormAAlteration extends BaseController
             $staffs = DB::table('cl_staff_tbl')
                 ->where('application_id', $application_id)
                 ->whereNotIn('staff_category', ['QC', 'QSC'])
+                ->where('staff_status', 'A')
+                ->where('staff_flag', '1')
                 ->orderBy('id', 'ASC')
                 ->get();
 
@@ -443,6 +445,8 @@ class FormAAlteration extends BaseController
                         'cl_staff_tbl',
                         DB::table('cl_staff_tbl')
                             ->where('application_id', $old_application_id)
+                            ->where('staff_status', 'A')
+                            ->where('staff_flag', '1')
                             ->orderBy('id', 'ASC')
                     );
 
@@ -617,6 +621,7 @@ class FormAAlteration extends BaseController
             $QCstaffs = DB::table('cl_staff_tbl')
                 ->where('application_id', $application_id)
                 ->whereIn('staff_category', ['QC', 'QSC'])
+                ->where('staff_status', 'A')
                 ->where('staff_flag', '1')
                 ->orderBy('id', 'ASC')
                 ->get();
@@ -628,13 +633,16 @@ class FormAAlteration extends BaseController
             $staffs = DB::table('cl_staff_tbl')
                 ->where('application_id', $application_id)
                 ->whereNotIn('staff_category', ['QC', 'QSC'])
+                ->where('staff_status', 'A')
+                
                 ->where('staff_flag', '1')
                 ->orderBy('id', 'DESC')
                 ->get();
 
             $allstaffs = DB::table('cl_staff_tbl')
                 ->where('application_id', $application_id)
-
+                ->where('staff_status', 'A')
+                
                 ->where('staff_flag', '1')
                 ->orderBy('id', 'ASC')
                 ->get();
